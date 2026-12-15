@@ -14,7 +14,7 @@ Do what `$ARGUMENTS` asks, then show the result in a few lines, in the user's la
 - `pin <rule>`: `$CLAUDENTITY rules add "<rule>" [--identity <identity>]` (a rule for every identity: `--identity shared`). Say it was added; when rules.md is full, say so and show the rules so the user can unpin one.
 - `unpin <rule>`: `$CLAUDENTITY rules remove "<piece of the rule>" [--identity <identity>]`. Say which rule was taken out. It is gone, not moved: say `$CLAUDENTITY rules add` puts it back.
 - `forget <text>`: `$CLAUDENTITY forget "<text>" [--identity <identity>]`. Say which line was removed. It is gone: `undo` does not bring it back (undo takes back the newest learning, which may be an older line), so never offer `undo` for it.
-- `undo`: `$CLAUDENTITY undo [--identity <identity>]`. Say what was put back; when it refuses (the files changed since), say why.
+- `undo`: `$CLAUDENTITY undo [--identity <identity>]`. It reverts only the newest learning, once. Say what was put back; when it refuses (the files changed since, or the newest is already undone), say why: it never reaches an older learning.
 - `why <text>`: `$CLAUDENTITY why "<text>" [--identity <identity>]`. Say when and from which session the line came, whether the user said it or the session saw it, and whether its files still match.
 - `pause` / `resume`: `$CLAUDENTITY learn pause` / `$CLAUDENTITY learn resume`. Paused, claudentity reads no session at all until resumed.
 - `exclude [folder]` / `include [folder]`: `$CLAUDENTITY learn exclude "<folder>"` / `$CLAUDENTITY learn exclude "<folder>" --remove`; the folder defaults to the session's working folder. claudentity never reads a session in an excluded folder or below it (a client's repository, say).

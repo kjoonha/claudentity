@@ -50,7 +50,7 @@ There is nothing to run. Work as you always do.
 | Give an identity a rule every session follows | `/claudentity:memory pin <rule>` (see them: `/claudentity:memory rules`) |
 | Remove a wrong fact | `/claudentity:memory forget <text>`, or the ✕ beside it |
 | See where a fact came from | `/claudentity:memory why <text>` |
-| Undo the latest learning | `/claudentity:memory undo` |
+| Undo the newest learning (once) | `/claudentity:memory undo` |
 | Keep a folder private | `/claudentity:memory exclude` |
 | Stop learning for a while | `/claudentity:memory pause`, then `resume` |
 | Make, list, rename or remove an identity | `/claudentity:identity <what it is for>`, `list`, `rename <old> <new>`, `remove <name>` |

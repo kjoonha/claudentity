@@ -1909,6 +1909,8 @@ def cmd_undo(args):
         if not found:
             return core.fail("nothing to undo for identity %s" % identity)
         n, rec = found
+        if rec.get("undone"):  # undo takes back the newest learning once: going on would reach an older one
+            return core.fail("the newest learning (at %s) is already undone; nothing newer to undo" % rec.get("time"))
         moved = [p for p, c in sorted(rec["files"].items()) if core.wiki.read_text(p) != c["after"]]
         if moved:
             return core.fail("cannot undo: changed since: %s" % ", ".join(os.path.basename(p) for p in moved))
@@ -1949,7 +1951,10 @@ def cmd_undo(args):
                 prov.revert(folder, d.get("added") or [], d.get("removed") or {})
             except (IOError, OSError, ValueError, AttributeError) as e:
                 note("undo: provenance of %s not put back: %s" % (folder, e))
-        os.remove(os.path.join(undo_dir(), n))
+        try:  # kept (it counts toward UNDO_KEEP) so the next undo knows the newest is done
+            core.write_json_atomic(os.path.join(undo_dir(), n), dict(rec, undone=core.wiki.stamp()))
+        except (IOError, OSError) as e:
+            note("undo: record %s not marked undone: %s" % (n, e))
         core.wiki.log(core.wiki_dir(identity), "undo", "undid what was learned at %s (%d files)" % (rec["time"], len(rec["files"])))
         log_removed(identity, rec.get("session"), "; ".join(rec.get("facts") or []) or "what was learned at " + rec["time"])
     print(json.dumps({"identity": identity, "undone": rec["time"], "files": len(rec["files"])}))

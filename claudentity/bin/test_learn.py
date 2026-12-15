@@ -879,10 +879,27 @@ class TestTrust(LearnBase):
         last = self.learned()[-1]
         self.assertEqual(last["action"], "remove")
         self.assertTrue(last["text"].startswith("removed: Second fact"))
-        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)  # the one before it
-        self.assertNotIn("Old fact", self.memory("backend"))
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 1)  # once: the older learning stays
+        self.assertIn("already undone", self.err)
+        self.assertIn("Old fact", self.memory("backend"))
+        self.assertEqual(self.memory("backend"), kept)
+
+    def test_a_new_extraction_after_an_undo_can_be_undone(self):
+        self.soul_page()
+        self.queue_up("s1", None, {"target": "memory", "text": "Old fact kept"})
+        self.apply()
+        self.queue_up("s1", None, {"target": "memory", "text": "Second fact"})
+        self.apply()
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
         self.assertEqual(self.cli("undo", "--identity", "backend"), 1)
-        self.assertIn("nothing to undo", self.err)
+        self.queue_up("s1", None, {"target": "memory", "text": "Third fact"})
+        self.apply()
+        self.assertIn("Third fact", self.memory("backend"))
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
+        self.assertNotIn("Third fact", self.memory("backend"))
+        self.assertIn("Old fact kept", self.memory("backend"))
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 1)
+        self.assertIn("Old fact kept", self.memory("backend"))
 
     def test_a_damaged_undo_record_stops_the_undo(self):
         # undoing an older extraction in place of the damaged newest one would keep the newest change

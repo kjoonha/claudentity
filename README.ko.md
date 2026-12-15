@@ -50,7 +50,7 @@ Claude Code 2.1.322 이상, Python 3.8 이상 (표준 라이브러리만), git �
 | 아이덴티티의 모든 세션이 따를 규칙 정하기 | `/claudentity:memory pin <규칙>` (보기: `/claudentity:memory rules`) |
 | 틀린 내용 지우기 | `/claudentity:memory forget <내용>`, 또는 옆의 ✕ |
 | 어디서 배운 것인지 보기 | `/claudentity:memory why <내용>` |
-| 마지막 학습 되돌리기 | `/claudentity:memory undo` |
+| 마지막 학습 한 번 되돌리기 | `/claudentity:memory undo` |
 | 이 폴더는 읽지 않기 | `/claudentity:memory exclude` |
 | 잠시 학습 멈추기 | `/claudentity:memory pause`, 다시 켤 때 `resume` |
 | 아이덴티티 만들기, 보기, 이름 바꾸기, 지우기 | `/claudentity:identity <무엇을 위한 것인지>`, `list`, `rename <옛 이름> <새 이름>`, `remove <이름>` |
