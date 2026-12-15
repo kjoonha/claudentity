@@ -2036,7 +2036,7 @@ def cmd_why(args):
 
 
 def forget_journal(identity, pieces):
-    """Drop the journal lines of identity `identity` that hold any of `pieces` (case and spacing ignored), and an entry
+    """Drop the journal lines of identity `identity` that hold, whole, any of `pieces` (the removed line: case and spacing ignored), and an entry
     left with no line: a forgotten fact must not stay findable in an older entry."""
     needles = [" ".join(x.split()).lower() for x in pieces if isinstance(x, str) and x.strip()]
     folder = journal_dir(identity)
@@ -2091,7 +2091,8 @@ def cmd_forget(args):
             gone = remove_item(folder, item)
         except w.WikiError as e:
             return core.fail(first_line(e))
-        forget_journal(identity, [piece, gone])
+        if isinstance(gone, str) and gone.split():
+            forget_journal(identity, [gone])
         log_removed(identity, None, gone)
     print(json.dumps({"identity": identity, "removed": gone}, ensure_ascii=False))
     return 0

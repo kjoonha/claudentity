@@ -921,6 +921,19 @@ class TestTrust(LearnBase):
         self.assertIn("Deploys go through staging elsewhere", core.wiki._read(os.path.join(
             learn.journal_dir("other"), os.listdir(learn.journal_dir("other"))[0])))
 
+    def test_forget_with_a_short_piece_drops_only_journal_lines_with_the_whole_fact(self):
+        self.soul_page()
+        self.queue_up("s1", None, {"target": "memory", "text": "Run db migrations before tests"})
+        self.apply()
+        learn.write_journal("backend", {"session": "s0", "journal": ["Noted: run db migrations before tests, always",
+                                                                      "Debugged the db connection pool", "Dropped the old db"]})
+        self.assertEqual(self.cli("forget", "db"), 0, self.err)
+        folder = learn.journal_dir("backend")
+        text = "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder)))
+        self.assertNotIn("migrations", text)
+        self.assertIn("- Debugged the db connection pool", text)
+        self.assertIn("- Dropped the old db", text)
+
     def test_a_damaged_undo_record_stops_the_undo(self):
         # undoing an older extraction in place of the damaged newest one would keep the newest change
         self.soul_page()
