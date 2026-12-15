@@ -1,0 +1,2 @@
+# a shell script: a CRLF checkout (core.autocrlf on Windows) would break it
+claudentity/bin/claudentity text eol=lf

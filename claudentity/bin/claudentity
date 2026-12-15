@@ -1,0 +1,8 @@
+#!/bin/sh
+# claudentity's command line for the hooks and the commands: `sh <plugin>/bin/claudentity <args>` runs
+# claudentity.py with python3, else python. The choice is a PATH lookup that starts no process: the Windows
+# Store's python3 stub (in WindowsApps) took a second to fail on every hook, and it never runs here. exec, so a
+# hook's stdin goes to claudentity.py whole and a failure is never run a second time.
+p=python3
+case "$(command -v python3 2>/dev/null)" in ""|*WindowsApps*) p=python;; esac
+exec "$p" "$(dirname "$0")/claudentity.py" "$@"

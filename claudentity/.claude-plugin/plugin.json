@@ -1,0 +1,6 @@
+{
+  "name": "claudentity",
+  "version": "0.1.0",
+  "description": "Claude that knows the job better the more you use it: it remembers by identity, not by folder.",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "claudentity",
+  "owner": { "name": "kjoonha" },
+  "plugins": [
+    {
+      "name": "claudentity",
+      "source": "./claudentity",
+      "description": "Claude that knows the job better the more you use it: it remembers by identity, not by folder."
+    }
+  ]
+}
