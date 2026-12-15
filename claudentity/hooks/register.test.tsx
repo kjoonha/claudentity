@@ -1,0 +1,417 @@
+import { expect, mock, test } from 'claude-code/testing'
+import { ICONS, lastJson, ownCommand, statusBits, statusRow, withPython, withRow } from './register'
+
+type Run = { argv: readonly string[], init?: { env?: Record<string, string>, stdin?: string } }
+
+let learnedOut: any = { identity: null, today: 0, lines: [] }  // claudentity learned --session <id> --json
+let learnedGate: Promise<void> | null = null  // while set, a claudentity learned answers (as it was asked) only once it resolves
+let sessionRecord: string | null = null  // sessions/sid-1.json in claudentity's home; null: no such file
+let promptHookOut: any = {}  // claudentity hook prompt: what the session's identity learned elsewhere
+let contexts: (readonly string[] | undefined)[] = []  // the context each prompt carried
+let noPython3 = false  // python3 does not run here (the Windows Store stub): python does
+
+function answer(args: readonly string[]) {
+  if (args[0] === 'learned') return learnedOut
+  if (args[0] === 'hook' && args[1] === 'prompt') return promptHookOut
+  return {}
+}
+
+// claudentity's record of this session (sessions/sid-1.json): what the mod reads to know the session is bound
+function sessionFile(on: any) {
+  on('fs.read', () => (sessionRecord === null ? { deny: 'missing' } : { value: sessionRecord }))
+}
+
+function engine(on: any, runs: Run[]) {
+  on('process.run', (_: any, e: Run) => {
+    runs.push({ argv: e.argv, init: e.init })
+    if (noPython3 && e.argv[0] === 'python3') return { value: { exitCode: 9009, stdout: '', stderr: 'Python was not found' } }
+    if (e.argv[2] === 'learned' && learnedOut === 'fail') return { value: { exitCode: 2, stdout: '', stderr: 'boom' } }
+    if (e.argv[2] === 'learned' && learnedGate) {
+      const stdout = JSON.stringify(learnedOut)
+      return learnedGate.then(() => ({ value: { exitCode: 0, stdout, stderr: '' } }))
+    }
+    return { value: { exitCode: 0, stdout: JSON.stringify(answer(e.argv.slice(2))), stderr: '' } }
+  })
+  on('session.id', () => ({ value: 'sid-1' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, percent: 34, breakdown: { isAutoCompactEnabled: true } }, rateLimits: [], cost: { usd: 1.2 } } }))
+  on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('prompt.submit', (_: any, e: any) => {
+    contexts.push(e.context)
+    return { text: e.text }
+  })
+  on('turn.complete', () => ({ text: '' }))
+}
+
+const TURN = { answer: '', durationMs: 1, isAborted: false, turnId: 't1' }
+
+const BAND = {
+  plugin: 'claudentity', component: 'AbovePrompt', requestId: 'band', surface: 'terminal',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 80,
+    scroll: { offset: 0, bodyRows: 20 }, view: {} },
+} as any
+
+const LEARNED = { identity: 'toy', today: 3, lines: [1, 2, 3, 4, 5, 6].map(n => ({ time: 't', identity: 'toy', target: 'x', text: `fact ${n}`, session: 's' })) }
+
+const reset = () => {
+  learnedOut = { identity: null, today: 0, lines: [] }
+  sessionRecord = null
+  promptHookOut = {}
+}
+
+test('an unbound session runs no python, ever', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  const runs: Run[] = []
+  sessionFile(on)
+  engine(on, runs)
+  try {
+    for (const record of [null, '{"identity": null}']) {
+      sessionRecord = record
+      await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+      await clock.advance(600_000)
+      await $.prompt.submit({ text: 'go' } as any)
+      await $.turn.complete({ ...TURN, reason: 'answer' } as any)
+      const ui = await $.ui.mount(BAND)
+      expect(await ui.find({ type: 'Text', text: /learned/ })).toBeFalsy()
+      await ui.unmount()
+    }
+    expect(runs.length).toBe(0)
+  } finally {
+    reset()
+  }
+})
+
+test('a session bound to an identity shows what it learned today, opening to its last lines', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  learnedOut = LEARNED
+  sessionRecord = '{"identity": "toy"}'
+  const runs: Run[] = []
+  sessionFile(on)
+  engine(on, runs)
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    expect(runs.some(r => r.argv.slice(2).join(' ') === 'learned --session sid-1 --json --limit 5')).toBe(true)
+    const ui = await $.ui.mount(BAND)
+    expect(await ui.find({ type: 'Text', text: /toy · learned 3 today/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /fact 6/ })).toBeFalsy()
+    await ui.press({ key: 'learned' })
+    expect(await ui.find({ type: 'Text', text: '• fact 6' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: '• fact 2' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: '• fact 1' })).toBeFalsy()
+    await ui.unmount()
+  } finally {
+    reset()
+  }
+})
+
+test('a bound session searches its identity\'s wikis with its first prompt once, gets its identity\'s news beside a prompt, and a later prompt with no news runs no python', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+  learnedOut = LEARNED
+  let record = '{"identity": "toy"}'
+  let seen: string | null = '120\n'
+  on('fs.read', (_: any, e: any) => {
+    const p = String(e.path)
+    if (p.endsWith('sid-1.seen')) return seen === null ? { deny: 'missing' } : { value: seen }
+    return p.endsWith('sid-1.json') ? { value: record } : { deny: 'missing' }
+  })
+  on('fs.stat', (_: any, e: any) => (String(e.path).endsWith('learned.log')
+    ? { value: { kind: 'file', size: 120, mtimeMs: 0, isLink: false } } : { deny: 'missing' }))
+  const runs: Run[] = []
+  contexts = []
+  engine(on, runs)
+  const hooks = () => runs.filter(r => r.argv[2] === 'hook')
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    await $.prompt.submit({ text: 'go' } as any)  // the first prompt: one search of the identity's wikis
+    expect(hooks().map(h => h.argv.slice(2))).toEqual([['hook', 'first-prompt']])
+    expect(JSON.parse(String(hooks()[0]!.init?.stdin))).toEqual({ session_id: 'sid-1', prompt: 'go' })
+    expect(contexts.at(-1) ?? []).toEqual([])
+    await $.prompt.submit({ text: 'again' } as any)  // seen is the log's size: nothing new, no python
+    expect(hooks().length).toBe(1)
+    seen = '80\n'
+    promptHookOut = { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'claudentity: your identity toy learned this in another session:\n- use pnpm' } }
+    await $.prompt.submit({ text: 'go on' } as any)
+    expect(hooks().length).toBe(2)
+    expect(hooks()[1]!.argv.slice(2)).toEqual(['hook', 'prompt'])
+    expect(JSON.parse(String(hooks()[1]!.init?.stdin))).toEqual({ session_id: 'sid-1' })
+    expect(contexts.at(-1)).toEqual(['claudentity: your identity toy learned this in another session:\n- use pnpm'])
+    record = '{"identity": null}'  // unbound: never asked
+    await $.prompt.submit({ text: 'and more' } as any)
+    expect(hooks().length).toBe(2)
+  } finally {
+    reset()
+  }
+})
+
+test('a session that binds itself in its first turn searches its identity\'s wikis with the first prompt after', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+  let record = '{"identity": null}'
+  on('fs.read', (_: any, e: any) => (String(e.path).endsWith('sid-1.json') ? { value: record } : { deny: 'missing' }))
+  on('fs.stat', () => ({ deny: 'missing' }))
+  const runs: Run[] = []
+  contexts = []
+  engine(on, runs)
+  const asked = () => runs.filter(r => r.argv[2] === 'hook' && r.argv[3] === 'first-prompt')
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    await $.prompt.submit({ text: 'fix the login bug' } as any)  // unbound: the turn runs `claudentity be backend`
+    expect(asked().length).toBe(0)
+    record = '{"identity": "backend"}'
+    await $.prompt.submit({ text: 'and the session timeout' } as any)
+    expect(asked().length).toBe(1)
+    expect(JSON.parse(String(asked()[0]!.init?.stdin))).toEqual({ session_id: 'sid-1', prompt: 'and the session timeout' })
+    await $.prompt.submit({ text: 'thanks' } as any)
+    expect(asked().length).toBe(1)  // once
+  } finally {
+    reset()
+  }
+})
+
+test('a bound session runs claudentity learned at session.start and after a turn, never on a timer', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  learnedOut = LEARNED
+  sessionRecord = '{"identity": "toy"}'
+  const runs: Run[] = []
+  sessionFile(on)
+  engine(on, runs)
+  const calls = () => runs.filter(r => r.argv[2] === 'learned').length
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    expect(calls()).toBe(1)
+    await clock.advance(65_000)
+    expect(calls()).toBe(1)
+    await $.turn.complete({ ...TURN, reason: 'answer' } as any)
+    await clock.settle()
+    expect(calls()).toBe(2)
+  } finally {
+    reset()
+  }
+})
+
+test('two overlapping learned refreshes leave the newer answer', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  learnedOut = { ...LEARNED, today: 1 }
+  sessionRecord = '{"identity": "toy"}'
+  sessionFile(on)
+  engine(on, [])
+  let release = () => {}
+  learnedGate = new Promise<void>(resolve => { release = resolve })
+  try {
+    const started = $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    await clock.settle()
+    learnedOut = { ...LEARNED, today: 2 }
+    await $.turn.complete({ ...TURN, reason: 'answer' } as any)
+    await clock.settle()
+    release()
+    await started
+    await clock.settle()
+    const ui = await $.ui.mount(BAND)
+    expect(await ui.find({ type: 'Text', text: /toy · learned 2 today/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /learned 1 today/ })).toBeFalsy()
+    await ui.unmount()
+  } finally {
+    learnedGate = null
+    reset()
+  }
+})
+
+test('a learned fact with a newline stays one row', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  learnedOut = { identity: 'toy', today: 1, lines: [{ text: 'first\nsecond  part' }] }
+  sessionRecord = '{"identity": "toy"}'
+  sessionFile(on)
+  engine(on, [])
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    const ui = await $.ui.mount(BAND)
+    await ui.press({ key: 'learned' })
+    expect(await ui.find({ type: 'Text', text: '• first second part' })).toBeTruthy()
+    await ui.unmount()
+  } finally {
+    reset()
+  }
+})
+
+test('the line shows today\'s cost, a notice once, and a fact\'s X runs claudentity forget', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  learnedOut = { identity: 'toy', today: 2, cost: 0.0412, notice: 'new identity toy: the toy shop', lines: [
+    { text: 'fact a', forget: 'fact a' }, { text: 'page t: line b (+1 lines)', forget: 'line b' }, { text: 'removed: fact c', action: 'remove' }] }
+  sessionRecord = '{"identity": "toy"}'
+  const runs: Run[] = []
+  sessionFile(on)
+  engine(on, runs)
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    const ui = await $.ui.mount(BAND)
+    expect(await ui.find({ type: 'Text', text: /new identity toy: the toy shop/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /learned 2 today/ })).toBeFalsy()
+    // the next refresh finds no notice: the normal line, with the cost
+    learnedOut = { ...learnedOut, notice: undefined }
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    expect(await ui.find({ type: 'Text', text: /toy · learned 2 today · \$0\.04/ })).toBeTruthy()
+    await ui.press({ key: 'learned' })
+    expect(await ui.find({ type: 'Text', text: '• removed: fact c' })).toBeTruthy()
+    expect(await ui.find({ key: 'forget-2' })).toBeFalsy()
+    await ui.press({ key: 'forget-1' })
+    expect(runs.some(r => r.argv.slice(2).join(' ') === 'forget line b --identity toy')).toBe(true)
+    await ui.unmount()
+  } finally {
+    reset()
+  }
+})
+
+test('a bound session with no identity in the answer, or a failing learned call, shows no line', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  sessionFile(on)
+  engine(on, [])
+  sessionRecord = '{"identity": "toy"}'
+  try {
+    for (const out of [{ identity: null, today: 0, lines: [] }, 'fail']) {
+      learnedOut = out
+      await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+      const ui = await $.ui.mount(BAND)
+      expect(await ui.find({ type: 'Text', text: /learned/ })).toBeFalsy()
+      await ui.unmount()
+    }
+  } finally {
+    reset()
+  }
+})
+
+const plainText = (s: string | null) => String(s ?? '').replace(/\x1b\[[0-9;]*m/g, '')
+
+test('the status line icons: emoji, Nerd Font glyphs or plain characters', () => {
+  const b = { who: 'toy', ctx: 40, today: 2, cost: 1.5 }
+  expect(statusBits(b, 'emoji').map(x => x.text)).toEqual(['👤 toy', '💬 40%', '✨ 2', '💲1.50'])
+  expect(statusBits(b, 'nerd').map(x => x.text)).toEqual(['\uf007 toy', '\uf075 40%', '\uf005 2', '\uf155 1.50'])
+  expect(statusBits(b, 'plain').map(x => x.text)).toEqual(['@ toy', 'ctx 40%', '+ 2', '$1.50'])
+  expect(Object.keys(ICONS)).toEqual(['emoji', 'nerd', 'plain'])
+})
+
+test('the status line row: emoji and numbers, the least needed dropped first, under the command\'s own rows', () => {
+  const bits = statusBits({ who: 'toy', ctx: 38, memory: { chars: 716, cap: 2200 }, today: 7, cost: 0.43 })
+  expect(bits.map(b => b.text)).toEqual(['👤 toy', '💬 38%', '🧠 33%', '✨ 7', '💲0.43'])
+  expect(plainText(statusRow(bits))).toBe('👤 toy  💬 38%  🧠 33%  ✨ 7  💲0.43')
+  expect(statusRow(bits)).toMatch(/\x1b\[38;2;\d+;\d+;\d+m👤 toy\x1b\[39m/)
+  // an emoji takes two cells: 20 cells keep who and the context
+  expect(plainText(statusRow(bits, 20))).toBe('👤 toy  💬 38%')
+  expect(statusBits({ who: 'toy', today: 0 }).map(b => b.text)).toEqual(['👤 toy'])  // nothing learned: no ✨
+  expect(statusBits({ who: 'x', ctx: 90 })[1]!.color).not.toBe(statusBits({ who: 'x', ctx: 10 })[1]!.color)  // nearly full: another color
+  expect(withRow('their line', 'ROW', 3)).toBe('their line\nROW')
+  expect(withRow('a\nb\nc\n', 'ROW', 3)).toBe('a\nb\nc  ROW')  // no row to spare: after the last
+  expect(withRow(null, 'ROW', 1)).toBe('ROW')
+})
+
+const STATUS_LINE = {
+  plugin: 'claudentity', component: 'StatusLine', requestId: 'status', surface: 'terminal',
+  props: { text: 'their line', isManaged: false, isWorking: false, maxRows: 3, columns: 80 },
+} as any
+
+for (const on_ of [true, false]) {
+  test(`a session bound to an identity ${on_ ? 'gets' : 'with statusline false gets no'} claudentity row on its status line`, async ($, on) => {
+    mock.clock(on)
+    mock.env(on, { USERPROFILE: 'C:/Users/u' })
+    learnedOut = { ...LEARNED, memory: { chars: 1100, cap: 2200 }, statusline: on_ }
+    sessionRecord = '{"identity": "toy"}'
+    sessionFile(on)
+    engine(on, [])
+    let drawn: string | null = null
+    on('ui.render', { component: 'StatusLine' }, (_: any, e: any, next: any) => {
+      drawn = e.props.text
+      return next(e)
+    })
+    try {
+      await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+      const ui = await $.ui.mount(STATUS_LINE)
+      expect(plainText(drawn)).toBe(on_ ? 'their line\n👤 toy  💬 34%  🧠 50%  ✨ 3' : 'their line')
+      await ui.unmount()
+      if (on_) {
+        // no row to spare: after the command's row, in what that row leaves of the width
+        const long = 'x'.repeat(60)
+        const one = await $.ui.mount({ ...STATUS_LINE, props: { ...STATUS_LINE.props, text: long, maxRows: 1 } })
+        expect(plainText(drawn)).toBe(`${long}  👤 toy  💬 34%`)
+        await one.unmount()
+      }
+    } finally {
+      reset()
+    }
+  })
+}
+
+test('python3 before claudentity.py becomes python where python3 does not run', () => {
+  const cmd = 'python3 "C:/p/claudentity/bin/claudentity.py" learn status && python3 -m pytest -q'
+  expect(withPython(cmd, 'python')).toBe('python "C:/p/claudentity/bin/claudentity.py" learn status && python3 -m pytest -q')
+  expect(withPython(cmd, 'python3')).toBe(cmd)
+  expect(withPython(cmd, null)).toBe(cmd)
+  expect(withPython('cd r; python3 /p/bin/claudentity.py rules', 'python')).toBe('cd r; python /p/bin/claudentity.py rules')
+  expect(withPython('echo mypython3 /p/claudentity.py', 'python')).toBe('echo mypython3 /p/claudentity.py')
+  expect(withPython('C="python3 C:/p/bin/claudentity.py"; $C identity add shop', 'python')).toBe('C="python C:/p/bin/claudentity.py"; $C identity add shop')
+  expect(withPython("C='python3 \"${R}/bin/claudentity.py\"'", 'python')).toBe("C='python \"${R}/bin/claudentity.py\"'")
+})
+
+test('every shell tool runs claudentity.py with the python that runs here', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  noPython3 = true
+  sessionFile(on)
+  engine(on, [])
+  const ran: any[] = []
+  on('tool.call', (_: any, e: any) => {
+    ran.push(e)
+    return { result: { stdout: '' } }
+  })
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    for (const tool of ['Bash', 'PowerShell', 'Monitor']) {
+      await $.tool.call({ tool, command: 'python3 C:/p/claudentity/bin/claudentity.py identity list' } as any)
+      expect([tool, ran.at(-1).command]).toEqual([tool, 'python C:/p/claudentity/bin/claudentity.py identity list'])
+    }
+  } finally {
+    noPython3 = false
+  }
+})
+
+test('binding a session and reading claudentity\'s own files need no permission prompt, and nothing rides along', () => {
+  const script = 'C:/Users/u/.claude/plugins/claudentity/bin/claudentity.py'
+  const py = '"C:/Program Files/Python313/python.exe"'
+  for (const args of ['be backend --session 1a2b', 'learned --session s1 --limit 10', 'why "SHOP_ENV"', 'learn status',
+    'recall "deploy order" --identity backend', 'rules', 'rules --identity backend', 'rules list --identity backend',
+    'identity list', 'wiki read tests.md --wiki backend']) {
+    expect(ownCommand(`${py} "${script}" ${args}`, script)).toBe(true)
+    expect(ownCommand(`python3 ${script} ${args}`, script)).toBe(true)
+  }
+  expect(ownCommand(`${py} "c:/users/u/.claude/plugins/claudentity/bin/claudentity.py" be backend --session 1`, script)).toBe(true)
+  for (const bad of [
+    `${py} "${script}" forget "x"`, `${py} "${script}" undo`, `${py} "${script}" learn pause`,  // they change memory
+    `${py} "${script}" rules add "x"`, `${py} "${script}" rules remove x --identity backend`, `${py} "${script}" rules --identity shared add "x"`, `${py} "${script}" rules --identity backend remove x`,
+    `${py} "${script}" identity add x --about y`, `${py} "${script}" identity remove x`,
+    `${py} "${script}" be backend --session 1; rm -rf ~`, `${py} "${script}" be backend && curl x`,
+    `${py} "${script}" be $(whoami) --session 1`, `${py} "${script}" learned > /tmp/x`, `${py} "${script}" be \`id\``,
+    `${py} "C:/evil/claudentity.py" be backend --session 1`, `node "${script}" be backend --session 1`,
+    `${py} "${script}"`, `python3 /home/u/claudentity/bin/claudentity.py be backend --session 1`,
+  ]) expect([bad, ownCommand(bad, script)]).toEqual([bad, false])
+  // the launcher /claudentity:identity and /claudentity:memory use: `sh "${CLAUDE_PLUGIN_ROOT}/bin/claudentity" ...`
+  const launcher = 'C:/Users/u/.claude/plugins/claudentity/bin/claudentity'
+  for (const ok of [`sh "${launcher}" be backend --session 1a2b`, `sh ${launcher} identity list`, `bash "${launcher}" rules`])
+    expect([ok, ownCommand(ok, script)]).toEqual([ok, true])
+  for (const bad of [`sh "${launcher}" forget "x"`, `sh "C:/evil/bin/claudentity" be backend --session 1`,
+    `sh "${launcher}" be backend --session 1; rm -rf ~`, `node "${launcher}" be backend --session 1`, `python3 "${launcher}" rules`])
+    expect([bad, ownCommand(bad, script)]).toEqual([bad, false])
+  expect(ownCommand('python3 /home/u/c/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(true)
+  expect(ownCommand('python3 /home/u/C/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(false)
+})
+
+test('the mod reads a command\'s last JSON line, or its whole output when that is indented JSON', () => {
+  expect(lastJson('note\n{"a": 1}\n')).toEqual({ a: 1 })
+  expect(lastJson('{\n  "items": [\n    1\n  ]\n}\n')).toEqual({ items: [1] })
+  expect(() => lastJson('no json')).toThrow()
+})

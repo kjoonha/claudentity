@@ -1,0 +1,23 @@
+/** An identity's memory.md: its characters and its cap. */
+export type Memory = { chars: number; cap: number }
+
+/** What a session's identity learned, as `claudentity learned --session <id> --json` printed it. */
+export type Learned = {
+  identity: string
+  today: number
+  cost: number
+  notice: string
+  lines: { text: string; forget: string; removed: boolean }[]
+  memory?: Memory | null
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    claudentity: {
+      /** What this session's identity learned (`claudentity learned --session <id> --json`); null: not bound. */
+      learned: Shaped<Learned | null>
+      /** Whether the learned line's list is open. */
+      learnedOpen: Shaped<boolean>
+    }
+  }
+}
