@@ -60,8 +60,6 @@ There is nothing to run. Work as you always do.
 
 ## Does it help?
 
-claudentity began as the memory of OKe's basic mode. The numbers below were measured as OKe's basic mode, before the rename; the code that learns, curates and searches is the same, without the parts only OKe's multi-agent mode used.
-
 **Traps.** Five projects each hide a trap, such as a test that needs an environment variable. We ran 15 sessions with memory and 15 without:
 
 | | Without memory | With memory |

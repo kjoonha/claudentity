@@ -1,4 +1,4 @@
-"""Basic mode's learning: the extractor (with a fake claude), the curator, and the hooks that start them."""
+"""Learning: the extractor (with a fake claude), the curator, and the hooks that start them."""
 import io
 import json
 import shutil

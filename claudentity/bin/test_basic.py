@@ -1,4 +1,4 @@
-"""Basic mode: `claudentity be`, the session records, and the SessionStart hook."""
+"""`claudentity be`, the session records, and the SessionStart hook."""
 import io
 import json
 import os

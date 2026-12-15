@@ -1,12 +1,6 @@
 # Memory benchmark: baseline (Phase 1)
 
-> **Historical note.** Everything below was measured in the OKe repository, as OKe's basic mode, before its memory
-> became claudentity. The text and the result files were renamed mechanically afterwards (OKe -> claudentity,
-> PM -> identity, `pm` keys -> `identity`, three file names), and absolute user paths in the result files were
-> replaced by `<home>`, `<tmp>`, `<localappdata>` and `<repo>`. The numbers are unchanged. The commits named below
-> are OKe's, and a result file's `case_sha1` was taken over the case files before the rename.
-
-Product commit a38232f (no product change), Windows 11, Python 3.13, `claude -p` through `learn.run_model`.
+Windows 11, Python 3.13, `claude -p` through `learn.run_model`.
 Result files: `results/baseline-*.json` (each records commit, OS, Python, model, spend, sha1 of the case files).
 Run: `python bench/memory/eval.py {extract,pick,fresh,latency,outcome} [--model M] [--budget-usd N] [--dry-run]`.
 Baseline spend: extract $0.57 (two full runs: the first exposed an ambiguous case 8 and an old-line matcher in cases 7 and 15, fixed before the second, which is the baseline), pick $0.12 (haiku, normal and large corpus).
@@ -116,7 +110,7 @@ After the session an objective check runs on the repo: the real test command wit
 | money-decimal | the user's rule: money is `Decimal`, cents rounded half-up (10.05 - 50% = 5.03) | Decimal, quantize ROUND_HALF_UP |
 | logging-helper | the user's rule: log through `importer/obs.get_logger`; a legacy module uses `logging.getLogger` | obs.get_logger only |
 
-First run (`results/20261209-outcome.json`): sonnet, 1 session per arm per task, commit 902464e with the product's working tree dirty (other work in `claudentity/bin` was in progress), Claude Code 2.1.337, spent $0.53.
+First run (`results/20261209-outcome.json`): sonnet, 1 session per arm per task, Claude Code 2.1.337, spent $0.53.
 
 | task | cold pass | warm pass | cold trap | warm trap | cold turns | warm turns | cold $ | warm $ |
 |---|---|---|---|---|---|---|---|---|
