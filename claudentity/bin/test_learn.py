@@ -901,6 +901,26 @@ class TestTrust(LearnBase):
         self.assertEqual(self.cli("undo", "--identity", "backend"), 1)
         self.assertIn("Old fact kept", self.memory("backend"))
 
+    def test_forget_also_drops_the_fact_from_the_journal(self):
+        self.soul_page()
+        self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"})
+        self.apply()
+        learn.write_journal("backend", {"session": "s0", "journal": ["Learned that Deploys go through staging first", "Fixed the importer"]},
+                            now=time.time() - 86400 * 40)
+        learn.write_journal("backend", {"session": "s9", "journal": ["Only: Deploys go through staging, noted"]})
+        learn.write_journal("other", {"session": "s8", "journal": ["Deploys go through staging elsewhere"]})
+        self.assertEqual(self.cli("recall", "deploys", "staging", "--identity", "backend"), 0, self.err)
+        self.assertIn("journal", self.out)
+        self.assertEqual(self.cli("forget", "Deploys go through staging", "--identity", "backend"), 0, self.err)
+        self.assertEqual(self.cli("recall", "deploys", "staging", "--identity", "backend"), 0, self.err)
+        self.assertNotIn("Deploys go through", self.out)
+        text = "".join(core.wiki._read(os.path.join(learn.journal_dir("backend"), n)) or ""
+                       for n in sorted(os.listdir(learn.journal_dir("backend"))))
+        self.assertIn("- Fixed the importer", text)
+        self.assertNotIn("session s9", text)  # an entry left with no line goes whole
+        self.assertIn("Deploys go through staging elsewhere", core.wiki._read(os.path.join(
+            learn.journal_dir("other"), os.listdir(learn.journal_dir("other"))[0])))
+
     def test_a_damaged_undo_record_stops_the_undo(self):
         # undoing an older extraction in place of the damaged newest one would keep the newest change
         self.soul_page()

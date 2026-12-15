@@ -2035,6 +2035,43 @@ def cmd_why(args):
     return 0
 
 
+def forget_journal(identity, pieces):
+    """Drop the journal lines of identity `identity` that hold any of `pieces` (case and spacing ignored), and an entry
+    left with no line: a forgotten fact must not stay findable in an older entry."""
+    needles = [" ".join(x.split()).lower() for x in pieces if isinstance(x, str) and x.strip()]
+    folder = journal_dir(identity)
+    try:
+        names = sorted(n for n in os.listdir(folder) if re.match(r"^\d{4}-\d{2}\.md$", n))
+    except OSError:
+        return
+    for n in names:
+        path = os.path.join(folder, n)
+        text = core.wiki.read_text(path)
+        if not text:
+            continue
+        blocks, cur = [], []
+        for l in text.split(NL):
+            if l.startswith("## ") and cur:
+                blocks.append(cur)
+                cur = []
+            cur.append(l)
+        blocks.append(cur)
+        out, changed = [], False
+        for b in blocks:
+            keep = [l for l in b if not (not l.startswith("## ") and not JOURNAL_AT.match(l.strip())
+                                         and any(x in " ".join(l.split()).lower() for x in needles))]
+            if len(keep) != len(b):
+                changed = True
+                if not any(l.strip() and not l.startswith("## ") and not JOURNAL_AT.match(l.strip()) for l in keep):
+                    continue
+            out.append(NL.join(keep))
+        if changed:
+            try:
+                core.wiki._write(path, NL.join(out) if out else "")
+            except (IOError, OSError) as e:
+                note("journal %s not cleaned of the forgotten text: %s" % (n, e))
+
+
 def cmd_forget(args):
     """Take out the one memory entry or page line that holds the text."""
     identity, piece = pick_identity(args.identity), " ".join(args.text.split())
@@ -2054,6 +2091,7 @@ def cmd_forget(args):
             gone = remove_item(folder, item)
         except w.WikiError as e:
             return core.fail(first_line(e))
+        forget_journal(identity, [piece, gone])
         log_removed(identity, None, gone)
     print(json.dumps({"identity": identity, "removed": gone}, ensure_ascii=False))
     return 0
