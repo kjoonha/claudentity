@@ -13,7 +13,7 @@ Do what `$ARGUMENTS` asks, then show the result in a few lines, in the user's la
 - `rules`: `$CLAUDENTITY rules [--identity <identity>]`. Show the identity's rules (every session of it is shown them whole) and how full rules.md is (`chars` of `cap`). When it is full or nearly, offer to merge or unpin some.
 - `pin <rule>`: `$CLAUDENTITY rules add "<rule>" [--identity <identity>]` (a rule for every identity: `--identity shared`). Say it was added; when rules.md is full, say so and show the rules so the user can unpin one.
 - `unpin <rule>`: `$CLAUDENTITY rules remove "<piece of the rule>" [--identity <identity>]`. Say which rule was taken out. It is gone, not moved: say `$CLAUDENTITY rules add` puts it back.
-- `forget <text>`: `$CLAUDENTITY forget "<text>" [--identity <identity>]`. Say which line was removed.
+- `forget <text>`: `$CLAUDENTITY forget "<text>" [--identity <identity>]`. Say which line was removed. It is gone: `undo` does not bring it back (undo takes back the newest learning, which may be an older line), so never offer `undo` for it.
 - `undo`: `$CLAUDENTITY undo [--identity <identity>]`. Say what was put back; when it refuses (the files changed since), say why.
 - `why <text>`: `$CLAUDENTITY why "<text>" [--identity <identity>]`. Say when and from which session the line came, whether the user said it or the session saw it, and whether its files still match.
 - `pause` / `resume`: `$CLAUDENTITY learn pause` / `$CLAUDENTITY learn resume`. Paused, claudentity reads no session at all until resumed.
