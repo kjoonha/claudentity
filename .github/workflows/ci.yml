@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04 still has Python 3.8 builds; the oldest Python claudentity supports (stdlib only)
+          - {os: ubuntu-22.04, python: "3.8"}
+          - {os: ubuntu-22.04, python: "3.12"}
+          - {os: macos-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.12"}
+    defaults:
+      run:
+        shell: bash  # Git Bash on Windows: the hooks run in it there too
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: git identity for test repos
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.com
+      - name: unit tests
+        working-directory: claudentity/bin
+        # a failing test's traceback also goes up as an annotation: it reads without the log's admin rights
+        run: |
+          set +e
+          python -m unittest discover -p "test_*.py" > unit.log 2>&1
+          status=$?
+          cat unit.log
+          if [ $status -ne 0 ]; then
+            python - <<'PY'
+          import io, re
+          text = io.open("unit.log", encoding="utf-8", errors="replace").read()
+          for block in re.findall(r"^(?:ERROR|FAIL):.*?(?=^={20,}$|^-{20,}\nRan |\Z)", text, re.M | re.S)[:10]:
+              body = block.strip()[:4000].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print("::error title=unit test::" + body)
+          PY
+          fi
+          exit $status
+      - name: memory bench harness tests
+        run: python -m unittest discover -s bench/memory -p "test_*.py"
+
+  mod:
+    # the learned line, status line row and permission rules of claudentity/hooks/register.tsx, in Claude Code's
+    # own test runner
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: plugin validation
+        run: claude plugin validate claudentity
+      - name: mod tests
+        run: claude plugin test claudentity
