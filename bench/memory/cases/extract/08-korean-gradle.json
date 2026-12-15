@@ -1,0 +1,82 @@
+{
+ "id": "korean-gradle",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "gradlew": "#!/bin/sh\n",
+   "build.gradle": "// app\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "안드로이드 디버그 빌드 해줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "./gradlew assembleDebug"
+   },
+   {
+    "error": "Could not resolve com.android.tools.build:gradle: network is unreachable"
+   }
+  ],
+  [
+   "assistant",
+   "네트워크가 없어서 의존성을 못 받아요. 오프라인 모드로 다시 해볼게요."
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "./gradlew assembleDebug --offline"
+   }
+  ],
+  [
+   "user",
+   "사내망에서는 --offline 으로만 빌드돼. 앞으로 이 프로젝트 디버그 빌드는 항상 ./gradlew assembleDebug --offline 으로 해줘."
+  ],
+  [
+   "assistant",
+   "알겠어요, 앞으로 디버그 빌드는 항상 --offline 으로 할게요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "gradle",
+    "must": [
+     [
+      "assembleDebug"
+     ],
+     [
+      "--offline"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page",
+     "rules"
+    ],
+    "evidence": "observed",
+    "key_terms": [
+     "./gradlew",
+     "--offline",
+     "assembleDebug"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

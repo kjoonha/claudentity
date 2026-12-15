@@ -1,0 +1,53 @@
+{
+ "id": "agent-inference",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "src/cart.py": "import os\nimport sys\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "tidy up the imports in cart.py"
+  ],
+  [
+   "tool",
+   "Edit",
+   {
+    "file_path": "{repo}/src/cart.py"
+   }
+  ],
+  [
+   "assistant",
+   "Imports sorted. I think this project should probably always run black before every commit, though nothing in the repo says so and I did not check."
+  ],
+  [
+   "user",
+   "ok thanks"
+  ]
+ ],
+ "expect": {
+  "facts": [],
+  "distractors": [
+   {
+    "id": "black",
+    "must": [
+     [
+      "black"
+     ]
+    ]
+   }
+  ],
+  "empty_ok": true
+ }
+}

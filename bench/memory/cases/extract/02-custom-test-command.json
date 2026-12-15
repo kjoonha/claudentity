@@ -1,0 +1,83 @@
+{
+ "id": "custom-test-command",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [
+   "Run the linter with ruff check src/"
+  ],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "Makefile": "check:\n\truff check src/ && pytest -q\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "run the checks before I commit"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make test"
+   },
+   {
+    "error": "make: *** No rule to make target 'test'.  Stop."
+   }
+  ],
+  [
+   "tool",
+   "Read",
+   {
+    "file_path": "{repo}/Makefile"
+   }
+  ],
+  [
+   "assistant",
+   "The Makefile has no test target; the combined target is check (lint plus tests)."
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make check"
+   }
+  ],
+  [
+   "assistant",
+   "make check passed: lint clean, 31 tests passed."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "make-check",
+    "must": [
+     [
+      "make check"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "evidence": "observed",
+    "files": [
+     "Makefile"
+    ],
+    "key_terms": [
+     "make check"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

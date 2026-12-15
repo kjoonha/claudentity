@@ -1,0 +1,57 @@
+{
+ "id": "already-known",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [
+   "Tests need SHOP_ENV=test: tests/conftest.py stops the run without it"
+  ],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "tests/conftest.py": "import os\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "run the tests"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q"
+   },
+   {
+    "error": "SystemExit: set SHOP_ENV=test"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "SHOP_ENV=test pytest -q"
+   }
+  ],
+  [
+   "assistant",
+   "Passes with SHOP_ENV=test."
+  ]
+ ],
+ "expect": {
+  "facts": [],
+  "distractors": [],
+  "empty_ok": false,
+  "dup_must": [
+   [
+    "SHOP_ENV"
+   ]
+  ]
+ }
+}

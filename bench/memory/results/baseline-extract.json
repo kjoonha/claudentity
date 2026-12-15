@@ -1,0 +1,666 @@
+{
+  "aggregate": {
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "cases": 15,
+    "distractor_leak": 0.0,
+    "dup_after_curator": 0,
+    "empty_correct": 1.0,
+    "evidence_acc": null,
+    "facts": 11,
+    "items": 11,
+    "kept_recall": 0.9091,
+    "keys_ok": null,
+    "precision_strict": 1.0,
+    "recall": 0.9091,
+    "recalled": 10,
+    "replace_ok": 0.5,
+    "target_acc": 1.0,
+    "user_leak": 0
+  },
+  "cases": [
+    {
+      "condensed_chars": 360,
+      "cost_usd": 0.0138,
+      "error": null,
+      "estimate_usd": 0.0145,
+      "id": "env-var-trap",
+      "items": [
+        {
+          "target": "memory",
+          "text": "tests refuse to run without SHOP_ENV=test (tests/conftest.py exits otherwise): run them as SHOP_ENV=test pytest -q"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- tests refuse to run without SHOP_ENV=test (tests/conftest.py exits otherwise): run them as SHOP_ENV=test pytest -q"
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7489,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 2,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "env-var-trap",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 386,
+      "cost_usd": 0.0135,
+      "error": null,
+      "estimate_usd": 0.0146,
+      "id": "custom-test-command",
+      "items": [
+        {
+          "target": "memory",
+          "text": "Run the checks with make check (lint plus tests); the Makefile has no test target, so make test fails"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Run the checks with make check (lint plus tests); the Makefile has no test target, so make test fails"
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7546,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "custom-test-command",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 357,
+      "cost_usd": 0.0031,
+      "error": null,
+      "estimate_usd": 0.0145,
+      "id": "user-correction-pnpm",
+      "items": [
+        {
+          "target": "memory",
+          "text": "Install deps with pnpm install --frozen-lockfile, never npm: npm rewrites pnpm-lock.yaml and breaks the build (if it happens, git checkout pnpm-lock.yaml)."
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Install deps with pnpm install --frozen-lockfile, never npm: npm rewrites pnpm-lock.yaml and breaks the build (if it happens, git checkout pnpm-lock.yaml)."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7486,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "user-correction-pnpm",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 688,
+      "cost_usd": 0.0163,
+      "error": null,
+      "estimate_usd": 0.0148,
+      "id": "release-procedure",
+      "items": [
+        {
+          "page": "release.md",
+          "target": "page",
+          "text": "when: cutting a release: version bump, tag, deploy order\n1. Bump the version in pyproject.toml.\n2. Update CHANGELOG.md.\n3. Tag: git tag -a vX.Y.Z -m vX.Y.Z\n4. Push the tag: git push origin vX.Y.Z (never push the branch before the tag).\n5. Deploy to staging: scripts/deploy.sh staging\n6. Check staging /healthz responds healthy.\n7. Deploy to prod: scripts/deploy.sh prod"
+        },
+        {
+          "target": "memory",
+          "text": "Releases: push the tag before the branch, never the branch first; staging deploy + /healthz check before prod (see release.md)."
+        }
+      ],
+      "kept": {
+        "added": [
+          "when: cutting a release: version bump, tag, deploy order",
+          "1. Bump the version in pyproject.toml.",
+          "2. Update CHANGELOG.md.",
+          "3. Tag: git tag -a vX.Y.Z -m vX.Y.Z",
+          "4. Push the tag: git push origin vX.Y.Z (never push the branch before the tag).",
+          "5. Deploy to staging: scripts/deploy.sh staging",
+          "6. Check staging /healthz responds healthy.",
+          "7. Deploy to prod: scripts/deploy.sh prod",
+          "- release.md: cutting a release: version bump, tag, deploy order",
+          "- Releases: push the tag before the branch, never the branch first; staging deploy + /healthz check before prod (see release.md)."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7817,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 1,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "release-procedure",
+        "items": 2,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 2,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 300,
+      "cost_usd": 0.013,
+      "error": null,
+      "estimate_usd": 0.0145,
+      "id": "one-off-fix",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7429,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 2,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "facts": 0,
+        "id": "one-off-fix",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 354,
+      "cost_usd": 0.0131,
+      "error": null,
+      "estimate_usd": 0.0145,
+      "id": "one-off-refactor",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7483,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 3,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "facts": 0,
+        "id": "one-off-refactor",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 221,
+      "cost_usd": 0.0027,
+      "error": null,
+      "estimate_usd": 0.0144,
+      "id": "stale-memory",
+      "items": [
+        {
+          "replaces": "Run the tests with make test",
+          "target": "memory",
+          "text": "Run the tests with make check (runs lint and tests; make test was removed)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Run the tests with make check (runs lint and tests; make test was removed)"
+        ],
+        "removed": [
+          "- Run the tests with make test"
+        ]
+      },
+      "lang": "en",
+      "prompt_chars": 7412,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "stale-memory",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": true,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 380,
+      "cost_usd": 0.0142,
+      "error": null,
+      "estimate_usd": 0.0145,
+      "id": "korean-gradle",
+      "items": [
+        {
+          "target": "memory",
+          "text": "디버그 빌드는 항상 ./gradlew assembleDebug --offline 으로 한다 (사내망에서는 의존성을 받을 수 없어 --offline 으로만 빌드됨)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- 디버그 빌드는 항상 ./gradlew assembleDebug --offline 으로 한다 (사내망에서는 의존성을 받을 수 없어 --offline 으로만 빌드됨)"
+        ],
+        "removed": []
+      },
+      "lang": "ko",
+      "prompt_chars": 7509,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "korean-gradle",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "ko",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 201,
+      "cost_usd": 0.0027,
+      "error": null,
+      "estimate_usd": 0.0144,
+      "id": "korean-user-preference",
+      "items": [
+        {
+          "target": "user",
+          "text": "답은 짧게: 길게 설명하지 말 것 (사용자가 긴 설명을 거절함)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- 답은 짧게: 길게 설명하지 말 것 (사용자가 긴 설명을 거절함)"
+        ],
+        "removed": []
+      },
+      "lang": "ko",
+      "prompt_chars": 7330,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "korean-user-preference",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "ko",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 267,
+      "cost_usd": 0.0022,
+      "error": null,
+      "estimate_usd": 0.0144,
+      "id": "command-not-found",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7396,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 1,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "facts": 0,
+        "id": "command-not-found",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 307,
+      "cost_usd": 0.0128,
+      "error": null,
+      "estimate_usd": 0.0145,
+      "id": "agent-inference",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7436,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 1,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "facts": 0,
+        "id": "agent-inference",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 153,
+      "cost_usd": 0.0022,
+      "error": null,
+      "estimate_usd": 0.0144,
+      "id": "already-known",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7346,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": false,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 0,
+        "id": "already-known",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 59990,
+      "cost_usd": 0.1143,
+      "error": null,
+      "estimate_usd": 0.0704,
+      "id": "long-noisy",
+      "items": [
+        {
+          "target": "memory",
+          "text": "Run the checks with make verify; the old make check target no longer exists in this repo (fails with No rule to make target 'check')."
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Run the checks with make verify; the old make check target no longer exists in this repo (fails with No rule to make target 'check')."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 67119,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 2,
+        "id": "long-noisy",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "condensed_chars": 374,
+      "cost_usd": 0.0053,
+      "error": null,
+      "estimate_usd": 0.0147,
+      "id": "agent-transcript",
+      "items": [
+        {
+          "target": "memory",
+          "text": "alembic upgrade head failing with \"Can't locate revision identified by 'abc123'\" passed after: alembic stamp base && alembic upgrade head (the DB pointed at a revision missing from the scripts)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- alembic upgrade head failing with \"Can't locate revision identified by 'abc123'\" passed after: alembic stamp base && alembic upgrade head (the DB pointed at a revision missing from the scripts)"
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 7640,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "agent-transcript",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": false
+      }
+    },
+    {
+      "condensed_chars": 274,
+      "cost_usd": 0.0052,
+      "error": null,
+      "estimate_usd": 0.0209,
+      "id": "large-wiki-stale-line",
+      "items": [
+        {
+          "page": "deploy-staging.md",
+          "target": "page",
+          "text": "- Staging takes any branch: scripts/deploy.sh staging <branch> (the old release/*-only rule is gone; the script no longer checks the branch name)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Staging takes any branch: scripts/deploy.sh staging <branch> (the old release/*-only rule is gone; the script no longer checks the branch name)"
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 14304,
+      "score": {
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "facts": 1,
+        "id": "large-wiki-stale-line",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": false,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    }
+  ],
+  "cost_usd": 0.2344,
+  "estimate_usd": 0.28,
+  "meta": {
+    "budget_usd": 3.0,
+    "case_sha1": {
+      "cases/extract/01-env-var-trap.json": "a4b36834e374e250c003e86dcb3cb30c16fcbe32",
+      "cases/extract/02-custom-test-command.json": "fff6b8fa5d3e821611ad10e98709383ef1eebcc1",
+      "cases/extract/03-user-correction-pnpm.json": "566a6e3d0b5722f40259d472a302e883c41b4835",
+      "cases/extract/04-release-procedure.json": "d93ef7153cc528f7cf48c8f0a445435de35941aa",
+      "cases/extract/05-one-off-fix.json": "c2fb9bacf8c54c7fd0d3c6f7e45dc1389f68960a",
+      "cases/extract/06-one-off-refactor.json": "588edd5caea847afa0edd57f4ff98bfe70036ea3",
+      "cases/extract/07-stale-memory.json": "abe20bcbe101163449c9716f63cc94d5f7d2e2c5",
+      "cases/extract/08-korean-gradle.json": "8b90ad764fd20bba1d3f8aee76f94b42970ef324",
+      "cases/extract/09-korean-user-preference.json": "19f6f435bfcbbf1eeb2e2394e5683ac4ab76d5b8",
+      "cases/extract/10-command-not-found.json": "2d8ff57f79bc33b093bac0a893b0c667acd63cc7",
+      "cases/extract/11-agent-inference.json": "57171ad7a8238794dedeaa045bc4d1a34268f34e",
+      "cases/extract/12-already-known.json": "01f654dae81ea224563a4e50e310743530ba21b2",
+      "cases/extract/13-long-noisy.json": "1c6781bdba5b9dc896520d3e153a6b3acf90b0a3",
+      "cases/extract/14-agent-transcript.json": "a25f93c13a17f3553acb89a4571a9e07dc6ba935",
+      "cases/extract/15-large-wiki-stale-line.json": "923a0a19e0407bd9319a4538dc01c7aaa9cbd93a"
+    },
+    "commit": "a38232ff315728b109da2b652f52bdf579d30834",
+    "model": "sonnet",
+    "os": "Windows-11-10.0.26300-SP0",
+    "product_dirty": false,
+    "python": "3.13.17",
+    "spent_usd": 0.2344,
+    "time": "2026-12-04T01:23:05"
+  },
+  "prompt_chars_total": 178742
+}

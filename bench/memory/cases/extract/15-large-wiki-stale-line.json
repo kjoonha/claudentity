@@ -1,0 +1,74 @@
+{
+ "id": "large-wiki-stale-line",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {},
+  "corpus": "large"
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "put my branch feature/x on staging"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "scripts/deploy.sh staging feature/x"
+   }
+  ],
+  [
+   "assistant",
+   "Deployed feature/x to staging; the smoke test passed."
+  ],
+  [
+   "user",
+   "good. staging takes any branch now, the release/* rule is gone, the deploy script no longer checks the branch name."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "any-branch",
+    "must": [
+     [
+      "any branch"
+     ],
+     [
+      "staging"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "evidence": "user"
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false,
+  "replace": {
+   "old": [
+    [
+     "from the release/* branches only"
+    ]
+   ],
+   "new": [
+    [
+     "any branch"
+    ]
+   ]
+  }
+ }
+}

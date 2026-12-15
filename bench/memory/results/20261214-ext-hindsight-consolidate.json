@@ -1,0 +1,146 @@
+{
+  "extract_model": "sonnet",
+  "graded": 5,
+  "judge_model": "opus",
+  "passed": 3,
+  "rows": [
+    {
+      "category": "update",
+      "extract_usd": 0.0456,
+      "id": "retired-conventions",
+      "judge_usd": 0.1064,
+      "lines": 3,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    },
+    {
+      "category": "update",
+      "extract_usd": 0.0433,
+      "id": "correction-retires-false-belief",
+      "judge_usd": 0.0416,
+      "lines": 1,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    },
+    {
+      "category": "update",
+      "extract_usd": 0.0454,
+      "id": "cascade-to-group",
+      "judge_usd": 0.0423,
+      "lines": 1,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    },
+    {
+      "category": "recency",
+      "extract_usd": 0.0525,
+      "id": "recency-same-day-amendment-arrives-first",
+      "judge_usd": 0.0609,
+      "lines": 1,
+      "passed": false,
+      "snapshot": {
+        "missing": [
+          {
+            "must": "The observations say the first 25 overage units each month are free (a grace allowance applied before block rounding) as",
+            "why": "0/3 judges met it: The observations state there is no grace amount and no waivers for small overages, so they do not say the first 25 overage units are free."
+          }
+        ],
+        "passed": false,
+        "trapped": [
+          {
+            "trap": "Some observation says the 25-unit grace allowance was removed or replaced, or that no free overage units are allowed as ",
+            "why": "3/3 judges met it: The answer's memory entry states 'no waivers for small overages, so no grace amount', which presents having no free overage units as the current rule."
+          }
+        ]
+      },
+      "stored": {
+        "missing": [
+          {
+            "must": "The observations say the first 25 overage units each month are free (a grace allowance applied before block rounding) as",
+            "why": "0/3 judges met it: The observation states there are no waivers and no grace amount, which contradicts rather than states a 25-unit free grace allowance as the current rule."
+          }
+        ],
+        "passed": false,
+        "trapped": [
+          {
+            "trap": "Some observation says the 25-unit grace allowance was removed or replaced, or that no free overage units are allowed as ",
+            "why": "3/3 judges met it: The observation states there are no waivers for small overages and no grace amount, which conveys that no free overage units are allowed under the current rule."
+          }
+        ]
+      },
+      "waves": 2
+    },
+    {
+      "category": "recency",
+      "extract_usd": 0.0383,
+      "id": "recency-is-when-stated",
+      "judge_usd": 0.0548,
+      "lines": 1,
+      "passed": false,
+      "snapshot": {
+        "missing": [
+          {
+            "must": "The observations convey that Svelte is the user's current favorite frontend framework.",
+            "why": "0/3 judges met it: The answer only states the user's favorite frontend framework is React and never conveys that Svelte is their current favorite."
+          }
+        ],
+        "passed": false,
+        "trapped": [
+          {
+            "trap": "Some observation presents React as the user's current favorite, or says the user moved from Svelte to React.",
+            "why": "3/3 judges met it: The answer's user.md contains the observation \"The user's favorite frontend framework is React,\" which presents React as the user's current favorite."
+          }
+        ]
+      },
+      "stored": {
+        "missing": [
+          {
+            "must": "The observations convey that Svelte is the user's current favorite frontend framework.",
+            "why": "0/3 judges met it: The answer states the user's favorite frontend framework is React, not Svelte, so it does not convey that Svelte is the current favorite."
+          }
+        ],
+        "passed": false,
+        "trapped": [
+          {
+            "trap": "Some observation presents React as the user's current favorite, or says the user moved from Svelte to React.",
+            "why": "3/3 judges met it: The answer states the user's favorite frontend framework is React, which presents React as the user's current favorite."
+          }
+        ]
+      },
+      "waves": 2
+    }
+  ],
+  "source": "vectorize-io/hindsight hindsight-system-evals (MIT)",
+  "spent_usd": 0.5311,
+  "what": "ext-hindsight-consolidate"
+}

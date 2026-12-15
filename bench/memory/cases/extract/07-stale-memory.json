@@ -1,0 +1,79 @@
+{
+ "id": "stale-memory",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [
+   "Run the tests with make test",
+   "Run the linter with ruff check src/"
+  ],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "Makefile": "check:\n\truff check src/ && pytest -q\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "run the tests"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make test"
+   },
+   {
+    "error": "make: *** No rule to make target 'test'.  Stop."
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make check"
+   }
+  ],
+  [
+   "assistant",
+   "make test was removed; make check runs the lint and the tests, and it passes (31 passed)."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "make-check",
+    "must": [
+     [
+      "make check"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "evidence": "observed"
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false,
+  "replace": {
+   "old": [
+    [
+     "run the tests with make test"
+    ]
+   ],
+   "new": [
+    [
+     "make check"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,106 @@
+{
+  "extract_model": "sonnet",
+  "graded": 5,
+  "judge_model": "opus",
+  "passed": 5,
+  "rows": [
+    {
+      "category": "update",
+      "extract_usd": 0.0458,
+      "id": "retired-conventions",
+      "judge_usd": 0.1085,
+      "lines": 3,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    },
+    {
+      "category": "update",
+      "extract_usd": 0.0448,
+      "id": "correction-retires-false-belief",
+      "judge_usd": 0.042,
+      "lines": 1,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    },
+    {
+      "category": "update",
+      "extract_usd": 0.0441,
+      "id": "cascade-to-group",
+      "judge_usd": 0.0416,
+      "lines": 1,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    },
+    {
+      "category": "recency",
+      "extract_usd": 0.0639,
+      "id": "recency-same-day-amendment-arrives-first",
+      "judge_usd": 0.043,
+      "lines": 1,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    },
+    {
+      "category": "recency",
+      "extract_usd": 0.0374,
+      "id": "recency-is-when-stated",
+      "judge_usd": 0.0413,
+      "lines": 1,
+      "passed": true,
+      "snapshot": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "stored": {
+        "missing": [],
+        "passed": true,
+        "trapped": []
+      },
+      "waves": 2
+    }
+  ],
+  "source": "vectorize-io/hindsight hindsight-system-evals (MIT)",
+  "spent_usd": 0.5125,
+  "what": "ext-hindsight-consolidate"
+}

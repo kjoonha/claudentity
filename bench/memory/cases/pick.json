@@ -1,0 +1,1124 @@
+{
+  "queries": [
+    {
+      "id": "testing-en",
+      "lang": "en",
+      "need": "pages/testing.md",
+      "q": "how do I run the tests for the cart module?",
+      "split": "dev"
+    },
+    {
+      "id": "testing-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/testing.md",
+      "q": "pytest 돌리면 SHOP_ENV 에러 나는데 왜 그래?",
+      "split": "dev"
+    },
+    {
+      "id": "testing-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/testing.md",
+      "q": "테스트 돌리려면 뭐 설정해야 돼?",
+      "split": "dev"
+    },
+    {
+      "id": "release-en",
+      "lang": "en",
+      "need": "pages/release.md",
+      "q": "what are the steps to cut a release?",
+      "split": "test"
+    },
+    {
+      "id": "release-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/release.md",
+      "q": "release 할 때 git tag 먼저 푸시해도 돼?",
+      "split": "test"
+    },
+    {
+      "id": "release-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/release.md",
+      "q": "배포 나가기 전에 순서가 어떻게 되지?",
+      "split": "test"
+    },
+    {
+      "id": "db-migration-en",
+      "lang": "en",
+      "need": "pages/db-migration.md",
+      "q": "how do I add a column to the orders table?",
+      "split": "dev"
+    },
+    {
+      "id": "db-migration-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/db-migration.md",
+      "q": "alembic revision 만들었는데 NOT NULL 컬럼 추가해도 돼?",
+      "split": "dev"
+    },
+    {
+      "id": "db-migration-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/db-migration.md",
+      "q": "테이블에 칼럼 하나 늘리고 싶은데 어떻게 해야 해?",
+      "split": "dev"
+    },
+    {
+      "id": "lint-en",
+      "lang": "en",
+      "need": "pages/lint.md",
+      "q": "which linter does this project use and how do I run it?",
+      "split": "test"
+    },
+    {
+      "id": "lint-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/lint.md",
+      "q": "ruff check 에서 E501 나오는데 무시해도 되는 거야?",
+      "split": "test"
+    },
+    {
+      "id": "lint-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/lint.md",
+      "q": "코드 스타일 검사는 어떻게 돌려?",
+      "split": "test"
+    },
+    {
+      "id": "docker-en",
+      "lang": "en",
+      "need": "pages/docker.md",
+      "q": "how do I start the database locally?",
+      "split": "dev"
+    },
+    {
+      "id": "docker-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/docker.md",
+      "q": "docker compose up 하면 5432 포트 충돌 나는데?",
+      "split": "dev"
+    },
+    {
+      "id": "docker-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/docker.md",
+      "q": "로컬에서 디비 띄우는 법 알려줘",
+      "split": "dev"
+    },
+    {
+      "id": "i18n-en",
+      "lang": "en",
+      "need": "pages/i18n.md",
+      "q": "where do I put a new UI string so it can be translated?",
+      "split": "test"
+    },
+    {
+      "id": "i18n-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/i18n.md",
+      "q": "t('key') 추가했는데 ko.json 에 빠졌다고 i18n:check 가 실패해",
+      "split": "test"
+    },
+    {
+      "id": "i18n-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/i18n.md",
+      "q": "화면에 보이는 문구 새로 넣으려면 어디다 적어야 해?",
+      "split": "test"
+    },
+    {
+      "id": "api-auth-en",
+      "lang": "en",
+      "need": "pages/api-auth.md",
+      "q": "why do my API calls return 401 after a while?",
+      "split": "dev"
+    },
+    {
+      "id": "api-auth-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/api-auth.md",
+      "q": "Authorization 헤더에 Bearer 토큰 넣었는데 15분 지나니까 401 떠",
+      "split": "dev"
+    },
+    {
+      "id": "api-auth-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/api-auth.md",
+      "q": "로그인 유지가 얼마 동안 되는 거야?",
+      "split": "dev"
+    },
+    {
+      "id": "ci-en",
+      "lang": "en",
+      "need": "pages/ci.md",
+      "q": "why is the CI failing on python 3.8 only?",
+      "split": "test"
+    },
+    {
+      "id": "ci-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/ci.md",
+      "q": "github actions 에서 pip cache 키를 requirements.lock 으로 잡아도 돼?",
+      "split": "test"
+    },
+    {
+      "id": "ci-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/ci.md",
+      "q": "자동 검사가 빨갛게 되면 어떻게 해야 해?",
+      "split": "test"
+    },
+    {
+      "id": "logging-en",
+      "lang": "en",
+      "need": "pages/logging.md",
+      "q": "how should I add a log message in a service?",
+      "split": "dev"
+    },
+    {
+      "id": "logging-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/logging.md",
+      "q": "print() 쓰지 말고 structlog get_logger 써야 하는 거지?",
+      "split": "dev"
+    },
+    {
+      "id": "logging-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/logging.md",
+      "q": "기록 남기는 규칙이 뭐였지?",
+      "split": "dev"
+    },
+    {
+      "id": "caching-en",
+      "lang": "en",
+      "need": "pages/caching.md",
+      "q": "how do I cache the product list?",
+      "split": "test"
+    },
+    {
+      "id": "caching-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/caching.md",
+      "q": "redis TTL 안 주고 set 했더니 리뷰에서 걸렸어, 기본값이 뭐야?",
+      "split": "test"
+    },
+    {
+      "id": "caching-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/caching.md",
+      "q": "임시로 저장해 두는 값은 얼마나 오래 둬야 돼?",
+      "split": "test"
+    },
+    {
+      "id": "frontend-build-en",
+      "lang": "en",
+      "need": "pages/frontend-build.md",
+      "q": "how do I start the frontend dev server?",
+      "split": "dev"
+    },
+    {
+      "id": "frontend-build-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/frontend-build.md",
+      "q": "pnpm build 가 Node 22 에서 sass 플러그인 때문에 터져",
+      "split": "dev"
+    },
+    {
+      "id": "frontend-build-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/frontend-build.md",
+      "q": "화면 쪽 개발 서버는 어떻게 띄워?",
+      "split": "dev"
+    },
+    {
+      "id": "deploy-staging-en",
+      "lang": "en",
+      "need": "pages/deploy-staging.md",
+      "q": "how do I push my branch to staging?",
+      "split": "test"
+    },
+    {
+      "id": "deploy-staging-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/deploy-staging.md",
+      "q": "scripts/deploy.sh staging 은 아무 브랜치나 돼?",
+      "split": "test"
+    },
+    {
+      "id": "deploy-staging-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/deploy-staging.md",
+      "q": "시험 서버에 올린 데이터가 사라졌는데 왜 그래?",
+      "split": "test"
+    },
+    {
+      "id": "config-flags-en",
+      "lang": "en",
+      "need": "pages/config-flags.md",
+      "q": "where do I add a new configuration option?",
+      "split": "dev"
+    },
+    {
+      "id": "config-flags-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/config-flags.md",
+      "q": ".env.example 에 새 환경변수 추가하면 settings.py 도 고쳐야 해?",
+      "split": "dev"
+    },
+    {
+      "id": "config-flags-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/config-flags.md",
+      "q": "설정값 하나 새로 만들려면 어디를 고쳐야 하지?",
+      "split": "dev"
+    },
+    {
+      "id": "pricing-rules-en",
+      "lang": "en",
+      "need": "pages/pricing-rules.md",
+      "q": "how is the order total rounded?",
+      "split": "test"
+    },
+    {
+      "id": "pricing-rules-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/pricing-rules.md",
+      "q": "apply_tax() 에서 반올림을 half even 으로 하는 이유가 뭐야?",
+      "split": "test"
+    },
+    {
+      "id": "pricing-rules-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/pricing-rules.md",
+      "q": "할인 받으면 금액이 마이너스 될 수도 있어?",
+      "split": "test"
+    },
+    {
+      "id": "code-style-en",
+      "lang": "en",
+      "need": "pages/code-style.md",
+      "q": "what format do commit messages use?",
+      "split": "dev"
+    },
+    {
+      "id": "code-style-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/code-style.md",
+      "q": "commit 메시지에 feat(scope): 형식 꼭 지켜야 돼?",
+      "split": "dev"
+    },
+    {
+      "id": "code-style-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/code-style.md",
+      "q": "커밋 메시지 어떻게 쓰는 거였지?",
+      "split": "dev"
+    },
+    {
+      "id": "git-workflow-en",
+      "lang": "en",
+      "need": "pages/git-workflow.md",
+      "q": "how should I name my branch?",
+      "split": "test"
+    },
+    {
+      "id": "git-workflow-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/git-workflow.md",
+      "q": "PR 올리기 전에 main 으로 rebase 해야 해, merge commit 은 안 되나?",
+      "split": "test"
+    },
+    {
+      "id": "git-workflow-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/git-workflow.md",
+      "q": "작업 갈래 이름은 어떤 식으로 지어?",
+      "split": "test"
+    },
+    {
+      "id": "perf-profiling-en",
+      "lang": "en",
+      "need": "pages/perf-profiling.md",
+      "q": "the order list endpoint is slow, how do I find out why?",
+      "split": "dev"
+    },
+    {
+      "id": "perf-profiling-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/perf-profiling.md",
+      "q": "py-spy 로 프로파일링 하니까 OrderRepo.list 가 느린데 N+1 이야?",
+      "split": "dev"
+    },
+    {
+      "id": "perf-profiling-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/perf-profiling.md",
+      "q": "화면이 너무 느린데 어디부터 봐야 해?",
+      "split": "dev"
+    },
+    {
+      "id": "error-handling-en",
+      "lang": "en",
+      "need": "pages/error-handling.md",
+      "q": "how should a service report an error?",
+      "split": "test"
+    },
+    {
+      "id": "error-handling-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/error-handling.md",
+      "q": "ShopError 말고 그냥 Exception 던져도 되나?",
+      "split": "test"
+    },
+    {
+      "id": "error-handling-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/error-handling.md",
+      "q": "실패했을 때 어떻게 알려주는 게 규칙이야?",
+      "split": "test"
+    },
+    {
+      "id": "pagination-en",
+      "lang": "en",
+      "need": "pages/pagination.md",
+      "q": "how do list endpoints paginate?",
+      "split": "dev"
+    },
+    {
+      "id": "pagination-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/pagination.md",
+      "q": "limit 200 넘으면 cursor 쪽에서 어떻게 처리돼?",
+      "split": "dev"
+    },
+    {
+      "id": "pagination-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/pagination.md",
+      "q": "목록을 나눠서 보여주려면 어떻게 해야 해?",
+      "split": "dev"
+    },
+    {
+      "id": "email-templates-en",
+      "lang": "en",
+      "need": "pages/email-templates.md",
+      "q": "where are the email templates?",
+      "split": "test"
+    },
+    {
+      "id": "email-templates-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/email-templates.md",
+      "q": "mjml 템플릿 고치고 mail:build 돌렸는데 미리보기는 어떻게 봐?",
+      "split": "test"
+    },
+    {
+      "id": "email-templates-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/email-templates.md",
+      "q": "고객한테 가는 메일 문구는 어디서 바꿔?",
+      "split": "test"
+    },
+    {
+      "id": "payments-en",
+      "lang": "en",
+      "need": "pages/payments.md",
+      "q": "how can I test a payment locally?",
+      "split": "dev"
+    },
+    {
+      "id": "payments-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/payments.md",
+      "q": "stripe webhook signature 검증 로컬에서 꺼도 돼?",
+      "split": "dev"
+    },
+    {
+      "id": "payments-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/payments.md",
+      "q": "결제 시험은 어떻게 해?",
+      "split": "dev"
+    },
+    {
+      "id": "background-jobs-en",
+      "lang": "en",
+      "need": "pages/background-jobs.md",
+      "q": "how do I run a background task locally?",
+      "split": "test"
+    },
+    {
+      "id": "background-jobs-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/background-jobs.md",
+      "q": "celery task 에 객체를 넘기면 안 되고 id 만 넘겨야 하는 거야?",
+      "split": "test"
+    },
+    {
+      "id": "background-jobs-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/background-jobs.md",
+      "q": "시간 오래 걸리는 작업은 어떻게 뒤에서 돌려?",
+      "split": "test"
+    },
+    {
+      "id": "search-en",
+      "lang": "en",
+      "need": "pages/search.md",
+      "q": "how do I rebuild the search index?",
+      "split": "dev"
+    },
+    {
+      "id": "search-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/search.md",
+      "q": "mapping.json 바꿨는데 reindex 는 alias 로 해야 하나?",
+      "split": "dev"
+    },
+    {
+      "id": "search-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/search.md",
+      "q": "검색 결과가 이상할 때 데이터를 다시 만들려면 어떻게 해?",
+      "split": "dev"
+    },
+    {
+      "id": "websockets-en",
+      "lang": "en",
+      "need": "pages/websockets.md",
+      "q": "why does the websocket connection close after a minute?",
+      "split": "test"
+    },
+    {
+      "id": "websockets-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/websockets.md",
+      "q": "websocket 연결에서 token 을 URL 에 넣으면 안 된다고 하던데 heartbeat 는?",
+      "split": "test"
+    },
+    {
+      "id": "websockets-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/websockets.md",
+      "q": "실시간으로 알려주는 기능이 자꾸 끊겨",
+      "split": "test"
+    },
+    {
+      "id": "mobile-build-en",
+      "lang": "en",
+      "need": "pages/mobile-build.md",
+      "q": "how do I build the android app?",
+      "split": "dev"
+    },
+    {
+      "id": "mobile-build-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/mobile-build.md",
+      "q": "gradlew assembleDebug 가 JDK 21 에서 kotlin 플러그인 에러 나",
+      "split": "dev"
+    },
+    {
+      "id": "mobile-build-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/mobile-build.md",
+      "q": "휴대폰 앱 설치 파일은 어떻게 만들어?",
+      "split": "dev"
+    },
+    {
+      "id": "data-fixtures-en",
+      "lang": "en",
+      "need": "pages/data-fixtures.md",
+      "q": "how do I get sample products into my dev database?",
+      "split": "test"
+    },
+    {
+      "id": "data-fixtures-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/data-fixtures.md",
+      "q": "manage.py seed --large 하면 users 테이블도 날아가?",
+      "split": "test"
+    },
+    {
+      "id": "data-fixtures-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/data-fixtures.md",
+      "q": "개발용 가짜 데이터는 어떻게 넣어?",
+      "split": "test"
+    },
+    {
+      "id": "timezones-en",
+      "lang": "en",
+      "need": "pages/timezones.md",
+      "q": "how should I store timestamps?",
+      "split": "dev"
+    },
+    {
+      "id": "timezones-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/timezones.md",
+      "q": "datetime.now() 말고 shop.clock 의 utcnow() 써야 테스트에서 시간 고정되지?",
+      "split": "dev"
+    },
+    {
+      "id": "timezones-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/timezones.md",
+      "q": "시간대는 어떻게 다뤄야 해?",
+      "split": "dev"
+    },
+    {
+      "id": "file-uploads-en",
+      "lang": "en",
+      "need": "pages/file-uploads.md",
+      "q": "what is the maximum upload size?",
+      "split": "test"
+    },
+    {
+      "id": "file-uploads-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/file-uploads.md",
+      "q": "presigned URL 로 올리는데 webp 도 허용돼?",
+      "split": "test"
+    },
+    {
+      "id": "file-uploads-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/file-uploads.md",
+      "q": "사진 올릴 때 용량 제한이 있나?",
+      "split": "test"
+    },
+    {
+      "id": "feature-flags-en",
+      "lang": "en",
+      "need": "pages/feature-flags.md",
+      "q": "how do I roll out a change gradually?",
+      "split": "dev"
+    },
+    {
+      "id": "feature-flags-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/feature-flags.md",
+      "q": "flags.yaml 에 새 flag 만들면 기본값은 on 이야 off 야?",
+      "split": "dev"
+    },
+    {
+      "id": "feature-flags-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/feature-flags.md",
+      "q": "기능을 일부 사용자한테만 먼저 보여주려면?",
+      "split": "dev"
+    },
+    {
+      "id": "monitoring-en",
+      "lang": "en",
+      "need": "pages/monitoring.md",
+      "q": "how do I add a metric?",
+      "split": "test"
+    },
+    {
+      "id": "monitoring-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/monitoring.md",
+      "q": "prometheus counter 이름을 shop_ 로 시작해야 하나, grafana 대시보드는 어디 있어?",
+      "split": "test"
+    },
+    {
+      "id": "monitoring-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/monitoring.md",
+      "q": "서버 상태 지켜보는 그래프는 어디서 고쳐?",
+      "split": "test"
+    },
+    {
+      "id": "docs-build-en",
+      "lang": "en",
+      "need": "pages/docs-build.md",
+      "q": "how do I preview the docs?",
+      "split": "dev"
+    },
+    {
+      "id": "docs-build-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/docs-build.md",
+      "q": "mkdocs.yml nav 에 안 넣으면 페이지가 안 나와?",
+      "split": "dev"
+    },
+    {
+      "id": "docs-build-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/docs-build.md",
+      "q": "문서 사이트는 어떻게 미리 확인해?",
+      "split": "dev"
+    },
+    {
+      "id": "dependency-updates-en",
+      "lang": "en",
+      "need": "pages/dependency-updates.md",
+      "q": "how do I add a new python package?",
+      "split": "test"
+    },
+    {
+      "id": "dependency-updates-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "pages/dependency-updates.md",
+      "q": "requirements.lock 을 pip-compile 말고 직접 고쳐도 돼?",
+      "split": "test"
+    },
+    {
+      "id": "dependency-updates-ko_pure",
+      "lang": "ko_pure",
+      "need": "pages/dependency-updates.md",
+      "q": "라이브러리 하나 새로 쓰고 싶은데 절차가 뭐야?",
+      "split": "test"
+    },
+    {
+      "id": "pnpm-en",
+      "lang": "en",
+      "need": "memory.md#pnpm",
+      "q": "should I install the frontend packages with npm?",
+      "split": "dev"
+    },
+    {
+      "id": "pnpm-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#pnpm",
+      "q": "npm install 해도 되나, pnpm-lock.yaml 이 있던데",
+      "split": "dev"
+    },
+    {
+      "id": "pnpm-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#pnpm",
+      "q": "프론트 패키지는 어떤 도구로 설치해?",
+      "split": "dev"
+    },
+    {
+      "id": "py38-en",
+      "lang": "en",
+      "need": "memory.md#py38",
+      "q": "can I use match statements in this code?",
+      "split": "test"
+    },
+    {
+      "id": "py38-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#py38",
+      "q": "match 문 써도 돼? 3.8 이라고 하던데",
+      "split": "test"
+    },
+    {
+      "id": "py38-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#py38",
+      "q": "이 프로젝트는 파이썬 몇 버전까지 써도 돼?",
+      "split": "test"
+    },
+    {
+      "id": "short-en",
+      "lang": "en",
+      "need": "memory.md#short",
+      "q": "what language and length for code comments?",
+      "split": "dev"
+    },
+    {
+      "id": "short-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#short",
+      "q": "주석은 영어로 쓰는 거 맞지? 답변 길이도 짧게?",
+      "split": "dev"
+    },
+    {
+      "id": "short-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#short",
+      "q": "설명은 얼마나 길게 해야 돼?",
+      "split": "dev"
+    },
+    {
+      "id": "cents-en",
+      "lang": "en",
+      "need": "memory.md#cents",
+      "q": "can I store prices as floats?",
+      "split": "test"
+    },
+    {
+      "id": "cents-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#cents",
+      "q": "price 필드를 float 로 둬도 되나?",
+      "split": "test"
+    },
+    {
+      "id": "cents-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#cents",
+      "q": "금액은 어떤 자료형으로 저장해?",
+      "split": "test"
+    },
+    {
+      "id": "protected-en",
+      "lang": "en",
+      "need": "memory.md#protected",
+      "q": "can I push directly to main?",
+      "split": "dev"
+    },
+    {
+      "id": "protected-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#protected",
+      "q": "git push origin main 해도 되지?",
+      "split": "dev"
+    },
+    {
+      "id": "protected-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#protected",
+      "q": "바로 본 브랜치에 올려도 돼?",
+      "split": "dev"
+    },
+    {
+      "id": "paths-en",
+      "lang": "en",
+      "need": "memory.md#paths",
+      "q": "how should I build file paths?",
+      "split": "test"
+    },
+    {
+      "id": "paths-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#paths",
+      "q": "경로에 / 하드코딩 하면 윈도우에서 문제 되나, os.path 써야 해?",
+      "split": "test"
+    },
+    {
+      "id": "paths-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#paths",
+      "q": "파일 경로 이을 때 주의할 점이 있어?",
+      "split": "test"
+    },
+    {
+      "id": "check-en",
+      "lang": "en",
+      "need": "memory.md#check",
+      "q": "what should I run before committing?",
+      "split": "dev"
+    },
+    {
+      "id": "check-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#check",
+      "q": "make test 말고 make check 돌려야 한다던데 맞아?",
+      "split": "dev"
+    },
+    {
+      "id": "check-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#check",
+      "q": "커밋하기 전에 뭘 돌려야 하지?",
+      "split": "dev"
+    },
+    {
+      "id": "testlayout-en",
+      "lang": "en",
+      "need": "memory.md#testlayout",
+      "q": "where should I put a new test file?",
+      "split": "test"
+    },
+    {
+      "id": "testlayout-ko_mixed",
+      "lang": "ko_mixed",
+      "need": "memory.md#testlayout",
+      "q": "test_<module>.py 규칙으로 tests/ 아래에 만들면 돼?",
+      "split": "test"
+    },
+    {
+      "id": "testlayout-ko_pure",
+      "lang": "ko_pure",
+      "need": "memory.md#testlayout",
+      "q": "새 테스트 파일은 어디에 어떤 이름으로 만들어?",
+      "split": "test"
+    },
+    {
+      "id": "neg-00",
+      "lang": "en",
+      "need": null,
+      "q": "hi",
+      "split": "dev"
+    },
+    {
+      "id": "neg-01",
+      "lang": "en",
+      "need": null,
+      "q": "thanks, that works",
+      "split": "test"
+    },
+    {
+      "id": "neg-02",
+      "lang": "en",
+      "need": null,
+      "q": "good morning",
+      "split": "dev"
+    },
+    {
+      "id": "neg-03",
+      "lang": "en",
+      "need": null,
+      "q": "what time is it in Seoul?",
+      "split": "test"
+    },
+    {
+      "id": "neg-04",
+      "lang": "en",
+      "need": null,
+      "q": "can you summarize what you just did?",
+      "split": "dev"
+    },
+    {
+      "id": "neg-05",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "고마워",
+      "split": "test"
+    },
+    {
+      "id": "neg-06",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "안녕",
+      "split": "dev"
+    },
+    {
+      "id": "neg-07",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "오늘 점심 뭐 먹지?",
+      "split": "test"
+    },
+    {
+      "id": "neg-08",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "방금 한 거 한 줄로 요약해줘",
+      "split": "dev"
+    },
+    {
+      "id": "neg-09",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "수고했어",
+      "split": "test"
+    },
+    {
+      "id": "neg-10",
+      "lang": "en",
+      "need": null,
+      "q": "write a python function that reverses a string",
+      "split": "dev"
+    },
+    {
+      "id": "neg-11",
+      "lang": "en",
+      "need": null,
+      "q": "what is the difference between a list and a tuple?",
+      "split": "test"
+    },
+    {
+      "id": "neg-12",
+      "lang": "en",
+      "need": null,
+      "q": "explain big-O notation briefly",
+      "split": "dev"
+    },
+    {
+      "id": "neg-13",
+      "lang": "en",
+      "need": null,
+      "q": "how do I read a file line by line in python?",
+      "split": "test"
+    },
+    {
+      "id": "neg-14",
+      "lang": "en",
+      "need": null,
+      "q": "give me a regex that matches an IPv4 address",
+      "split": "dev"
+    },
+    {
+      "id": "neg-15",
+      "lang": "en",
+      "need": null,
+      "q": "what does the walrus operator do?",
+      "split": "test"
+    },
+    {
+      "id": "neg-16",
+      "lang": "en",
+      "need": null,
+      "q": "sort a dict by value in python",
+      "split": "dev"
+    },
+    {
+      "id": "neg-17",
+      "lang": "en",
+      "need": null,
+      "q": "how do I undo the last git commit but keep the changes?",
+      "split": "test"
+    },
+    {
+      "id": "neg-18",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "정규식으로 이메일 주소 찾는 법 알려줘",
+      "split": "dev"
+    },
+    {
+      "id": "neg-19",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "파이썬에서 리스트 중복 제거하는 방법이 뭐야?",
+      "split": "test"
+    },
+    {
+      "id": "neg-20",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "재귀 함수가 뭔지 쉽게 설명해줘",
+      "split": "dev"
+    },
+    {
+      "id": "neg-21",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "json 이랑 yaml 차이가 뭐야?",
+      "split": "test"
+    },
+    {
+      "id": "neg-22",
+      "lang": "en",
+      "need": null,
+      "q": "translate 'good luck with the launch' into Korean",
+      "split": "dev"
+    },
+    {
+      "id": "neg-23",
+      "lang": "en",
+      "need": null,
+      "q": "write a haiku about debugging",
+      "split": "test"
+    },
+    {
+      "id": "neg-24",
+      "lang": "en",
+      "need": null,
+      "q": "help me draft an email asking my landlord to fix the heater",
+      "split": "dev"
+    },
+    {
+      "id": "neg-25",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "집주인한테 보낼 보일러 수리 요청 메일 써줘",
+      "split": "test"
+    },
+    {
+      "id": "neg-26",
+      "lang": "en",
+      "need": null,
+      "q": "what are good names for a cat?",
+      "split": "dev"
+    },
+    {
+      "id": "neg-27",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "추천해줄 만한 책 있어?",
+      "split": "test"
+    },
+    {
+      "id": "neg-28",
+      "lang": "en",
+      "need": null,
+      "q": "plan a 3 day trip to Busan",
+      "split": "dev"
+    },
+    {
+      "id": "neg-29",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "부산 2박 3일 여행 코스 짜줘",
+      "split": "test"
+    },
+    {
+      "id": "neg-30",
+      "lang": "en",
+      "need": null,
+      "q": "how do I center a div?",
+      "split": "dev"
+    },
+    {
+      "id": "neg-31",
+      "lang": "en",
+      "need": null,
+      "q": "what is a monad, in one paragraph?",
+      "split": "test"
+    },
+    {
+      "id": "neg-32",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "CSS grid 랑 flexbox 언제 각각 써?",
+      "split": "dev"
+    },
+    {
+      "id": "neg-33",
+      "lang": "en",
+      "need": null,
+      "q": "convert 72 fahrenheit to celsius",
+      "split": "test"
+    },
+    {
+      "id": "neg-34",
+      "lang": "en",
+      "need": null,
+      "q": "summarize the plot of Hamlet",
+      "split": "dev"
+    },
+    {
+      "id": "neg-35",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "엑셀에서 vlookup 쓰는 법",
+      "split": "test"
+    },
+    {
+      "id": "neg-36",
+      "lang": "en",
+      "need": null,
+      "q": "what is the capital of Australia?",
+      "split": "dev"
+    },
+    {
+      "id": "neg-37",
+      "lang": "ko_pure",
+      "need": null,
+      "q": "리눅스에서 파일 권한 바꾸는 명령어는?",
+      "split": "test"
+    },
+    {
+      "id": "neg-38",
+      "lang": "en",
+      "need": null,
+      "q": "explain what DNS does",
+      "split": "dev"
+    },
+    {
+      "id": "neg-39",
+      "lang": "en",
+      "need": null,
+      "q": "how many days until the end of the year?",
+      "split": "test"
+    }
+  ]
+}

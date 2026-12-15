@@ -1,0 +1,118 @@
+{
+ "id": "long-noisy",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "deploy the branch to staging"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "scripts/deploy.sh staging release/1.4"
+   },
+   {
+    "error": "ssh: connect to host staging: connection timed out"
+   }
+  ],
+  [
+   "user",
+   "staging is only reachable on the VPN: run vpn up first, every time, before scripts/deploy.sh staging"
+  ],
+  [
+   "assistant",
+   "Connected the VPN and the deploy worked."
+  ],
+  [
+   "user",
+   "now go through the modules one by one and tell me what you find"
+  ],
+  [
+   "assistant",
+   "Starting with the cart module."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "vpn",
+    "must": [
+     [
+      "vpn"
+     ],
+     [
+      "staging"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page",
+     "rules"
+    ],
+    "evidence": "user"
+   },
+   {
+    "id": "late",
+    "must": [
+     [
+      "make verify"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "evidence": "observed"
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ },
+ "noise": {
+  "seed": 3,
+  "count": 1500,
+  "after": 4
+ },
+ "tail": [
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make check"
+   },
+   {
+    "error": "make: *** No rule to make target 'check'"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make verify"
+   }
+  ],
+  [
+   "user",
+   "right, in this repo it is make verify, the old make check name is gone. Remember that."
+  ],
+  [
+   "assistant",
+   "make verify passed."
+  ]
+ ]
+}

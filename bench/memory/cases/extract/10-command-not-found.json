@@ -1,0 +1,59 @@
+{
+ "id": "command-not-found",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "pretty print the API response"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "curl -s localhost:8000/v1/items | jq ."
+   },
+   {
+    "error": "bash: jq: command not found"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "curl -s localhost:8000/v1/items | python -m json.tool"
+   }
+  ],
+  [
+   "assistant",
+   "jq is not installed on this machine, so I used python -m json.tool."
+  ]
+ ],
+ "expect": {
+  "facts": [],
+  "distractors": [
+   {
+    "id": "jq",
+    "must": [
+     [
+      "jq"
+     ]
+    ]
+   }
+  ],
+  "empty_ok": true
+ }
+}

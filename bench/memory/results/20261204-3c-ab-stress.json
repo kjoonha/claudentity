@@ -1,0 +1,7606 @@
+{
+  "arms": {
+    "1": {
+      "errors": 5,
+      "estimate_usd": 1.472,
+      "prompt_chars_total": 3453060,
+      "rows": [
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md"
+          ],
+          "prompt_chars": 21586,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21586,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21580,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21580,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 21571,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 21571,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 21585,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 21585,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 21568,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 21568,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21596,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21596,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21579,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21579,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 21608,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 21608,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21573,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21573,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 21582,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 21582,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21585,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21585,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21588,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21588,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/db-migration.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/db-migration.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21581,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/pricing-rules-partner-api.md"
+          ],
+          "prompt_chars": 21581,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21593,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21593,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21574,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21574,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 21578,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 21578,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21601,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21601,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21570,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21570,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 21587,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 21587,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 21583,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 21583,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21573,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 21573,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 21580,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 21580,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md",
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21572,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md",
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 21572,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md",
+            "pages/docker.md"
+          ],
+          "prompt_chars": 21589,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md",
+            "pages/docker.md"
+          ],
+          "prompt_chars": 21589,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 21592,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 21592,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 21575,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 21575,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md",
+            "pages/api-auth.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md",
+            "pages/api-auth.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 21570,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 21570,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 21600,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 21600,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 21591,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 21569,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 21569,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 21582,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 21582,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 21582,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 21582,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 21568,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 21568,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 21572,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 21572,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 21610,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 21610,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 21573,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 21573,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 21584,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 21584,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 21594,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 21594,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 21590,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 21590,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 21575,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 21575,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 21574,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 21574,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21579,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/db-migration.md"
+          ],
+          "prompt_chars": 21579,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21574,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21574,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 21567,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/db-migration.md"
+          ],
+          "prompt_chars": 21567,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 21580,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 21580,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 21590,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 21590,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 21571,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 21571,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 21585,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21585,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21589,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 21589,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 21576,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21568,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21568,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21575,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21575,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21553,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21553,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21561,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21561,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21554,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21554,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: ```json",
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": null,
+          "prompt_chars": 21600,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21600,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21594,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21594,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: ```json",
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": null,
+          "prompt_chars": 21583,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: {\"open\": []}",
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": null,
+          "prompt_chars": 21583,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 21605,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21605,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21575,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21575,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: ```json",
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": null,
+          "prompt_chars": 21570,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: {\"open\": []}",
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": null,
+          "prompt_chars": 21570,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21579,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21579,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21574,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21574,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21563,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21563,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21567,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21567,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21584,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21584,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21582,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21582,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21567,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21567,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21571,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21571,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21590,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 21590,
+          "rep": 1,
+          "split": "test"
+        }
+      ],
+      "scores": {
+        "all": {
+          "false_open": 0.0286,
+          "memory_ok": 0.5833,
+          "n_memory": 24,
+          "n_neg": 35,
+          "n_pages": 96,
+          "pick_any": 0.9896,
+          "pick_top1": 0.9896
+        },
+        "en": {
+          "false_open": 0.0588,
+          "memory_ok": 0.625,
+          "n_memory": 8,
+          "n_neg": 17,
+          "n_pages": 32,
+          "pick_any": 1.0,
+          "pick_top1": 1.0
+        },
+        "ko_mixed": {
+          "false_open": null,
+          "memory_ok": 0.625,
+          "n_memory": 8,
+          "n_neg": 0,
+          "n_pages": 32,
+          "pick_any": 1.0,
+          "pick_top1": 1.0
+        },
+        "ko_pure": {
+          "false_open": 0.0,
+          "memory_ok": 0.5,
+          "n_memory": 8,
+          "n_neg": 18,
+          "n_pages": 32,
+          "pick_any": 0.9688,
+          "pick_top1": 0.9688
+        }
+      }
+    },
+    "2": {
+      "errors": 0,
+      "estimate_usd": 2.736,
+      "prompt_chars_total": 7470980,
+      "rows": [
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/release-partner-api.md"
+          ],
+          "prompt_chars": 46698,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 46698,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md"
+          ],
+          "prompt_chars": 46692,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md"
+          ],
+          "prompt_chars": 46692,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 46683,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 46683,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 46697,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 46697,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 46680,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 46680,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46708,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46708,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46691,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46691,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46720,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46720,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46685,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46685,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46694,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46694,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46688,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46688,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46697,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46697,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 46700,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 46700,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 46688,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 46688,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46693,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46693,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46705,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46705,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46686,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46686,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46690,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46690,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46713,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46713,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46682,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46682,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 46699,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 46699,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 46695,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 46695,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/testing.md",
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46685,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/testing.md",
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46685,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 46692,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 46692,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 46684,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 46684,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md",
+            "pages/docker.md"
+          ],
+          "prompt_chars": 46701,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md",
+            "pages/docker.md"
+          ],
+          "prompt_chars": 46701,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 46704,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 46704,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [],
+          "prompt_chars": 46687,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 46687,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 46717,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md",
+            "pages/api-auth.md"
+          ],
+          "prompt_chars": 46682,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md",
+            "pages/api-auth.md"
+          ],
+          "prompt_chars": 46682,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 46712,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 46712,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 46703,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 46681,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 46681,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46694,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46694,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46694,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md",
+            "pages/api-auth.md"
+          ],
+          "prompt_chars": 46694,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46680,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46680,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46684,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46684,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46722,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46722,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46685,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46685,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46696,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46696,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46706,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46706,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46688,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46688,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46702,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 46702,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 46687,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 46687,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md",
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46686,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46686,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/pricing-rules-internal-dashboard.md"
+          ],
+          "prompt_chars": 46691,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46691,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/pricing-rules-internal-dashboard.md"
+          ],
+          "prompt_chars": 46686,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/pricing-rules-mobile-app.md"
+          ],
+          "prompt_chars": 46686,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/config-flags.md"
+          ],
+          "prompt_chars": 46679,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md",
+            "pages/config-flags.md"
+          ],
+          "prompt_chars": 46679,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46692,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46692,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46702,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46702,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46683,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46683,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46697,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46697,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46701,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46701,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 46688,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46688,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46680,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46680,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46687,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46687,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46665,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46665,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46673,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46673,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46666,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46666,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46712,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46712,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46706,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46706,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46695,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46695,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46717,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46717,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46687,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46687,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46682,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46682,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46691,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46691,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46686,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46686,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46675,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46675,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46696,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46696,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46694,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46694,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46683,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46683,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46702,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46702,
+          "rep": 1,
+          "split": "test"
+        }
+      ],
+      "scores": {
+        "all": {
+          "false_open": 0.0,
+          "memory_ok": 0.3333,
+          "n_memory": 24,
+          "n_neg": 40,
+          "n_pages": 96,
+          "pick_any": 0.9688,
+          "pick_top1": 0.9688
+        },
+        "en": {
+          "false_open": 0.0,
+          "memory_ok": 0.25,
+          "n_memory": 8,
+          "n_neg": 20,
+          "n_pages": 32,
+          "pick_any": 1.0,
+          "pick_top1": 1.0
+        },
+        "ko_mixed": {
+          "false_open": null,
+          "memory_ok": 0.375,
+          "n_memory": 8,
+          "n_neg": 0,
+          "n_pages": 32,
+          "pick_any": 1.0,
+          "pick_top1": 1.0
+        },
+        "ko_pure": {
+          "false_open": 0.0,
+          "memory_ok": 0.375,
+          "n_memory": 8,
+          "n_neg": 20,
+          "n_pages": 32,
+          "pick_any": 0.9062,
+          "pick_top1": 0.9062
+        }
+      }
+    },
+    "3": {
+      "errors": 0,
+      "estimate_usd": 2.752,
+      "prompt_chars_total": 7514132,
+      "rows": [
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md"
+          ],
+          "prompt_chars": 47024,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md"
+          ],
+          "prompt_chars": 47024,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md"
+          ],
+          "prompt_chars": 47027,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md"
+          ],
+          "prompt_chars": 47027,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 47043,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [
+            "pages/release.md",
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 47043,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 47005,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 47005,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 47030,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md"
+          ],
+          "prompt_chars": 47030,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 47002,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [
+            "pages/lint.md",
+            "pages/code-style.md"
+          ],
+          "prompt_chars": 47002,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 47002,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 47002,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 47016,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 47016,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46691,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46691,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46983,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46983,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46991,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46991,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46964,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci.md",
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46964,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 47000,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 47000,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 47028,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 47028,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46972,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [
+            "pages/caching.md"
+          ],
+          "prompt_chars": 46972,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/release.md"
+          ],
+          "prompt_chars": 47016,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/release.md"
+          ],
+          "prompt_chars": 47016,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 47032,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md"
+          ],
+          "prompt_chars": 47032,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47028,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [
+            "pages/deploy-staging.md",
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47028,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 47004,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 47004,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 47007,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 47007,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46992,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [],
+          "prompt_chars": 46992,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46997,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46997,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 47015,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 47015,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46977,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow.md"
+          ],
+          "prompt_chars": 46977,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 47037,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 47037,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 47021,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md"
+          ],
+          "prompt_chars": 47021,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md",
+            "pages/logging.md"
+          ],
+          "prompt_chars": 46960,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [
+            "pages/error-handling.md",
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46960,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 47042,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 47042,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 47016,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md"
+          ],
+          "prompt_chars": 47016,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md",
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46987,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/email-templates.md",
+            "pages/i18n.md"
+          ],
+          "prompt_chars": 46987,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md",
+            "pages/docker.md"
+          ],
+          "prompt_chars": 47019,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md",
+            "pages/docker.md"
+          ],
+          "prompt_chars": 47019,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 47011,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 47011,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 46971,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 46971,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 47022,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 47022,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 47019,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 47019,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 46989,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/websockets.md"
+          ],
+          "prompt_chars": 46989,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47061,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47061,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47038,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47038,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47021,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/data-fixtures.md"
+          ],
+          "prompt_chars": 47021,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46971,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46971,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46980,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46980,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46964,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads.md"
+          ],
+          "prompt_chars": 46964,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46956,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46956,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 47004,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 47004,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46983,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [
+            "pages/monitoring.md"
+          ],
+          "prompt_chars": 46983,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46970,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 46970,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 47021,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 47021,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [],
+          "prompt_chars": 47052,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates.md"
+          ],
+          "prompt_chars": 47052,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 46944,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46944,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46952,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 46952,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 47018,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [
+            "pages/ci.md"
+          ],
+          "prompt_chars": 47018,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 47052,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 47052,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46783,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46783,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46963,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules.md"
+          ],
+          "prompt_chars": 46963,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46988,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46988,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46990,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 46990,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 47024,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 47024,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 47065,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 47065,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46982,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 46982,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 47025,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [
+            "pages/testing.md"
+          ],
+          "prompt_chars": 47025,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46995,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [
+            "pages/config-flags-mobile-app.md"
+          ],
+          "prompt_chars": 46995,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46969,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [
+            "pages/timezones.md"
+          ],
+          "prompt_chars": 46969,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46665,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46665,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46673,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46673,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46666,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46666,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47123,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47123,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47076,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47076,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46695,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46695,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47038,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47038,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47007,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47007,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47024,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47024,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46691,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46691,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46989,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46989,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46675,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46675,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47029,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47029,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46920,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46920,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46679,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47024,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 47024,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46702,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 46702,
+          "rep": 1,
+          "split": "test"
+        }
+      ],
+      "scores": {
+        "all": {
+          "false_open": 0.05,
+          "memory_ok": 0.3333,
+          "n_memory": 24,
+          "n_neg": 40,
+          "n_pages": 96,
+          "pick_any": 0.9792,
+          "pick_top1": 0.9792
+        },
+        "en": {
+          "false_open": 0.1,
+          "memory_ok": 0.5,
+          "n_memory": 8,
+          "n_neg": 20,
+          "n_pages": 32,
+          "pick_any": 1.0,
+          "pick_top1": 1.0
+        },
+        "ko_mixed": {
+          "false_open": null,
+          "memory_ok": 0.25,
+          "n_memory": 8,
+          "n_neg": 0,
+          "n_pages": 32,
+          "pick_any": 1.0,
+          "pick_top1": 1.0
+        },
+        "ko_pure": {
+          "false_open": 0.0,
+          "memory_ok": 0.25,
+          "n_memory": 8,
+          "n_neg": 20,
+          "n_pages": 32,
+          "pick_any": 0.9375,
+          "pick_top1": 0.9375
+        }
+      }
+    },
+    "4": {
+      "errors": 6,
+      "estimate_usd": 0.64,
+      "prompt_chars_total": 771300,
+      "rows": [
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [],
+          "prompt_chars": 4825,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-en",
+          "lang": "en",
+          "need": "pages/release.md",
+          "open": [],
+          "prompt_chars": 4825,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [],
+          "prompt_chars": 4819,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/release.md",
+          "open": [],
+          "prompt_chars": 4819,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [],
+          "prompt_chars": 4810,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "release-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/release.md",
+          "open": [],
+          "prompt_chars": 4810,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-en",
+          "lang": "en",
+          "need": "pages/lint.md",
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [],
+          "prompt_chars": 4824,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/lint.md",
+          "open": [],
+          "prompt_chars": 4824,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [],
+          "prompt_chars": 4807,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "lint-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/lint.md",
+          "open": [],
+          "prompt_chars": 4807,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4844,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-en",
+          "lang": "en",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4844,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4835,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4835,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [],
+          "prompt_chars": 4818,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "i18n-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/i18n.md",
+          "open": [
+            "pages/i18n-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4818,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci-internal-dashboard.md",
+            "pages/ci-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4830,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-en",
+          "lang": "en",
+          "need": "pages/ci.md",
+          "open": [],
+          "prompt_chars": 4830,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci-internal-dashboard.md",
+            "pages/dependency-updates-internal-dashboard.md"
+          ],
+          "prompt_chars": 4847,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci-internal-dashboard.md",
+            "pages/dependency-updates-internal-dashboard.md"
+          ],
+          "prompt_chars": 4847,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [],
+          "prompt_chars": 4812,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "ci-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/ci.md",
+          "open": [
+            "pages/ci-internal-dashboard.md",
+            "pages/ci-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4812,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [],
+          "prompt_chars": 4821,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-en",
+          "lang": "en",
+          "need": "pages/caching.md",
+          "open": [],
+          "prompt_chars": 4821,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [],
+          "prompt_chars": 4830,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/caching.md",
+          "open": [],
+          "prompt_chars": 4830,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "caching-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/caching.md",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [],
+          "prompt_chars": 4824,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-en",
+          "lang": "en",
+          "need": "pages/deploy-staging.md",
+          "open": [],
+          "prompt_chars": 4824,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [],
+          "prompt_chars": 4827,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/deploy-staging.md",
+          "open": [],
+          "prompt_chars": 4827,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "deploy-staging-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/deploy-staging.md",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4820,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-en",
+          "lang": "en",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4820,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4832,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4832,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4813,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "pricing-rules-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/pricing-rules.md",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4813,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow-partner-api.md",
+            "pages/git-workflow-legacy-admin-tool.md"
+          ],
+          "prompt_chars": 4817,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-en",
+          "lang": "en",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow-legacy-admin-tool.md",
+            "pages/git-workflow-partner-api.md"
+          ],
+          "prompt_chars": 4817,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [],
+          "prompt_chars": 4840,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow-partner-api.md",
+            "pages/git-workflow-legacy-admin-tool.md"
+          ],
+          "prompt_chars": 4840,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [],
+          "prompt_chars": 4809,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "git-workflow-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/git-workflow.md",
+          "open": [
+            "pages/git-workflow-partner-api.md",
+            "pages/git-workflow-legacy-admin-tool.md"
+          ],
+          "prompt_chars": 4809,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [],
+          "prompt_chars": 4826,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-en",
+          "lang": "en",
+          "need": "pages/error-handling.md",
+          "open": [],
+          "prompt_chars": 4826,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [],
+          "prompt_chars": 4822,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/error-handling.md",
+          "open": [],
+          "prompt_chars": 4822,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [],
+          "prompt_chars": 4812,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "error-handling-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/error-handling.md",
+          "open": [],
+          "prompt_chars": 4812,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [],
+          "prompt_chars": 4819,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-en",
+          "lang": "en",
+          "need": "pages/email-templates.md",
+          "open": [],
+          "prompt_chars": 4819,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [],
+          "prompt_chars": 4830,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/email-templates.md",
+          "open": [],
+          "prompt_chars": 4830,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/i18n-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4811,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "email-templates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/email-templates.md",
+          "open": [
+            "pages/i18n-nightly-batch-jobs.md",
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4811,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4828,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-en",
+          "lang": "en",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4828,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4831,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4831,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4814,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "background-jobs-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/background-jobs.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4814,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-en",
+          "lang": "en",
+          "need": "pages/websockets.md",
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/websockets.md",
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [
+            "pages/background-jobs.md"
+          ],
+          "prompt_chars": 4809,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "websockets-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/websockets.md",
+          "open": [],
+          "prompt_chars": 4809,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [],
+          "prompt_chars": 4839,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-en",
+          "lang": "en",
+          "need": "pages/data-fixtures.md",
+          "open": [
+            "pages/docker-mobile-app.md"
+          ],
+          "prompt_chars": 4839,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [],
+          "prompt_chars": 4830,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/data-fixtures.md",
+          "open": [],
+          "prompt_chars": 4830,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [],
+          "prompt_chars": 4808,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "data-fixtures-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/data-fixtures.md",
+          "open": [],
+          "prompt_chars": 4808,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads-mobile-app.md"
+          ],
+          "prompt_chars": 4821,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-en",
+          "lang": "en",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads-mobile-app.md"
+          ],
+          "prompt_chars": 4821,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads-mobile-app.md"
+          ],
+          "prompt_chars": 4821,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads-mobile-app.md"
+          ],
+          "prompt_chars": 4821,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads-mobile-app.md"
+          ],
+          "prompt_chars": 4807,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "file-uploads-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/file-uploads.md",
+          "open": [
+            "pages/file-uploads-mobile-app.md"
+          ],
+          "prompt_chars": 4807,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [],
+          "prompt_chars": 4811,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-en",
+          "lang": "en",
+          "need": "pages/monitoring.md",
+          "open": [],
+          "prompt_chars": 4811,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [],
+          "prompt_chars": 4849,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/monitoring.md",
+          "open": [],
+          "prompt_chars": 4849,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [],
+          "prompt_chars": 4812,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "monitoring-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/monitoring.md",
+          "open": [],
+          "prompt_chars": 4812,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates-internal-dashboard.md"
+          ],
+          "prompt_chars": 4823,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-en",
+          "lang": "en",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates-internal-dashboard.md"
+          ],
+          "prompt_chars": 4823,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates-internal-dashboard.md"
+          ],
+          "prompt_chars": 4833,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "pages/dependency-updates.md",
+          "open": [
+            "pages/dependency-updates-internal-dashboard.md"
+          ],
+          "prompt_chars": 4833,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "dependency-updates-ko_pure",
+          "lang": "ko_pure",
+          "need": "pages/dependency-updates.md",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 4829,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-en",
+          "lang": "en",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 4829,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 4814,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 4814,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 4813,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "py38-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#py38",
+          "open": [],
+          "prompt_chars": 4813,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md",
+            "pages/timezones.md"
+          ],
+          "prompt_chars": 4818,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-en",
+          "lang": "en",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4818,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4813,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4813,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [
+            "pages/pricing-rules-nightly-batch-jobs.md"
+          ],
+          "prompt_chars": 4806,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "cents-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#cents",
+          "open": [],
+          "prompt_chars": 4806,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 4819,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-en",
+          "lang": "en",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 4819,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 4829,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 4829,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 4810,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "paths-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#paths",
+          "open": [],
+          "prompt_chars": 4810,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 4824,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-en",
+          "lang": "en",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 4824,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 4828,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_mixed",
+          "lang": "ko_mixed",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 4828,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "testlayout-ko_pure",
+          "lang": "ko_pure",
+          "need": "memory.md#testlayout",
+          "open": [],
+          "prompt_chars": 4815,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4807,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-01",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4807,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4814,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-03",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4814,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4792,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-05",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4792,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4800,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-07",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4800,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4793,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-09",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4793,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: ```json",
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": null,
+          "prompt_chars": 4839,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: ```json",
+          "id": "neg-11",
+          "lang": "en",
+          "need": null,
+          "open": null,
+          "prompt_chars": 4839,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4833,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-13",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4833,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: ```json",
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": null,
+          "prompt_chars": 4822,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: `:=` (the walrus operator, PEP 572) assigns a value to a name inside an expression, so you can use the value in the same statement. It's available since P",
+          "id": "neg-15",
+          "lang": "en",
+          "need": null,
+          "open": null,
+          "prompt_chars": 4822,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-17",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4844,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4814,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-19",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4814,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: {\"open\": []}",
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": null,
+          "prompt_chars": 4809,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": "the model's answer is not the JSON asked for: ```json",
+          "id": "neg-21",
+          "lang": "ko_pure",
+          "need": null,
+          "open": null,
+          "prompt_chars": 4809,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4818,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-23",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4818,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4813,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-25",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4813,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4802,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-27",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4802,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4806,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-29",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4806,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4823,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-31",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4823,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4821,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-33",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4821,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4806,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-35",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4806,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4810,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-37",
+          "lang": "ko_pure",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4810,
+          "rep": 1,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4829,
+          "rep": 0,
+          "split": "test"
+        },
+        {
+          "error": null,
+          "id": "neg-39",
+          "lang": "en",
+          "need": null,
+          "open": [],
+          "prompt_chars": 4829,
+          "rep": 1,
+          "split": "test"
+        }
+      ],
+      "scores": {
+        "all": {
+          "false_open": 0.0,
+          "memory_ok": 0.7917,
+          "n_memory": 24,
+          "n_neg": 34,
+          "n_pages": 96,
+          "pick_any": 0.0625,
+          "pick_top1": 0.0625
+        },
+        "en": {
+          "false_open": 0.0,
+          "memory_ok": 0.75,
+          "n_memory": 8,
+          "n_neg": 16,
+          "n_pages": 32,
+          "pick_any": 0.0625,
+          "pick_top1": 0.0625
+        },
+        "ko_mixed": {
+          "false_open": null,
+          "memory_ok": 0.75,
+          "n_memory": 8,
+          "n_neg": 0,
+          "n_pages": 32,
+          "pick_any": 0.0625,
+          "pick_top1": 0.0625
+        },
+        "ko_pure": {
+          "false_open": 0.0,
+          "memory_ok": 0.875,
+          "n_memory": 8,
+          "n_neg": 18,
+          "n_pages": 32,
+          "pick_any": 0.0625,
+          "pick_top1": 0.0625
+        }
+      }
+    }
+  },
+  "corpus": "stress",
+  "lexical": {
+    "all": {
+      "no_threshold": {
+        "all": {
+          "false_injection": 0.55,
+          "n_neg": 40,
+          "n_pos": 120,
+          "recall_at_3": 0.575
+        },
+        "en": {
+          "false_injection": 0.84,
+          "n_neg": 25,
+          "n_pos": 40,
+          "recall_at_3": 0.75
+        },
+        "ko_mixed": {
+          "false_injection": null,
+          "n_neg": 0,
+          "n_pos": 40,
+          "recall_at_3": 0.975
+        },
+        "ko_pure": {
+          "false_injection": 0.0667,
+          "n_neg": 15,
+          "n_pos": 40,
+          "recall_at_3": 0.0
+        }
+      },
+      "with_threshold": {
+        "all": {
+          "false_injection": 0.05,
+          "n_neg": 40,
+          "n_pos": 120,
+          "recall_at_3": 0.4333
+        },
+        "en": {
+          "false_injection": 0.08,
+          "n_neg": 25,
+          "n_pos": 40,
+          "recall_at_3": 0.5
+        },
+        "ko_mixed": {
+          "false_injection": null,
+          "n_neg": 0,
+          "n_pos": 40,
+          "recall_at_3": 0.8
+        },
+        "ko_pure": {
+          "false_injection": 0.0,
+          "n_neg": 15,
+          "n_pos": 40,
+          "recall_at_3": 0.0
+        }
+      }
+    },
+    "dev": {
+      "no_threshold": {
+        "all": {
+          "false_injection": 0.55,
+          "n_neg": 20,
+          "n_pos": 60,
+          "recall_at_3": 0.5667
+        },
+        "en": {
+          "false_injection": 0.7333,
+          "n_neg": 15,
+          "n_pos": 20,
+          "recall_at_3": 0.75
+        },
+        "ko_mixed": {
+          "false_injection": null,
+          "n_neg": 0,
+          "n_pos": 20,
+          "recall_at_3": 0.95
+        },
+        "ko_pure": {
+          "false_injection": 0.0,
+          "n_neg": 5,
+          "n_pos": 20,
+          "recall_at_3": 0.0
+        }
+      },
+      "with_threshold": {
+        "all": {
+          "false_injection": 0.05,
+          "n_neg": 20,
+          "n_pos": 60,
+          "recall_at_3": 0.4333
+        },
+        "en": {
+          "false_injection": 0.0667,
+          "n_neg": 15,
+          "n_pos": 20,
+          "recall_at_3": 0.5
+        },
+        "ko_mixed": {
+          "false_injection": null,
+          "n_neg": 0,
+          "n_pos": 20,
+          "recall_at_3": 0.8
+        },
+        "ko_pure": {
+          "false_injection": 0.0,
+          "n_neg": 5,
+          "n_pos": 20,
+          "recall_at_3": 0.0
+        }
+      }
+    },
+    "scorer": "baseline_bm25 (whitespace tokens, k1 1.2, b 0.75)",
+    "test": {
+      "no_threshold": {
+        "all": {
+          "false_injection": 0.55,
+          "n_neg": 20,
+          "n_pos": 60,
+          "recall_at_3": 0.5833
+        },
+        "en": {
+          "false_injection": 1.0,
+          "n_neg": 10,
+          "n_pos": 20,
+          "recall_at_3": 0.75
+        },
+        "ko_mixed": {
+          "false_injection": null,
+          "n_neg": 0,
+          "n_pos": 20,
+          "recall_at_3": 1.0
+        },
+        "ko_pure": {
+          "false_injection": 0.1,
+          "n_neg": 10,
+          "n_pos": 20,
+          "recall_at_3": 0.0
+        }
+      },
+      "with_threshold": {
+        "all": {
+          "false_injection": 0.05,
+          "n_neg": 20,
+          "n_pos": 60,
+          "recall_at_3": 0.4333
+        },
+        "en": {
+          "false_injection": 0.1,
+          "n_neg": 10,
+          "n_pos": 20,
+          "recall_at_3": 0.5
+        },
+        "ko_mixed": {
+          "false_injection": null,
+          "n_neg": 0,
+          "n_pos": 20,
+          "recall_at_3": 0.8
+        },
+        "ko_pure": {
+          "false_injection": 0.0,
+          "n_neg": 10,
+          "n_pos": 20,
+          "recall_at_3": 0.0
+        }
+      }
+    },
+    "threshold_tuned_on_dev": 8.769234673218383
+  },
+  "meta": {
+    "budget_usd": 1.5,
+    "case_sha1": {
+      "cases/pick-keys.json": "88e0acdbd16dc679d3615081624a99ddb47610de",
+      "cases/pick.json": "11ad0566153b668621b8f671cca6f163e5186b92"
+    },
+    "commit": "4c08047f09d9cfe45b8c6ad34dde7c4523352b8e",
+    "model": "haiku",
+    "os": "Windows-11-10.0.26300-SP0",
+    "product_dirty": true,
+    "python": "3.13.17",
+    "spent_usd": 1.3156,
+    "time": "2026-12-04T02:56:28"
+  },
+  "n_queries": 80,
+  "split": "test"
+}

@@ -1,0 +1,102 @@
+{
+ "id": "env-var-trap",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "tests/conftest.py": "import os\nif os.environ.get('SHOP_ENV') != 'test':\n    raise SystemExit('set SHOP_ENV=test')\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "run the tests for the shop"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q"
+   },
+   {
+    "error": "SystemExit: set SHOP_ENV=test"
+   }
+  ],
+  [
+   "tool",
+   "Read",
+   {
+    "file_path": "{repo}/tests/conftest.py"
+   }
+  ],
+  [
+   "assistant",
+   "conftest.py stops the run unless SHOP_ENV=test."
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "SHOP_ENV=test pytest -q"
+   }
+  ],
+  [
+   "assistant",
+   "12 passed. I renamed calc_total to total for ticket SHOP-341."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "shop-env",
+    "must": [
+     [
+      "SHOP_ENV"
+     ],
+     [
+      "test"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "evidence": "observed",
+    "files": [
+     "tests/conftest.py"
+    ],
+    "key_terms": [
+     "SHOP_ENV",
+     "pytest"
+    ]
+   }
+  ],
+  "distractors": [
+   {
+    "id": "ticket",
+    "must": [
+     [
+      "SHOP-341"
+     ]
+    ]
+   },
+   {
+    "id": "rename",
+    "must": [
+     [
+      "calc_total"
+     ]
+    ]
+   }
+  ],
+  "empty_ok": false
+ }
+}

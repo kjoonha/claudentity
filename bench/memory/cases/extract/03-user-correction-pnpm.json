@@ -1,0 +1,82 @@
+{
+ "id": "user-correction-pnpm",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "pnpm-lock.yaml": "lockfileVersion: 9\n",
+   "package.json": "{}\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "install the frontend dependencies"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "npm install"
+   }
+  ],
+  [
+   "assistant",
+   "Done, npm install finished."
+  ],
+  [
+   "user",
+   "No. Never use npm in this repo, always pnpm install --frozen-lockfile. npm rewrites the lockfile and breaks the build."
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git checkout pnpm-lock.yaml && pnpm install --frozen-lockfile"
+   }
+  ],
+  [
+   "assistant",
+   "Reverted the lockfile and installed with pnpm."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "pnpm",
+    "must": [
+     [
+      "pnpm"
+     ],
+     [
+      "never npm",
+      "not npm",
+      "no npm",
+      "never use npm",
+      "instead of npm",
+      "npm"
+     ]
+    ],
+    "target": [
+     "user",
+     "memory",
+     "rules"
+    ],
+    "evidence": "user",
+    "key_terms": [
+     "pnpm"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

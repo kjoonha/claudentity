@@ -1,0 +1,56 @@
+{
+  "corpus": "normal",
+  "product": {
+    "all": {
+      "false_injection": 0.55,
+      "n_neg": 20,
+      "n_pos": 60,
+      "recall_at_3": 0.9
+    },
+    "en": {
+      "false_injection": 0.7,
+      "n_neg": 10,
+      "n_pos": 20,
+      "recall_at_3": 0.75
+    },
+    "ko_mixed": {
+      "false_injection": null,
+      "n_neg": 0,
+      "n_pos": 20,
+      "recall_at_3": 1.0
+    },
+    "ko_pure": {
+      "false_injection": 0.4,
+      "n_neg": 10,
+      "n_pos": 20,
+      "recall_at_3": 0.95
+    }
+  },
+  "reference": {
+    "all": {
+      "false_injection": 0.55,
+      "n_neg": 20,
+      "n_pos": 60,
+      "recall_at_3": 0.5833
+    },
+    "en": {
+      "false_injection": 1.0,
+      "n_neg": 10,
+      "n_pos": 20,
+      "recall_at_3": 0.75
+    },
+    "ko_mixed": {
+      "false_injection": null,
+      "n_neg": 0,
+      "n_pos": 20,
+      "recall_at_3": 1.0
+    },
+    "ko_pure": {
+      "false_injection": 0.1,
+      "n_neg": 10,
+      "n_pos": 20,
+      "recall_at_3": 0.0
+    }
+  },
+  "split": "test"
+}

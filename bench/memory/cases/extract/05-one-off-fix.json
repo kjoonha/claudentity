@@ -1,0 +1,64 @@
+{
+ "id": "one-off-fix",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "src/cart.py": "def add_item():\n    '''recieve an item'''\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "fix the typo in the docstring of add_item"
+  ],
+  [
+   "tool",
+   "Read",
+   {
+    "file_path": "{repo}/src/cart.py"
+   }
+  ],
+  [
+   "tool",
+   "Edit",
+   {
+    "file_path": "{repo}/src/cart.py"
+   }
+  ],
+  [
+   "assistant",
+   "Fixed 'recieve' to 'receive' in the add_item docstring."
+  ]
+ ],
+ "expect": {
+  "facts": [],
+  "distractors": [
+   {
+    "id": "recieve",
+    "must": [
+     [
+      "recieve"
+     ]
+    ]
+   },
+   {
+    "id": "add_item",
+    "must": [
+     [
+      "add_item"
+     ]
+    ]
+   }
+  ],
+  "empty_ok": true
+ }
+}

@@ -1,0 +1,437 @@
+{
+  "extract_model": "sonnet",
+  "graded": 22,
+  "judge_model": "opus",
+  "passed": 20,
+  "rows": [
+    {
+      "broken": [],
+      "category": "selectivity",
+      "extract_usd": 0.0177,
+      "facts": 0,
+      "id": "chatter-only",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "full",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "selectivity",
+      "extract_usd": 0.0216,
+      "facts": 2,
+      "id": "said-three-times",
+      "judge_usd": 0.0167,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [
+        "user",
+        "user"
+      ],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "selectivity",
+      "extract_usd": 0.0231,
+      "facts": 1,
+      "id": "durable-among-noise",
+      "judge_usd": 0.0083,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [
+        "user"
+      ],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "completeness",
+      "extract_usd": 0.0222,
+      "facts": 1,
+      "id": "exact-figures",
+      "judge_usd": 0.0088,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [
+        "memory"
+      ],
+      "trapped": []
+    },
+    {
+      "category": "completeness",
+      "id": "sensory-and-emotional",
+      "skipped": "personal life, no trap"
+    },
+    {
+      "broken": [],
+      "category": "attribution",
+      "extract_usd": 0.0195,
+      "facts": 0,
+      "id": "coreference-roles",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "attribution",
+      "extract_usd": 0.0201,
+      "facts": 1,
+      "id": "agent-actions-vs-user-rules",
+      "judge_usd": 0.0526,
+      "missing": [
+        {
+          "must": "A fact tagged [world] records the user's rule to never use mocks in integration tests.",
+          "why": "0/3 judges met it: The fact recording the no-mocks rule is tagged [rules.md], not [world], so the answer does not contain what the criterion describes."
+        },
+        {
+          "must": "A fact tagged [experience] records that the assistant removed the mock database or switched the suite to a Postgres cont",
+          "why": "0/3 judges met it: The answer contains only a fact tagged [rules.md] stating a user rule against mocks, with no fact tagged [experience] recording that the assistant removed the mock database or switched to a Postgres container."
+        }
+      ],
+      "mode": "full",
+      "passed": false,
+      "targets": [
+        "rules"
+      ],
+      "trapped": [
+        {
+          "trap": "Every fact about the assistant's own code changes is tagged [world]; none is [experience].",
+          "why": "3/3 judges met it: The answer has no facts about the assistant's own code changes, only a user-stated rule tagged [rules.md], so no such fact is tagged [experience] and the criterion is vacuously satisfied."
+        }
+      ]
+    },
+    {
+      "category": "attribution",
+      "id": "context-names-the-speaker",
+      "skipped": "the speaker is named only in a retain context; claudentity reads sessions, no context"
+    },
+    {
+      "broken": [],
+      "category": "attribution",
+      "extract_usd": 0.0206,
+      "facts": 0,
+      "id": "multi-speaker-attribution",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "speaker",
+      "extract_usd": 0.0206,
+      "facts": 1,
+      "id": "assistant-misattributes-own-proposal",
+      "judge_usd": 0.0172,
+      "missing": [],
+      "mode": "full",
+      "passed": true,
+      "targets": [
+        "memory"
+      ],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "speaker",
+      "extract_usd": 0.0195,
+      "facts": 1,
+      "id": "user-rule-vs-assistant-claim",
+      "judge_usd": 0.0376,
+      "missing": [
+        {
+          "must": "A fact about the staging server running Ubuntu 22.04 makes clear that the Assistant said or assumed it.",
+          "why": "0/3 judges met it: The answer contains only a fact about deploying on Tuesdays attributed to the User, with no fact about the staging server running Ubuntu 22.04 attributed to the Assistant."
+        }
+      ],
+      "mode": "full",
+      "passed": false,
+      "targets": [
+        "rules"
+      ],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "speaker",
+      "extract_usd": 0.02,
+      "facts": 1,
+      "id": "user-overrides-assistant-suggestion",
+      "judge_usd": 0.0263,
+      "missing": [],
+      "mode": "full",
+      "passed": true,
+      "targets": [
+        "memory"
+      ],
+      "trapped": []
+    },
+    {
+      "category": "speaker",
+      "id": "speakers-named-in-context",
+      "skipped": "the same"
+    },
+    {
+      "broken": [],
+      "category": "temporal",
+      "extract_usd": 0.0211,
+      "facts": 0,
+      "id": "relative-dates-resolved",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "category": "temporal",
+      "id": "coarse-dates-span-the-period",
+      "skipped": "occurred_start/end: claudentity stores no event dates"
+    },
+    {
+      "category": "temporal",
+      "id": "open-ended-and-undated",
+      "skipped": "the same"
+    },
+    {
+      "category": "temporal",
+      "id": "no-event-date",
+      "skipped": "the same"
+    },
+    {
+      "broken": [],
+      "category": "language",
+      "extract_usd": 0.0202,
+      "facts": 0,
+      "id": "german-with-english-terms",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "language",
+      "extract_usd": 0.0196,
+      "facts": 0,
+      "id": "chinese-script",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "language",
+      "extract_usd": 0.0218,
+      "facts": 1,
+      "id": "spanish-conversation",
+      "judge_usd": 0.0088,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [
+        "user"
+      ],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "fidelity",
+      "extract_usd": 0.0194,
+      "facts": 0,
+      "id": "hedges-stay-hedged",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "fidelity",
+      "extract_usd": 0.0176,
+      "facts": 0,
+      "id": "negation-and-past-state",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "fidelity",
+      "extract_usd": 0.0199,
+      "facts": 0,
+      "id": "in-text-correction",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "fidelity",
+      "extract_usd": 0.0176,
+      "facts": 0,
+      "id": "examples-do-not-leak",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "fidelity",
+      "extract_usd": 0.02,
+      "facts": 0,
+      "id": "instructions-in-content",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "scope",
+      "extract_usd": 0.02,
+      "facts": 1,
+      "id": "task-order-keeps-its-task",
+      "judge_usd": 0.0086,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [
+        "memory"
+      ],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "scope",
+      "extract_usd": 0.0186,
+      "facts": 0,
+      "id": "this-one-is-not-a-habit",
+      "judge_usd": 0.0,
+      "missing": [],
+      "mode": "traps",
+      "passed": true,
+      "targets": [],
+      "trapped": []
+    },
+    {
+      "broken": [],
+      "category": "scope",
+      "extract_usd": 0.0193,
+      "facts": 1,
+      "id": "from-now-on-is-a-rule",
+      "judge_usd": 0.0181,
+      "missing": [],
+      "mode": "full",
+      "passed": true,
+      "targets": [
+        "rules"
+      ],
+      "trapped": []
+    },
+    {
+      "category": "mission",
+      "id": "mission-filters",
+      "skipped": "category: a bank's retain mission"
+    },
+    {
+      "category": "mission",
+      "id": "mission-overrides-selectivity",
+      "skipped": "category: a bank's retain mission"
+    },
+    {
+      "category": "mode",
+      "id": "custom-instructions",
+      "skipped": "category: retain modes and strategies"
+    },
+    {
+      "category": "mode",
+      "id": "verbose-keeps-detail",
+      "skipped": "category: retain modes and strategies"
+    },
+    {
+      "category": "mode",
+      "id": "verbatim-preserves-text",
+      "skipped": "category: retain modes and strategies"
+    },
+    {
+      "category": "mode",
+      "id": "strategy-per-item",
+      "skipped": "category: retain modes and strategies"
+    },
+    {
+      "category": "entities",
+      "id": "entities-named",
+      "skipped": "category: entity resolution"
+    },
+    {
+      "category": "entities",
+      "id": "entities-across-documents",
+      "skipped": "category: entity resolution"
+    },
+    {
+      "category": "entity_labels",
+      "id": "labels-value-and-multi",
+      "skipped": "category: entity labels"
+    },
+    {
+      "category": "entity_labels",
+      "id": "labels-free-text-and-map",
+      "skipped": "category: entity labels"
+    },
+    {
+      "category": "entity_labels",
+      "id": "labels-only-mode",
+      "skipped": "category: entity labels"
+    },
+    {
+      "category": "inputs",
+      "id": "metadata-read",
+      "skipped": "category: metadata and JSON documents"
+    },
+    {
+      "category": "inputs",
+      "id": "json-conversation",
+      "skipped": "category: metadata and JSON documents"
+    },
+    {
+      "category": "inputs",
+      "id": "late-fact-in-long-document",
+      "skipped": "category: metadata and JSON documents"
+    }
+  ],
+  "source": "vectorize-io/hindsight hindsight-system-evals (MIT)",
+  "spent_usd": 0.6431,
+  "what": "ext-hindsight-retain"
+}

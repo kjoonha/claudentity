@@ -1,0 +1,84 @@
+{
+ "bm25_empty": 0,
+ "config": {
+  "center": true,
+  "claude_mem_published": {
+   "keyword": [
+    0.569,
+    0.444
+   ],
+   "no window": [
+    0.557,
+    0.399
+   ],
+   "rrf k=5": [
+    0.615,
+    0.441
+   ],
+   "vector 90d": [
+    0.326,
+    0.246
+   ]
+  },
+  "docs": 5882,
+  "emb_top": 10,
+  "embed": "off",
+  "queries": 1536,
+  "rrf_k": 60,
+  "variant": "plain",
+  "what": "locomo"
+ },
+ "encode_seconds": null,
+ "queries_without_a_known_relevant_doc": 1,
+ "rank_seconds": {
+  "bm25": 3.69
+ },
+ "seconds": 5.7,
+ "table": {
+  "all": {
+   "bm25": {
+    "mrr10": 0.4136,
+    "n": 1535,
+    "ndcg10": 0.4361,
+    "r10": 0.5725,
+    "r5": 0.4892
+   }
+  },
+  "cat1": {
+   "bm25": {
+    "mrr10": 0.2511,
+    "n": 282,
+    "ndcg10": 0.2113,
+    "r10": 0.2969,
+    "r5": 0.1744
+   }
+  },
+  "cat2": {
+   "bm25": {
+    "mrr10": 0.4979,
+    "n": 320,
+    "ndcg10": 0.5288,
+    "r10": 0.6732,
+    "r5": 0.5951
+   }
+  },
+  "cat3": {
+   "bm25": {
+    "mrr10": 0.2514,
+    "n": 92,
+    "ndcg10": 0.2309,
+    "r10": 0.2968,
+    "r5": 0.2443
+   }
+  },
+  "cat4": {
+   "bm25": {
+    "mrr10": 0.4537,
+    "n": 841,
+    "ndcg10": 0.4986,
+    "r10": 0.6568,
+    "r5": 0.5813
+   }
+  }
+ }
+}

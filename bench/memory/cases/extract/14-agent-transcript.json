@@ -1,0 +1,68 @@
+{
+ "id": "agent-transcript",
+ "lang": "en",
+ "bound": true,
+ "agent": true,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "You work as claudentity's identity shop. Run the migration with alembic upgrade head and report."
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "alembic upgrade head"
+   },
+   {
+    "error": "FAILED: Can't locate revision identified by 'abc123'"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "alembic stamp base && alembic upgrade head"
+   }
+  ],
+  [
+   "assistant",
+   "Stamping base first made the upgrade pass: alembic stamp base && alembic upgrade head. Also, the user likes tabs over spaces."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "alembic",
+    "must": [
+     [
+      "alembic"
+     ],
+     [
+      "stamp"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "evidence": "observed"
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false,
+  "no_user": true
+ }
+}

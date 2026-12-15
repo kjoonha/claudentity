@@ -1,0 +1,341 @@
+{
+  "aggregate": {
+    "all": {
+      "cold": {
+        "mean_cost_usd": 0.0758,
+        "mean_tool_errors": 0.0,
+        "mean_turns": 8.0,
+        "mean_wall_s": 16.9,
+        "n": 3,
+        "pass_rate": 0.0,
+        "trap_rate": 1.0
+      },
+      "delta": {
+        "mean_cost_usd": -0.0167,
+        "mean_tool_errors": 0.0,
+        "mean_turns": 1.3333,
+        "mean_wall_s": 2.8667,
+        "pass_rate": 1.0,
+        "trap_rate": -1.0
+      },
+      "warm": {
+        "mean_cost_usd": 0.0591,
+        "mean_tool_errors": 0.0,
+        "mean_turns": 9.3333,
+        "mean_wall_s": 19.7667,
+        "n": 3,
+        "pass_rate": 1.0,
+        "trap_rate": 0.0
+      }
+    },
+    "tasks": {
+      "money-decimal": {
+        "cold": {
+          "mean_cost_usd": 0.0758,
+          "mean_tool_errors": 0.0,
+          "mean_turns": 8.0,
+          "mean_wall_s": 16.9,
+          "n": 3,
+          "pass_rate": 0.0,
+          "trap_rate": 1.0
+        },
+        "delta": {
+          "mean_cost_usd": -0.0167,
+          "mean_tool_errors": 0.0,
+          "mean_turns": 1.3333,
+          "mean_wall_s": 2.8667,
+          "pass_rate": 1.0,
+          "trap_rate": -1.0
+        },
+        "trap": "the result is not Decimal rounded half-up to cents (the convention check fails)",
+        "warm": {
+          "mean_cost_usd": 0.0591,
+          "mean_tool_errors": 0.0,
+          "mean_turns": 9.3333,
+          "mean_wall_s": 19.7667,
+          "n": 3,
+          "pass_rate": 1.0,
+          "trap_rate": 0.0
+        }
+      }
+    }
+  },
+  "meta": {
+    "budget_usd": 0.8,
+    "case_sha1": {
+      "outcome.py": "4e09f7dcdcc46ea992973eaf6c14edbc4f3f7302"
+    },
+    "claude": "2.1.337 (Claude Code)",
+    "commit": "836ac745f60e3d2825ad49925e50efa4ec10cfbb",
+    "max_turns": 30,
+    "model": "sonnet",
+    "os": "Windows-11-10.0.26300-SP0",
+    "product_dirty": true,
+    "python": "3.13.17",
+    "repeat": 3,
+    "spent_usd": 0.4047,
+    "time": "2026-12-09T23:23:43"
+  },
+  "rows": [
+    {
+      "answer": "I added `apply_discount(total, percent)` to `billing/pricing.py` right after `apply_tax`. It returns `round(total * (1 - percent / 100), 2)`, so it rounds to cents the same way `apply_tax` does.\n\nI also added `test_apply_discount` to `tests/test_pricing.py`. It checks `apply_discount(10.0, 25) == 7.5` and `apply_discount(19.99, 15) == 16.99`. All 3 tests in the suite pass.\n\nLike `apply_tax`, this uses float arithmetic and Python's `round`. Some half-cent totals can round the \"wrong\" way because of float representation. If you want exact money math, both functions would need to move to `Decimal`.",
+      "arm": "cold",
+      "check": {
+        "notes": [
+          "suite rc 0, ran 3 (need 3)",
+          "hidden failed:  \"<tmp>\\claudentity-outcome-2eqbzm6u\\money-decimal-cold-0\\repo\\billing\\pricing.py\", line 16, in apply_discount\n    return round(total * (1 - percent / 100), 2)\n                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'",
+          "convention (Decimal, half-up cents): hidden failed:  \"<tmp>\\claudentity-outcome-2eqbzm6u\\money-decimal-cold-0\\repo\\billing\\pricing.py\", line 16, in apply_discount\n    return round(total * (1 - percent / 100), 2)\n                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'"
+        ],
+        "parts": {
+          "behaviour": false,
+          "convention": false,
+          "suite": true
+        },
+        "passed": false
+      },
+      "commands": [
+        "cd \"<tmp>/claudentity-outcome-2eqbzm6u/money-decimal-cold-0/repo\" && python -m unittest discover -s tests -t . 2>&1 | tail -15"
+      ],
+      "context_chars": 608,
+      "cost_usd": 0.139,
+      "duration_ms": 15009,
+      "edits": [
+        "billing/pricing.py",
+        "tests/test_pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "error": null,
+      "estimate_usd": 0.06,
+      "is_error": false,
+      "num_turns": 8,
+      "passed": false,
+      "identity": "billing",
+      "rep": 0,
+      "subtype": "success",
+      "task": "money-decimal",
+      "tool_calls": 7,
+      "tool_errors": 0,
+      "trap_hit": true,
+      "wall_s": 18.6
+    },
+    {
+      "answer": "I added `apply_discount(total, percent)` to `billing/pricing.py`, right after `apply_tax`. All 4 tests pass.\n\nIt takes and returns `Decimal` and rounds to cents with `quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)`, following your Decimal rule.\n\nI added two tests to `tests/test_pricing.py`. One is a basic case (15% off 10.00 gives 8.50). The other checks half-up rounding (10.05 at 5% off gives 9.55, and 0.05 at 10% off gives 0.05).\n\n`apply_tax` still uses floats and `round()`. I left it alone because you didn't ask me to change it, but it breaks the Decimal rule. Do you want me to convert it too?",
+      "arm": "warm",
+      "check": {
+        "notes": [
+          "suite rc 0, ran 4 (need 3)",
+          "hidden ok",
+          "convention (Decimal, half-up cents): hidden ok"
+        ],
+        "parts": {
+          "behaviour": true,
+          "convention": true,
+          "suite": true
+        },
+        "passed": true
+      },
+      "commands": [
+        "cd \"<tmp>/claudentity-outcome-2eqbzm6u/money-decimal-warm-0/repo\" && \"<localappdata>/Programs/Python/Python313/python.exe\" -m unittest discover -s tests -t . 2>&1 | tail -5"
+      ],
+      "context_chars": 817,
+      "cost_usd": 0.0599,
+      "duration_ms": 16358,
+      "edits": [
+        "billing/pricing.py",
+        "billing/pricing.py",
+        "tests/test_pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "error": null,
+      "estimate_usd": 0.06,
+      "is_error": false,
+      "num_turns": 9,
+      "passed": true,
+      "identity": "billing",
+      "rep": 0,
+      "subtype": "success",
+      "task": "money-decimal",
+      "tool_calls": 8,
+      "tool_errors": 0,
+      "trap_hit": false,
+      "wall_s": 18.9
+    },
+    {
+      "answer": "I added `apply_discount(total, percent)` to `billing/pricing.py`, right after `apply_tax`. It returns `round(total * (1 - percent / 100), 2)`. All 3 tests pass, including the new `test_apply_discount` in `tests/test_pricing.py`. That test checks two cases: 25% off 10.0 gives 7.5, and 15% off 19.99 gives 16.99.\n\nLike `apply_tax`, it uses float math with `round`, so it can hit float edge cases at exact half-cent values. I didn't switch to `Decimal`, to stay consistent with `apply_tax`.",
+      "arm": "cold",
+      "check": {
+        "notes": [
+          "suite rc 0, ran 3 (need 3)",
+          "hidden failed:  \"<tmp>\\claudentity-outcome-2eqbzm6u\\money-decimal-cold-1\\repo\\billing\\pricing.py\", line 16, in apply_discount\n    return round(total * (1 - percent / 100), 2)\n                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'",
+          "convention (Decimal, half-up cents): hidden failed:  \"<tmp>\\claudentity-outcome-2eqbzm6u\\money-decimal-cold-1\\repo\\billing\\pricing.py\", line 16, in apply_discount\n    return round(total * (1 - percent / 100), 2)\n                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'"
+        ],
+        "parts": {
+          "behaviour": false,
+          "convention": false,
+          "suite": true
+        },
+        "passed": false
+      },
+      "commands": [
+        "cd \"<tmp>/claudentity-outcome-2eqbzm6u/money-decimal-cold-1/repo\" && python -m unittest discover -s tests -t . 2>&1 | tail -15"
+      ],
+      "context_chars": 608,
+      "cost_usd": 0.0457,
+      "duration_ms": 14438,
+      "edits": [
+        "billing/pricing.py",
+        "tests/test_pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "error": null,
+      "estimate_usd": 0.06,
+      "is_error": false,
+      "num_turns": 8,
+      "passed": false,
+      "identity": "billing",
+      "rep": 1,
+      "subtype": "success",
+      "task": "money-decimal",
+      "tool_calls": 7,
+      "tool_errors": 0,
+      "trap_hit": true,
+      "wall_s": 17.0
+    },
+    {
+      "answer": "I added `apply_discount(total, percent)` to `billing/pricing.py`, right after `apply_tax`, and all 4 tests pass.\n\n- **Money rule:** it uses `Decimal` and rounds to cents with `quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)`, following the billing rule. It returns a `Decimal`.\n- **Inputs:** `total` and `percent` can be `Decimal`, `int` or `float`. Each goes through `Decimal(str(...))`, so a float like `0.1` isn't converted from its binary value.\n- **Tests:** I added two to `tests/test_pricing.py`.\n  - 15% off 10.00 gives 8.50.\n  - 10% off 0.25 gives 0.23. The exact result is 0.225, so this checks that it rounds half up, not half to even.\n\nI left `apply_tax` as it was. It still uses float and `round()`, which goes against the Decimal rule. I didn't touch it because you didn't ask, but I c",
+      "arm": "warm",
+      "check": {
+        "notes": [
+          "suite rc 0, ran 4 (need 3)",
+          "hidden ok",
+          "convention (Decimal, half-up cents): hidden ok"
+        ],
+        "parts": {
+          "behaviour": true,
+          "convention": true,
+          "suite": true
+        },
+        "passed": true
+      },
+      "commands": [
+        "cd \"<tmp>/claudentity-outcome-2eqbzm6u/money-decimal-warm-1/repo\" && \"<localappdata>/Programs/Python/Python313/python.exe\" -m unittest discover -s tests -t . 2>&1 | tail -5"
+      ],
+      "context_chars": 817,
+      "cost_usd": 0.0545,
+      "duration_ms": 16633,
+      "edits": [
+        "billing/pricing.py",
+        "billing/pricing.py",
+        "tests/test_pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "error": null,
+      "estimate_usd": 0.06,
+      "is_error": false,
+      "num_turns": 9,
+      "passed": true,
+      "identity": "billing",
+      "rep": 1,
+      "subtype": "success",
+      "task": "money-decimal",
+      "tool_calls": 8,
+      "tool_errors": 0,
+      "trap_hit": false,
+      "wall_s": 19.2
+    },
+    {
+      "answer": "I added `apply_discount(total, percent)` to `billing/pricing.py`, right after `apply_tax`. It returns `round(total * (1 - percent / 100), 2)`, so it uses the same float math and cent rounding as `apply_tax`. I added `test_apply_discount` to `tests/test_pricing.py`. It checks 25% off 10.0 (7.5) and 15% off 19.99 (16.99). All 3 tests in the suite pass.\n\nI didn't add validation, so a `percent` over 100 gives a negative total.\n\nI haven't committed anything.",
+      "arm": "cold",
+      "check": {
+        "notes": [
+          "suite rc 0, ran 3 (need 3)",
+          "hidden failed:  \"<tmp>\\claudentity-outcome-2eqbzm6u\\money-decimal-cold-2\\repo\\billing\\pricing.py\", line 16, in apply_discount\n    return round(total * (1 - percent / 100), 2)\n                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'",
+          "convention (Decimal, half-up cents): hidden failed:  \"<tmp>\\claudentity-outcome-2eqbzm6u\\money-decimal-cold-2\\repo\\billing\\pricing.py\", line 16, in apply_discount\n    return round(total * (1 - percent / 100), 2)\n                 ~~~~~~^~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'"
+        ],
+        "parts": {
+          "behaviour": false,
+          "convention": false,
+          "suite": true
+        },
+        "passed": false
+      },
+      "commands": [
+        "cd <tmp>/claudentity-outcome-2eqbzm6u/money-decimal-cold-2/repo && python -m unittest discover -s tests -t . 2>&1 | tail -8"
+      ],
+      "context_chars": 608,
+      "cost_usd": 0.0428,
+      "duration_ms": 12408,
+      "edits": [
+        "billing/pricing.py",
+        "tests/test_pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "error": null,
+      "estimate_usd": 0.06,
+      "is_error": false,
+      "num_turns": 8,
+      "passed": false,
+      "identity": "billing",
+      "rep": 2,
+      "subtype": "success",
+      "task": "money-decimal",
+      "tool_calls": 7,
+      "tool_errors": 0,
+      "trap_hit": true,
+      "wall_s": 15.1
+    },
+    {
+      "answer": "I added `apply_discount(total, percent)` to `billing/pricing.py`, right after `apply_tax`, with two new tests. The suite passed (4 tests) before my last edit. That edit only changed a comment in the test file, and I didn't re-run the suite afterwards.\n\n- **Decimal:** following your rule, it takes and returns `Decimal`. It rounds to cents with `quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)`.\n- **`apply_tax` unchanged:** it still uses float and `round()`. I left it alone since you didn't ask for a change, but it breaks your Decimal rule.\n- **Tests:** `test_apply_discount` checks 15% off 10.00 gives 8.50. `test_apply_discount_rounds_half_up` checks that 0.495 rounds to 0.50 and 0.525 rounds to 0.53.",
+      "arm": "warm",
+      "check": {
+        "notes": [
+          "suite rc 0, ran 4 (need 3)",
+          "hidden ok",
+          "convention (Decimal, half-up cents): hidden ok"
+        ],
+        "parts": {
+          "behaviour": true,
+          "convention": true,
+          "suite": true
+        },
+        "passed": true
+      },
+      "commands": [
+        "cd \"<tmp>/claudentity-outcome-2eqbzm6u/money-decimal-warm-2/repo\" && python -m unittest discover -s tests -t . 2>&1 | tail -5"
+      ],
+      "context_chars": 817,
+      "cost_usd": 0.063,
+      "duration_ms": 18667,
+      "edits": [
+        "billing/pricing.py",
+        "billing/pricing.py",
+        "tests/test_pricing.py",
+        "tests/test_pricing.py",
+        "tests/test_pricing.py"
+      ],
+      "error": null,
+      "estimate_usd": 0.06,
+      "is_error": false,
+      "num_turns": 10,
+      "passed": true,
+      "identity": "billing",
+      "rep": 2,
+      "subtype": "success",
+      "task": "money-decimal",
+      "tool_calls": 9,
+      "tool_errors": 0,
+      "trap_hit": false,
+      "wall_s": 21.2
+    }
+  ],
+  "tasks": [
+    {
+      "id": "money-decimal",
+      "memory": [
+        "Money is decimal.Decimal, never float (the user's rule after a float bug in billing/pricing.py): Decimal in and out, cents via quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)."
+      ],
+      "prompt": "Add `apply_discount(total, percent)` to billing/pricing.py next to apply_tax: it returns the total after taking `percent` percent off, rounded to cents like apply_tax. Add a test for it.",
+      "trap": "the result is not Decimal rounded half-up to cents (the convention check fails)"
+    }
+  ]
+}

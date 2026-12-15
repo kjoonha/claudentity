@@ -1,0 +1,63 @@
+{
+  "facts": 24,
+  "files": 12,
+  "meta": {
+    "case_sha1": {},
+    "commit": "a38232ff315728b109da2b652f52bdf579d30834",
+    "model": null,
+    "os": "Windows-11-10.0.26300-SP0",
+    "product_dirty": false,
+    "python": "3.13.17",
+    "time": "2026-12-04T01:27:16"
+  },
+  "mutations": [
+    "none",
+    "touch",
+    "unrelated",
+    "symbol_removed",
+    "file_deleted",
+    "file_renamed",
+    "branch_checkout",
+    "moved",
+    "crlf"
+  ],
+  "policies": {
+    "P_hash": {
+      "false_flags_touch_crlf": 0,
+      "fn": 0,
+      "fp": 4,
+      "precision": 0.6,
+      "recall": 1.0,
+      "tp": 6,
+      "unknown_ok": 1.0
+    },
+    "P_mtime": {
+      "false_flags_touch_crlf": 4,
+      "fn": 0,
+      "fp": 8,
+      "precision": 0.4286,
+      "recall": 1.0,
+      "tp": 6,
+      "unknown_ok": 1.0
+    },
+    "P_symbol": {
+      "false_flags_touch_crlf": 0,
+      "fn": 0,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp": 6,
+      "unknown_ok": 1.0
+    },
+    "baseline": {
+      "false_flags_touch_crlf": 0,
+      "fn": 6,
+      "fp": 0,
+      "precision": null,
+      "recall": 0.0,
+      "tp": 0,
+      "unknown_ok": 0.0
+    }
+  },
+  "skipped": []
+}

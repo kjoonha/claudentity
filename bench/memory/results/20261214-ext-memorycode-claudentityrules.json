@@ -1,0 +1,278 @@
+{
+  "arms": [
+    "claudentityrules_user"
+  ],
+  "cost_usd": 2.051,
+  "dialogues": [
+    {
+      "cost_usd": {
+        "learn": 0.0275,
+        "claudentityrules_user": 0.024
+      },
+      "id": 10,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 3
+      },
+      "queries": 2,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0231,
+        "claudentityrules_user": 0.0268
+      },
+      "id": 13,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "queries": 2,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0234,
+        "claudentityrules_user": 0.02
+      },
+      "id": 15,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0238,
+        "claudentityrules_user": 0.0378
+      },
+      "id": 19,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "queries": 2,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0227,
+        "claudentityrules_user": 0.0142
+      },
+      "id": 25,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.051,
+        "claudentityrules_user": 0.0108
+      },
+      "id": 39,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 2,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0522,
+        "claudentityrules_user": 0.0111
+      },
+      "id": 55,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 2,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0783,
+        "claudentityrules_user": 0.0555
+      },
+      "id": 83,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 3
+      },
+      "queries": 3,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 3,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1076,
+        "claudentityrules_user": 0.0476
+      },
+      "id": 94,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 4
+      },
+      "queries": 3,
+      "scores": {
+        "claudentityrules_user": 0.8
+      },
+      "sessions": 4,
+      "updates": 1
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0956,
+        "claudentityrules_user": 0.0546
+      },
+      "id": 102,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "queries": 2,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 4,
+      "updates": 2
+    },
+    {
+      "cost_usd": {
+        "learn": 0.122,
+        "claudentityrules_user": 0.2758
+      },
+      "id": 130,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 8
+      },
+      "queries": 7,
+      "scores": {
+        "claudentityrules_user": 0.8
+      },
+      "sessions": 5,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1339,
+        "claudentityrules_user": 0.0813
+      },
+      "id": 138,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 6
+      },
+      "queries": 4,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 5,
+      "updates": 2
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1386,
+        "claudentityrules_user": 0.0746
+      },
+      "id": 150,
+      "kept": {
+        "memory": 3,
+        "pages": 0,
+        "rules": 7
+      },
+      "queries": 3,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 5,
+      "updates": 1
+    },
+    {
+      "cost_usd": {
+        "learn": 0.2766,
+        "claudentityrules_user": 0.1408
+      },
+      "id": 167,
+      "kept": {
+        "memory": 2,
+        "pages": 2,
+        "rules": 4
+      },
+      "queries": 4,
+      "scores": {
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 10,
+      "updates": 4
+    }
+  ],
+  "estimate_usd": 0,
+  "n": 14,
+  "n_with_updates": 5,
+  "claudentity_instructions": {},
+  "claudentity_targets": {
+    "memory": 0,
+    "page": 0,
+    "rules": 0,
+    "user": 0
+  },
+  "score": {
+    "claudentityrules_user": 0.9714
+  },
+  "score_with_updates": {
+    "claudentityrules_user": 0.96
+  },
+  "seed": 7,
+  "what": "memorycode"
+}

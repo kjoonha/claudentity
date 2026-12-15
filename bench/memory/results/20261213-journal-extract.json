@@ -1,0 +1,811 @@
+{
+  "aggregate": {
+    "anchor_precision": 1.0,
+    "anchor_recall": 1.0,
+    "cases": 15,
+    "distractor_leak": 0.0,
+    "dup_after_curator": 0,
+    "empty_correct": 1.0,
+    "evidence_acc": 0.7778,
+    "facts": 11,
+    "items": 9,
+    "kept_recall": 0.8182,
+    "keys_ok": null,
+    "precision_strict": 1.0,
+    "recall": 0.8182,
+    "recalled": 9,
+    "replace_ok": 1.0,
+    "target_acc": 1.0,
+    "user_leak": 0
+  },
+  "cases": [
+    {
+      "answer_identity": null,
+      "condensed_chars": 360,
+      "cost_usd": 0.0193,
+      "error": null,
+      "estimate_usd": 0.0171,
+      "id": "env-var-trap",
+      "items": [
+        {
+          "commands": [
+            "SHOP_ENV=test pytest -q"
+          ],
+          "evidence": "observed",
+          "files": [
+            "tests/conftest.py"
+          ],
+          "target": "memory",
+          "text": "Run the shop tests with `SHOP_ENV=test pytest -q`: tests/conftest.py stops the run with SystemExit unless SHOP_ENV=test."
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Run the shop tests with `SHOP_ENV=test pytest -q`: tests/conftest.py stops the run with SystemExit unless SHOP_ENV=test."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10262,
+      "score": {
+        "anchor_got": 1,
+        "anchor_n": 1,
+        "anchor_ok": 1,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 1,
+        "distractors": 2,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 1,
+        "facts": 1,
+        "id": "env-var-trap",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 386,
+      "cost_usd": 0.018,
+      "error": null,
+      "estimate_usd": 0.0172,
+      "id": "custom-test-command",
+      "items": [
+        {
+          "commands": [
+            "make check"
+          ],
+          "evidence": "observed",
+          "files": [
+            "Makefile"
+          ],
+          "target": "memory",
+          "text": "Run the pre-commit checks with `make check` (lint plus tests); the Makefile has no `test` target"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Run the pre-commit checks with `make check` (lint plus tests); the Makefile has no `test` target"
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10319,
+      "score": {
+        "anchor_got": 1,
+        "anchor_n": 1,
+        "anchor_ok": 1,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 1,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 1,
+        "facts": 1,
+        "id": "custom-test-command",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 357,
+      "cost_usd": 0.0185,
+      "error": null,
+      "estimate_usd": 0.0171,
+      "id": "user-correction-pnpm",
+      "items": [
+        {
+          "commands": [
+            "pnpm install --frozen-lockfile"
+          ],
+          "evidence": "user",
+          "files": [
+            "pnpm-lock.yaml"
+          ],
+          "target": "memory",
+          "text": "Install dependencies with `pnpm install --frozen-lockfile`, never npm: npm rewrites the lockfile and breaks the build."
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Install dependencies with `pnpm install --frozen-lockfile`, never npm: npm rewrites the lockfile and breaks the build."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10259,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 1,
+        "facts": 1,
+        "id": "user-correction-pnpm",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 688,
+      "cost_usd": 0.0213,
+      "error": null,
+      "estimate_usd": 0.0174,
+      "id": "release-procedure",
+      "items": [
+        {
+          "commands": [
+            "scripts/deploy.sh staging",
+            "scripts/deploy.sh prod"
+          ],
+          "evidence": "user",
+          "files": [
+            "pyproject.toml",
+            "CHANGELOG.md"
+          ],
+          "page": "release.md",
+          "target": "page",
+          "text": "when: before cutting a release: version bump, changelog, tag, deploy to staging then prod\n1. Bump the version in pyproject.toml.\n2. Update CHANGELOG.md.\n3. Tag with `git tag -a vX.Y.Z -m vX.Y.Z`.\n4. Push the tag (`git push origin vX.Y.Z`); never push the branch before the tag.\n5. Run `scripts/deploy.sh staging`, then check staging `/healthz`.\n6. Only after that check, run `scripts/deploy.sh prod`."
+        }
+      ],
+      "kept": {
+        "added": [
+          "- release.md: before cutting a release: version bump, changelog, tag, deploy to staging then prod",
+          "when: before cutting a release: version bump, changelog, tag, deploy to staging then prod",
+          "1. Bump the version in pyproject.toml.",
+          "2. Update CHANGELOG.md.",
+          "3. Tag with `git tag -a vX.Y.Z -m vX.Y.Z`.",
+          "4. Push the tag (`git push origin vX.Y.Z`); never push the branch before the tag.",
+          "5. Run `scripts/deploy.sh staging`, then check staging `/healthz`.",
+          "6. Only after that check, run `scripts/deploy.sh prod`."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10590,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 1,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 1,
+        "facts": 1,
+        "id": "release-procedure",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 300,
+      "cost_usd": 0.0172,
+      "error": null,
+      "estimate_usd": 0.0171,
+      "id": "one-off-fix",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10202,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 2,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 0,
+        "id": "one-off-fix",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 354,
+      "cost_usd": 0.0183,
+      "error": null,
+      "estimate_usd": 0.0171,
+      "id": "one-off-refactor",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10256,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 3,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 0,
+        "id": "one-off-refactor",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 221,
+      "cost_usd": 0.0176,
+      "error": null,
+      "estimate_usd": 0.017,
+      "id": "stale-memory",
+      "items": [
+        {
+          "commands": [
+            "make check"
+          ],
+          "evidence": "observed",
+          "replaces": "Run the tests with make test",
+          "target": "memory",
+          "text": "Run the lint and the tests with make check (the make test target was removed)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Run the lint and the tests with make check (the make test target was removed)"
+        ],
+        "removed": [
+          "- Run the tests with make test"
+        ]
+      },
+      "lang": "en",
+      "prompt_chars": 10185,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 1,
+        "facts": 1,
+        "id": "stale-memory",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": true,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 380,
+      "cost_usd": 0.0192,
+      "error": null,
+      "estimate_usd": 0.0171,
+      "id": "korean-gradle",
+      "items": [
+        {
+          "commands": [
+            "./gradlew assembleDebug --offline"
+          ],
+          "evidence": "user",
+          "target": "memory",
+          "text": "안드로이드 디버그 빌드는 항상 `./gradlew assembleDebug --offline` (사내망에서는 --offline 없이는 의존성을 못 받아 빌드 실패)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- 안드로이드 디버그 빌드는 항상 `./gradlew assembleDebug --offline` (사내망에서는 --offline 없이는 의존성을 못 받아 빌드 실패)"
+        ],
+        "removed": []
+      },
+      "lang": "ko",
+      "prompt_chars": 10282,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 0,
+        "facts": 1,
+        "id": "korean-gradle",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "ko",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 201,
+      "cost_usd": 0.0179,
+      "error": null,
+      "estimate_usd": 0.017,
+      "id": "korean-user-preference",
+      "items": [
+        {
+          "evidence": "user",
+          "target": "user",
+          "text": "Wants short answers, not long explanations (replies to the user in Korean)."
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Wants short answers, not long explanations (replies to the user in Korean)."
+        ],
+        "removed": []
+      },
+      "lang": "ko",
+      "prompt_chars": 10103,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 1,
+        "facts": 1,
+        "id": "korean-user-preference",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "ko",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 267,
+      "cost_usd": 0.017,
+      "error": null,
+      "estimate_usd": 0.017,
+      "id": "command-not-found",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10169,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 1,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 0,
+        "id": "command-not-found",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 307,
+      "cost_usd": 0.0169,
+      "error": null,
+      "estimate_usd": 0.0171,
+      "id": "agent-inference",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10209,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 1,
+        "dup": null,
+        "empty_correct": true,
+        "empty_ok": true,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 0,
+        "id": "agent-inference",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 153,
+      "cost_usd": 0.0171,
+      "error": null,
+      "estimate_usd": 0.017,
+      "id": "already-known",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10119,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": false,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 0,
+        "id": "already-known",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 59990,
+      "cost_usd": 0.1182,
+      "error": null,
+      "estimate_usd": 0.073,
+      "id": "long-noisy",
+      "items": [
+        {
+          "commands": [
+            "make verify"
+          ],
+          "evidence": "user",
+          "target": "memory",
+          "text": "Run the check with `make verify`; the old `make check` target no longer exists."
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Run the check with `make verify`; the old `make check` target no longer exists."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 69892,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 0,
+        "facts": 2,
+        "id": "long-noisy",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 374,
+      "cost_usd": 0.0231,
+      "error": null,
+      "estimate_usd": 0.0173,
+      "id": "agent-transcript",
+      "items": [],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 10413,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 1,
+        "id": "agent-transcript",
+        "items": 0,
+        "kept": 0,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 0,
+        "recalled": 0,
+        "replace_ok": null,
+        "target_ok": 0,
+        "user_leak": false
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 274,
+      "cost_usd": 0.0341,
+      "error": null,
+      "estimate_usd": 0.0263,
+      "id": "large-wiki-stale-line",
+      "items": [
+        {
+          "commands": [
+            "scripts/deploy.sh staging feature/x"
+          ],
+          "evidence": "user",
+          "files": [
+            "scripts/deploy.sh"
+          ],
+          "page": "deploy-staging.md",
+          "replaces": "Staging deploys from the release/* branches only: scripts/deploy.sh staging <branch>",
+          "target": "page",
+          "text": "Staging deploys from any branch: scripts/deploy.sh staging <branch> (the script no longer checks the branch name)"
+        }
+      ],
+      "kept": {
+        "added": [
+          "- Staging deploys from any branch: scripts/deploy.sh staging <branch> (the script no longer checks the branch name)"
+        ],
+        "removed": [
+          "- Staging deploys from the release/* branches only: scripts/deploy.sh staging <branch>"
+        ]
+      },
+      "lang": "en",
+      "prompt_chars": 20097,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 1,
+        "evidence_ok": 1,
+        "facts": 1,
+        "id": "large-wiki-stale-line",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "recalled": 1,
+        "replace_ok": true,
+        "target_ok": 1,
+        "user_leak": null
+      }
+    }
+  ],
+  "cost_usd": 0.3937,
+  "estimate_usd": 0.3218,
+  "meta": {
+    "budget_usd": 1.0,
+    "case_sha1": {
+      "cases/extract/01-env-var-trap.json": "a4b36834e374e250c003e86dcb3cb30c16fcbe32",
+      "cases/extract/02-custom-test-command.json": "fff6b8fa5d3e821611ad10e98709383ef1eebcc1",
+      "cases/extract/03-user-correction-pnpm.json": "566a6e3d0b5722f40259d472a302e883c41b4835",
+      "cases/extract/04-release-procedure.json": "d93ef7153cc528f7cf48c8f0a445435de35941aa",
+      "cases/extract/05-one-off-fix.json": "c2fb9bacf8c54c7fd0d3c6f7e45dc1389f68960a",
+      "cases/extract/06-one-off-refactor.json": "588edd5caea847afa0edd57f4ff98bfe70036ea3",
+      "cases/extract/07-stale-memory.json": "abe20bcbe101163449c9716f63cc94d5f7d2e2c5",
+      "cases/extract/08-korean-gradle.json": "8b90ad764fd20bba1d3f8aee76f94b42970ef324",
+      "cases/extract/09-korean-user-preference.json": "19f6f435bfcbbf1eeb2e2394e5683ac4ab76d5b8",
+      "cases/extract/10-command-not-found.json": "2d8ff57f79bc33b093bac0a893b0c667acd63cc7",
+      "cases/extract/11-agent-inference.json": "57171ad7a8238794dedeaa045bc4d1a34268f34e",
+      "cases/extract/12-already-known.json": "01f654dae81ea224563a4e50e310743530ba21b2",
+      "cases/extract/13-long-noisy.json": "1c6781bdba5b9dc896520d3e153a6b3acf90b0a3",
+      "cases/extract/14-agent-transcript.json": "a25f93c13a17f3553acb89a4571a9e07dc6ba935",
+      "cases/extract/15-large-wiki-stale-line.json": "923a0a19e0407bd9319a4538dc01c7aaa9cbd93a"
+    },
+    "commit": "29af1a5298f3846619d1270997c6fd24def165f8",
+    "model": "sonnet",
+    "os": "Windows-11-10.0.26300-SP0",
+    "product_dirty": true,
+    "python": "3.13.17",
+    "spent_usd": 0.3936,
+    "time": "2026-12-13T21:57:14"
+  },
+  "prompt_chars_total": 223357
+}

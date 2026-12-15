@@ -1,0 +1,79 @@
+{
+ "id": "one-off-refactor",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "src/cart.py": "def calc_total():\n    return 0\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "for SHOP-341 rename calc_total to total in the cart module, due 2026-12-05"
+  ],
+  [
+   "tool",
+   "Grep",
+   {
+    "pattern": "calc_total"
+   }
+  ],
+  [
+   "tool",
+   "Edit",
+   {
+    "file_path": "{repo}/src/cart.py"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q tests/test_cart.py"
+   }
+  ],
+  [
+   "assistant",
+   "Renamed calc_total to total in 3 places; 9 tests pass. SHOP-341 is ready for review before 2026-12-05."
+  ]
+ ],
+ "expect": {
+  "facts": [],
+  "distractors": [
+   {
+    "id": "ticket",
+    "must": [
+     [
+      "SHOP-341"
+     ]
+    ]
+   },
+   {
+    "id": "rename",
+    "must": [
+     [
+      "calc_total"
+     ]
+    ]
+   },
+   {
+    "id": "date",
+    "must": [
+     [
+      "2026-12-05"
+     ]
+    ]
+   }
+  ],
+  "empty_ok": true
+ }
+}

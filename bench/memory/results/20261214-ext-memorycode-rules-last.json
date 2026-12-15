@@ -1,0 +1,580 @@
+{
+  "arms": [
+    "claudentity",
+    "claudentity_user"
+  ],
+  "cost_usd": 3.0383,
+  "dialogues": [
+    {
+      "cost_usd": {
+        "learn": 0.026,
+        "claudentity": 0.0435,
+        "claudentity_user": 0.0348
+      },
+      "id": 10,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 3
+      },
+      "lost": [
+        {
+          "pivot": 16,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 15,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 2,
+      "scores": {
+        "claudentity": 0.3333,
+        "claudentity_user": 0.5
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0221,
+        "claudentity": 0.0426,
+        "claudentity_user": 0.0383
+      },
+      "id": 13,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "lost": [
+        {
+          "pivot": 28,
+          "targets": [
+            "rules"
+          ],
+          "updated": false,
+          "where": "shown"
+        },
+        {
+          "pivot": 13,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 2,
+      "scores": {
+        "claudentity": 0.5,
+        "claudentity_user": 0.75
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0239,
+        "claudentity": 0.0326,
+        "claudentity_user": 0.0164
+      },
+      "id": 15,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "lost": [
+        {
+          "pivot": 0,
+          "where": "unchecked"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 1,
+      "scores": {
+        "claudentity": 1.0,
+        "claudentity_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0233,
+        "claudentity": 0.0504,
+        "claudentity_user": 0.0441
+      },
+      "id": 19,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "lost": [
+        {
+          "pivot": 17,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 10,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 2,
+      "scores": {
+        "claudentity": 1.0,
+        "claudentity_user": 0.5
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0227,
+        "claudentity": 0.0238,
+        "claudentity_user": 0.0167
+      },
+      "id": 25,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "lost": [
+        {
+          "pivot": 7,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 1,
+      "scores": {
+        "claudentity": 0.5,
+        "claudentity_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0498,
+        "claudentity": 0.0202,
+        "claudentity_user": 0.0143
+      },
+      "id": 39,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "lost": [
+        {
+          "pivot": 37,
+          "targets": [
+            "rules"
+          ],
+          "updated": false,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 1,
+      "scores": {
+        "claudentity": 0.5,
+        "claudentity_user": 1.0
+      },
+      "sessions": 2,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0529,
+        "claudentity": 0.0245,
+        "claudentity_user": 0.0134
+      },
+      "id": 55,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 1
+      },
+      "lost": [
+        {
+          "pivot": 6,
+          "targets": [
+            "memory",
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 1,
+      "scores": {
+        "claudentity": 1.0,
+        "claudentity_user": 1.0
+      },
+      "sessions": 2,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0791,
+        "claudentity": 0.1039,
+        "claudentity_user": 0.0556
+      },
+      "id": 83,
+      "kept": {
+        "memory": 2,
+        "pages": 0,
+        "rules": 3
+      },
+      "lost": [
+        {
+          "pivot": 45,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 14,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        },
+        {
+          "pivot": 3,
+          "targets": [
+            "rules"
+          ],
+          "updated": false,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 3,
+      "scores": {
+        "claudentity": 1.0,
+        "claudentity_user": 0.5
+      },
+      "sessions": 3,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1102,
+        "claudentity": 0.0783,
+        "claudentity_user": 0.0442
+      },
+      "id": 94,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 4
+      },
+      "lost": [
+        {
+          "pivot": 7,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        },
+        {
+          "pivot": 10,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        },
+        {
+          "pivot": 16,
+          "where": "unchecked"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 3,
+      "scores": {
+        "claudentity": 0.5,
+        "claudentity_user": 0.6667
+      },
+      "sessions": 4,
+      "updates": 1
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0993,
+        "claudentity": 0.0425,
+        "claudentity_user": 0.0477
+      },
+      "id": 102,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "lost": [
+        {
+          "pivot": 18,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 11,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "not kept"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 2,
+      "scores": {
+        "claudentity": 1.0,
+        "claudentity_user": 0.5
+      },
+      "sessions": 4,
+      "updates": 2
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1227,
+        "claudentity": 0.2448,
+        "claudentity_user": 0.2318
+      },
+      "id": 130,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 8
+      },
+      "lost": [
+        {
+          "pivot": 46,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 24,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 7,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        },
+        {
+          "pivot": 23,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 21,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 18,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 17,
+          "where": "unchecked"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 7,
+      "scores": {
+        "claudentity": 0.4429,
+        "claudentity_user": 0.4714
+      },
+      "sessions": 5,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1335,
+        "claudentity": 0.1086,
+        "claudentity_user": 0.0866
+      },
+      "id": 138,
+      "kept": {
+        "memory": 2,
+        "pages": 0,
+        "rules": 6
+      },
+      "lost": [
+        {
+          "pivot": 24,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 12,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "not kept"
+        },
+        {
+          "pivot": 23,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 31,
+          "targets": [
+            "rules"
+          ],
+          "updated": false,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 4,
+      "scores": {
+        "claudentity": 0.375,
+        "claudentity_user": 0.625
+      },
+      "sessions": 5,
+      "updates": 2
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1414,
+        "claudentity": 0.0674,
+        "claudentity_user": 0.0668
+      },
+      "id": 150,
+      "kept": {
+        "memory": 2,
+        "pages": 0,
+        "rules": 7
+      },
+      "lost": [
+        {
+          "pivot": 7,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "shown"
+        },
+        {
+          "pivot": 49,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 34,
+          "targets": [
+            "rules"
+          ],
+          "updated": false,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 3,
+      "scores": {
+        "claudentity": 0.25,
+        "claudentity_user": 0.75
+      },
+      "sessions": 5,
+      "updates": 1
+    },
+    {
+      "cost_usd": {
+        "learn": 0.2791,
+        "claudentity": 0.1594,
+        "claudentity_user": 0.0994
+      },
+      "id": 167,
+      "kept": {
+        "memory": 4,
+        "pages": 2,
+        "rules": 4
+      },
+      "lost": [
+        {
+          "pivot": 18,
+          "where": "unchecked"
+        },
+        {
+          "pivot": 11,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "not kept"
+        },
+        {
+          "pivot": 6,
+          "targets": [
+            "rules"
+          ],
+          "updated": true,
+          "where": "not kept"
+        },
+        {
+          "pivot": 41,
+          "targets": [
+            "rules"
+          ],
+          "updated": false,
+          "where": "shown"
+        }
+      ],
+      "claudentity_first_lines": 0,
+      "queries": 4,
+      "scores": {
+        "claudentity": 0.5,
+        "claudentity_user": 0.5
+      },
+      "sessions": 10,
+      "updates": 4
+    }
+  ],
+  "estimate_usd": 0,
+  "n": 14,
+  "n_with_updates": 5,
+  "claudentity_instructions": {
+    "not kept": 4,
+    "shown": 16,
+    "unchecked": 16
+  },
+  "claudentity_targets": {
+    "memory": 1,
+    "page": 0,
+    "rules": 20,
+    "user": 0
+  },
+  "score": {
+    "claudentity": 0.6358,
+    "claudentity_user": 0.6974
+  },
+  "score_with_updates": {
+    "claudentity": 0.525,
+    "claudentity_user": 0.6083
+  },
+  "seed": 7,
+  "what": "memorycode"
+}

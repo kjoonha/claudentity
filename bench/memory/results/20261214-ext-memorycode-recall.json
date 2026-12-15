@@ -1,0 +1,309 @@
+{
+  "arms": [
+    "claudentity_recall",
+    "claudentityrules_user"
+  ],
+  "cost_usd": 4.6524,
+  "dialogues": [
+    {
+      "cost_usd": {
+        "learn": 0.0265,
+        "claudentity_recall": 0.1217,
+        "claudentityrules_user": 0.0243
+      },
+      "id": 10,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 3
+      },
+      "queries": 2,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0219,
+        "claudentity_recall": 0.1264,
+        "claudentityrules_user": 0.0238
+      },
+      "id": 13,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "queries": 2,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0234,
+        "claudentity_recall": 0.0631,
+        "claudentityrules_user": 0.0133
+      },
+      "id": 15,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0232,
+        "claudentity_recall": 0.1303,
+        "claudentityrules_user": 0.0389
+      },
+      "id": 19,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "queries": 2,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 0.75
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0224,
+        "claudentity_recall": 0.0684,
+        "claudentityrules_user": 0.0181
+      },
+      "id": 25,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 1,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0523,
+        "claudentity_recall": 0.0645,
+        "claudentityrules_user": 0.0109
+      },
+      "id": 39,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 2,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0498,
+        "claudentity_recall": 0.0598,
+        "claudentityrules_user": 0.0135
+      },
+      "id": 55,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 1
+      },
+      "queries": 1,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 2,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0793,
+        "claudentity_recall": 0.2135,
+        "claudentityrules_user": 0.0513
+      },
+      "id": 83,
+      "kept": {
+        "memory": 2,
+        "pages": 0,
+        "rules": 3
+      },
+      "queries": 3,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 3,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1123,
+        "claudentity_recall": 0.1874,
+        "claudentityrules_user": 0.0551
+      },
+      "id": 94,
+      "kept": {
+        "memory": 2,
+        "pages": 0,
+        "rules": 4
+      },
+      "queries": 3,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 4,
+      "updates": 1
+    },
+    {
+      "cost_usd": {
+        "learn": 0.0977,
+        "claudentity_recall": 0.14,
+        "claudentityrules_user": 0.0328
+      },
+      "id": 102,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 2
+      },
+      "queries": 2,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 0.75
+      },
+      "sessions": 4,
+      "updates": 2
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1199,
+        "claudentity_recall": 0.6316,
+        "claudentityrules_user": 0.2882
+      },
+      "id": 130,
+      "kept": {
+        "memory": 0,
+        "pages": 0,
+        "rules": 8
+      },
+      "queries": 7,
+      "scores": {
+        "claudentity_recall": 0.8714,
+        "claudentityrules_user": 0.7143
+      },
+      "sessions": 5,
+      "updates": 0
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1333,
+        "claudentity_recall": 0.2873,
+        "claudentityrules_user": 0.0801
+      },
+      "id": 138,
+      "kept": {
+        "memory": 1,
+        "pages": 0,
+        "rules": 6
+      },
+      "queries": 4,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 5,
+      "updates": 2
+    },
+    {
+      "cost_usd": {
+        "learn": 0.1393,
+        "claudentity_recall": 0.2353,
+        "claudentityrules_user": 0.0702
+      },
+      "id": 150,
+      "kept": {
+        "memory": 4,
+        "pages": 0,
+        "rules": 7
+      },
+      "queries": 3,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 5,
+      "updates": 1
+    },
+    {
+      "cost_usd": {
+        "learn": 0.2775,
+        "claudentity_recall": 0.3013,
+        "claudentityrules_user": 0.1227
+      },
+      "id": 167,
+      "kept": {
+        "memory": 5,
+        "pages": 2,
+        "rules": 4
+      },
+      "queries": 4,
+      "scores": {
+        "claudentity_recall": 1.0,
+        "claudentityrules_user": 1.0
+      },
+      "sessions": 10,
+      "updates": 4
+    }
+  ],
+  "estimate_usd": 0,
+  "n": 14,
+  "n_with_updates": 5,
+  "claudentity_instructions": {},
+  "claudentity_targets": {
+    "memory": 0,
+    "page": 0,
+    "rules": 0,
+    "user": 0
+  },
+  "score": {
+    "claudentity_recall": 0.9908,
+    "claudentityrules_user": 0.9439
+  },
+  "score_with_updates": {
+    "claudentity_recall": 1.0,
+    "claudentityrules_user": 0.95
+  },
+  "seed": 7,
+  "what": "memorycode"
+}
