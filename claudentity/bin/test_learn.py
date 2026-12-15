@@ -1238,6 +1238,25 @@ class TestHooks(LearnBase):
         with io.open(os.path.join(self.home, "learn", "curator.log"), encoding="utf-8") as f:
             self.assertIn("boom", f.read())
 
+    def test_a_failed_extraction_shows_in_learn_status_and_once_on_a_later_sessions_line(self):
+        # seen live: a learn.model claude does not know failed every extraction, and only curator.log said so
+        self.add_identity("backend", "the API")
+        self.bind(identity="backend")
+        self.append(line("user", "hello there"))
+        self.say(exit=1, stderr="[claude-code:unrecognized_model]")
+        self.assertNotEqual(self.extract(), 0)
+        self.assertEqual(self.cli("learn", "status"), 0, self.err)
+        self.assertIn("unrecognized_model", json.loads(self.out)["last_error"]["error"])
+        self.bind("s2", identity="backend")
+        self.assertEqual(self.cli("learned", "--session", "s2", "--json"), 0, self.err)
+        self.assertIn("learning failed", json.loads(self.out)["notice"])
+        self.assertEqual(self.cli("learned", "--session", "s2", "--json"), 0, self.err)
+        self.assertNotIn("notice", json.loads(self.out))  # once a session
+        self.answer(None, {"target": "memory", "text": "Run tests with make check"})
+        self.assertEqual(self.extract(), 0, self.err)
+        self.assertEqual(self.cli("learn", "status"), 0, self.err)
+        self.assertNotIn("last_error", json.loads(self.out))  # a call that answered clears it
+
     def test_stop_spawns_only_past_every_kb(self):
         self.append(line("user", "x" * 3000))  # about 3 KB
         basic.touch_session("s1", transcript=self.transcript, offset=0)

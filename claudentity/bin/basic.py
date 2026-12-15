@@ -383,6 +383,7 @@ def subagent_stop(session, data, state=None):
 
 
 def cmd_hook(args):
+    session = None
     try:
         if os.environ.get("CLAUDENTITY_LEARNER") == "1":
             return 0
@@ -421,6 +422,11 @@ def cmd_hook(args):
                                                      "additionalContext": text}}, ensure_ascii=False))
     except Exception as e:  # noqa: BLE001 - a hook runs in every session; it must never break one
         core.log_crash("claudentity hook %s" % args.event, e)
+        if args.event == "session-start" and isinstance(session, str) and session:
+            # the session goes on without claudentity: the user is told why, once, at its start (the feedback
+            # log alone is never seen, and cannot be written when the home is what failed)
+            print(json.dumps({"systemMessage": "claudentity is off in this session: %s: %s" % (
+                type(e).__name__, " ".join(str(e).split())[:300])}, ensure_ascii=False))
     return 0
 
 

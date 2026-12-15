@@ -228,7 +228,22 @@ class TestBasic(Base):
             self.assertEqual(self.out.strip(), "")
         with io.open(os.path.join(self.home, "state.json"), "w") as f:
             f.write("{broken")
-        self.assertIsNone(self.hook("s1"))
+        with self.assertRaises(KeyError):  # no context, but the user is told (below)
+            self.hook("s1")
+        self.assertIn("claudentity is off in this session", json.loads(self.out)["systemMessage"])
+        self.assertIn("state.json is unreadable", json.loads(self.out)["systemMessage"])
+
+    def test_a_home_claudentity_cannot_use_is_told_at_session_start(self):
+        # seen live: CLAUDENTITY_HOME naming a file left every session without claudentity, and nothing said so
+        blocker = self.path("not-a-folder")
+        with io.open(blocker, "w") as f:
+            f.write("x")
+        os.environ["CLAUDENTITY_HOME"] = blocker
+        with self.assertRaises(KeyError):
+            self.hook("s1")
+        said = json.loads(self.out)["systemMessage"]
+        self.assertIn("claudentity is off in this session", said)
+        self.assertIn("not-a-folder", said)
 
 
 if __name__ == "__main__":

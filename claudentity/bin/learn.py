@@ -568,12 +568,14 @@ def extract_turn(session, rec, text, meta, new_offset):
         answer = run_model(build_prompt(rec, text), session)
     except RuntimeError as e:
         note("extract %s failed: %s" % (session, e))
+        set_failed(str(e))
         if not isinstance(e, NotStarted):  # a call that ran and gave nothing useful was billed:
             try:  # the Stop hook waits for `every_kb` more before it pays again
                 basic.touch_session(session, failed_at=os.path.getsize(rec["transcript"]))
             except (IOError, OSError):
                 pass
         return core.fail("learn extract: %s" % e)  # the offset stays: the next try reads it again
+    set_failed(None)
     if answer["items"] or answer["journal"]:
         os.makedirs(queue_dir(), exist_ok=True)
         name = "%s-%s.json" % (time.strftime("%Y%m%dT%H%M%S"), session)
@@ -976,6 +978,44 @@ def tell(session, text):
             f.write(text)
     except (IOError, OSError):
         pass
+
+
+def failed_path():
+    return os.path.join(learn_dir(), "failed.json")
+
+
+def set_failed(error):
+    """The newest extraction's failure (None: it answered), for `learn status` and the learned line of later sessions:
+    a learner that fails every time (a model claude does not know, a lost login) must not stay silent."""
+    try:
+        if error is None:
+            if os.path.exists(failed_path()):
+                os.remove(failed_path())
+        else:
+            core.write_json_atomic(failed_path(), {"at": core.wiki.stamp(), "error": first_line(error)})
+    except (IOError, OSError):
+        pass
+
+
+def last_failure():
+    rec = core.user_json(failed_path())
+    return rec if rec.get("error") else None
+
+
+def failure_notice(session):
+    """"learning failed: ..." once per session for the newest failure, else ""."""
+    rec = last_failure()
+    if not rec:
+        return ""
+    marker = notice_path(session, "failnoticed")
+    if core.wiki.read_text(marker) == rec.get("at"):
+        return ""
+    try:
+        with io.open(marker, "w", encoding="utf-8", newline="\n") as f:
+            f.write(str(rec.get("at")))
+    except (IOError, OSError):
+        return ""
+    return u"learning failed at %s: %s (claudentity learn status)" % (rec.get("at"), rec["error"])
 
 
 def take_notice(session):
@@ -1820,7 +1860,7 @@ def cmd_learned(args):
                "memory": memory_use(identity) if identity else None,
                "statusline": config.get("statusline") is not False,
                "icons": config.get("icons") if config.get("icons") in core.ICON_SETS else "emoji"}
-        notice = take_notice(args.session) if args.session else ""
+        notice = (take_notice(args.session) or failure_notice(args.session)) if args.session else ""
         if notice:  # shown once: the next call finds it gone
             out["notice"] = notice
         print(json.dumps(out, ensure_ascii=False))
@@ -2173,9 +2213,11 @@ def cmd_learn_set(action, folder):
             config.pop("learn")
         core.write_json_atomic(path, config)
     cfg = settings()
-    print(json.dumps({"enabled": cfg.get("enabled") is not False, "exclude": cfg.get("exclude") or [],
-                      "model": cfg.get("model"), "daily_usd": cfg.get("daily_usd"), "cost_today": cost_today()},
-                     ensure_ascii=False))
+    out = {"enabled": cfg.get("enabled") is not False, "exclude": cfg.get("exclude") or [],
+           "model": cfg.get("model"), "daily_usd": cfg.get("daily_usd"), "cost_today": cost_today()}
+    if last_failure():  # the newest extraction failed: learning may be failing every time
+        out["last_error"] = last_failure()
+    print(json.dumps(out, ensure_ascii=False))
     return 0
 
 
