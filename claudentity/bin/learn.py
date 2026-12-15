@@ -1015,7 +1015,7 @@ def failure_notice(session):
             f.write(str(rec.get("at")))
     except (IOError, OSError):
         return ""
-    return u"learning failed at %s: %s (claudentity learn status)" % (rec.get("at"), rec["error"])
+    return u"learning failed: %s (claudentity learn status)" % first_line(rec["error"], 80)  # one row above the prompt
 
 
 def take_notice(session):
