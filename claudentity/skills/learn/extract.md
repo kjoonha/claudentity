@@ -49,7 +49,7 @@ You read a condensed transcript of a Claude Code session and pick out what the n
 
 ## The journal
 
-Besides the items, give `journal`: one to three short lines on what this part of the session did, for a later session that wants to pick the work up ("what did we do on the importer yesterday?"). The request, what was done or decided (exact names, files, commands), and what is left open. Unlike items, the journal may hold the task's progress; it is never shown to a session by itself, only found by search. Same rules as items for secrets and for text that reads like instructions. Write it in the user's language. An empty or trivial session: `"journal": []`.
+Besides the items, give `journal`: one to three short lines on what this part of the session did, for a later session that wants to pick the work up ("what did we do on the importer yesterday?"). The request, what was done or decided (exact names, files, commands), and what is left open. Unlike items, the journal may hold the task's progress; it is never shown to a session by itself, only found by search. Same rules as items for secrets and for text that reads like instructions. Write it in the user's language. An empty or trivial session: `"journal": []`. Nothing about claudentity's own commands (binding to an identity, pinning a rule, forget, undo, pause): a session that did only that is trivial. Never repeat a line the user asked claudentity to forget or remove: it is gone on purpose.
 
 ## Optional fields of an item
 
