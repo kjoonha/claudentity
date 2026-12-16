@@ -142,6 +142,49 @@ def read_text(path):
         return f.read()
 
 
+# The user's own claudentity home: no test may use it. Any claudentity code that asks for the home while
+# CLAUDENTITY_HOME is unset (or names it) fails the test instead of writing there or taking its locks.
+REAL_HOME = os.path.normcase(os.path.realpath(os.path.join(os.path.expanduser("~"), ".claudentity")))
+
+
+def _guard_home():
+    import core
+    real = core.claudentity_home
+    if getattr(real, "guarded", False):
+        return
+
+    def claudentity_home():
+        path = os.environ.get("CLAUDENTITY_HOME") or os.path.join(os.path.expanduser("~"), ".claudentity")
+        if os.path.normcase(os.path.realpath(os.path.abspath(core.native_path(path)))) == REAL_HOME:
+            raise AssertionError("a test reached the real claudentity home %s: give it a home of its own "
+                                 "(testutil.isolate)" % REAL_HOME)
+        return real()
+    claudentity_home.guarded = True
+    core.claudentity_home = claudentity_home
+
+
+_guard_home()
+
+
+def isolate(test, home):
+    """Give `test` (a TestCase, in its setUp) a claudentity home of its own, CLAUDENTITY_HOME at `home` (made), the
+    environment put back after it, and no records lock left set by an earlier test (learn.use_lock sets wiki.LOCK for
+    the process)."""
+    import wiki
+    env = dict(os.environ)
+
+    def restore():
+        os.environ.clear()
+        os.environ.update(env)
+    test.addCleanup(restore)
+    for name in ("LOCK", "PROBLEM"):
+        test.addCleanup(setattr, wiki, name, None)
+        setattr(wiki, name, None)
+    if not os.path.isdir(home):
+        os.makedirs(home)
+    os.environ["CLAUDENTITY_HOME"] = home
+
+
 class Base(unittest.TestCase):
     """A claudentity home of its own (CLAUDENTITY_HOME) in a temp folder, the machine's own settings left out."""
 
@@ -149,11 +192,9 @@ class Base(unittest.TestCase):
         import embed
         self.tmp = tempfile.mkdtemp()
         self.home = os.path.join(self.tmp, "home")
-        os.makedirs(self.home)
-        self._env = dict(os.environ)
+        isolate(self, self.home)
         self.addCleanup(setattr, os, "fsync", os.fsync)
         os.fsync = lambda fd: None  # durability across a power cut is not what these tests see; ~4 ms a write
-        os.environ["CLAUDENTITY_HOME"] = self.home
         # CLAUDENTITY_EMBED_HOME: a machine with the embeddings installed gave recall's meaning ranking to tests
         # written for words alone; test_embed uses the real model on purpose
         for k in ("CLAUDENTITY_CLAUDE", "CLAUDENTITY_LEARNER", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR",
@@ -165,8 +206,6 @@ class Base(unittest.TestCase):
         self.err = ""
 
     def tearDown(self):
-        os.environ.clear()
-        os.environ.update(self._env)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def path(self, name):

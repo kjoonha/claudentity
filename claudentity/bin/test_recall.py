@@ -5,6 +5,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import testutil  # noqa: E402,F401 - no test reaches the real claudentity home
 import recall  # noqa: E402
 
 

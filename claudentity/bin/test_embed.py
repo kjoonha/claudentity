@@ -13,6 +13,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import testutil  # noqa: E402,F401 - no test reaches the real claudentity home
 import embed  # noqa: E402
 import recall  # noqa: E402
 import setup_embed  # noqa: E402

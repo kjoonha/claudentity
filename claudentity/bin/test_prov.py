@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from testutil import isolate
 import prov
 import wiki
 
@@ -24,6 +25,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="claudentity-prov-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        isolate(self, os.path.join(self.tmp, "home"))  # the records lock and anything else claudentity keeps go there
         self.repo = os.path.join(self.tmp, "shop")
         self.wiki = os.path.join(self.tmp, "wiki")
         os.makedirs(self.wiki)

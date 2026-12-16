@@ -6,8 +6,10 @@ import subprocess
 import sys
 import unittest
 
+import testutil
 from testutil import Base, HERE
 import core
+import wiki
 
 
 class TestState(Base):
@@ -107,6 +109,27 @@ class TestCli(Base):
         for gone in (["job", "new", "x"], ["board"], ["feedback", "x"]):
             self.assertEqual(self.cli(*gone), 1, gone)
 
+
+class TestIsolation(Base):
+    def test_the_real_home_is_out_of_reach(self):
+        os.environ["CLAUDENTITY_HOME"] = testutil.REAL_HOME
+        with self.assertRaises(AssertionError):
+            core.claudentity_home()
+
+    def test_a_records_lock_an_earlier_test_set_is_gone(self):
+        import test_prov
+        seen = []
+
+        def probe(base):
+            class Probe(base):
+                def runTest(self):
+                    seen.append(wiki.LOCK)
+            return Probe()
+        for case in (probe(test_prov.Base), probe(Base)):
+            wiki.LOCK = lambda: None  # what learn.use_lock leaves for the process
+            unittest.TextTestRunner(stream=io.StringIO()).run(case)
+            self.assertEqual(seen.pop(), None)
+            self.assertIsNone(wiki.LOCK)  # and none is left for the next test
 
 if __name__ == "__main__":
     unittest.main()
