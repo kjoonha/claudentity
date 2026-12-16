@@ -1,4 +1,4 @@
-/** An identity's memory.md: its characters and its cap. */
+/** An identity's rules.md, the one file of its own a session is shown whole (memory.md has no cap): its characters and its cap. */
 export type Memory = { chars: number; cap: number }
 
 /** What a session's identity learned, as `claudentity learned --session <id> --json` printed it. */

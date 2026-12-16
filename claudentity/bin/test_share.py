@@ -127,7 +127,7 @@ class TestImportBundle(ShareBase):
         with io.open(junk, "w") as f:
             f.write(u"[1]")
         self.assertEqual(self.cli("identity", "import", junk), 1)
-        self.assertIn("not an claudentity identity bundle", self.err)
+        self.assertIn("not a claudentity identity bundle", self.err)
         self.assertEqual(self.cli("identity", "import", self.path("missing.json")), 1)
         self.assertEqual(core.load_state()["identities"], {})
 

@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
 """`claudentity setup embeddings`: install, bundle or remove the optional local embeddings (embed.py).
 
-  claudentity setup embeddings                      install online: a venv with onnxruntime, tokenizers and numpy, and the
-                                            model from Hugging Face
+  claudentity setup embeddings                  install online: a venv with onnxruntime, tokenizers and numpy, and
+                                                the model from Hugging Face
   claudentity setup embeddings --bundle DIR [--platform linux|windows|mac] [--python 3.11]
-                                            on a machine with internet: the wheels and the model in DIR, to carry by
-                                            FTP to a machine without it
-  claudentity setup embeddings --from DIR           install from such a bundle, offline
-  claudentity setup embeddings --status             what is installed, and a test encode
-  claudentity setup embeddings --remove             delete the venv, the model and the cache
+                                                on a machine with internet: the wheels and the model in DIR, to
+                                                carry by FTP to a machine without it
+  claudentity setup embeddings --from DIR       install from such a bundle, offline
+  claudentity setup embeddings --status         what is installed, and a test encode
+  claudentity setup embeddings --remove         delete the venv, the model and the cache
 
 The packages go into their own venv (<embeddings home>/venv), made by the Python that runs claudentity: the system
 Python's site-packages are never touched.
@@ -33,7 +33,7 @@ PLATFORMS = {
     "mac": ["macosx_11_0_arm64", "macosx_12_0_arm64", "macosx_13_0_arm64", "macosx_14_0_arm64"],
 }
 README = u"""claudentity embeddings bundle
-=====================
+=============================
 
 Made by `claudentity setup embeddings --bundle` on {made}, for {platform}, Python {python}.
 

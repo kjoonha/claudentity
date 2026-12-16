@@ -1262,7 +1262,7 @@ def journal_entries(identity):
     return out
 
 
-# ---------------------------------------------------------------- rules.md: the one-time move out of memory.md
+# ---------------------------------------------------------------- rules.md: the standing rules
 
 def cmd_rules(args):
     """`claudentity rules [add <text> | remove <piece>] [--identity <identity>]`: the rules every session of the identity is shown whole
@@ -1464,9 +1464,9 @@ def read_bundle(path):
     try:
         bundle = json.loads(text)
     except ValueError:
-        raise ValueError("%s is not an claudentity identity bundle (not JSON)" % path)
+        raise ValueError("%s is not a claudentity identity bundle (not JSON)" % path)
     if not isinstance(bundle, dict) or bundle.get("format") != BUNDLE:
-        raise ValueError("%s is not an claudentity identity bundle" % path)
+        raise ValueError("%s is not a claudentity identity bundle" % path)
     return bundle
 
 

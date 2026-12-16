@@ -4,7 +4,7 @@ or the agent saw it, the repository and the files it came from, and the symbols 
 the source of truth: a line without a record behaves as it always did. A record's freshness is read from
 the files it names, with no subprocess and no write (hooks only read).
 
-A line's key is `<rel>#<sha1(rel + "\\n" + text)[:12]>`: `rel` is memory.md, user.md or pages/<page>.md,
+A line's key is `<rel>#<sha1(rel + "\\n" + text)[:12]>`: `rel` is memory.md, rules.md, user.md or pages/<page>.md,
 `text` the line without its bullet and with spaces collapsed."""
 import difflib
 import errno
@@ -426,7 +426,8 @@ def lines(folder):
 def resolve(rec, folder=None, memo=None):
     """The repository root the record's files are relative to on this machine: the recorded root when it
     exists, else the main checkout the worktree came from, else the git repository holding the wiki when its
-    folder name is the recorded repo (or main checkout) name (a repo-shared .claudentity/), else None."""
+    folder name is the recorded repo (or main checkout) name (a `wiki_path` inside the repository, cloned elsewhere),
+    else None."""
     repo = rec.get("repo") or {}
     if memo is None:
         memo = {}
