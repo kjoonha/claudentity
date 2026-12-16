@@ -969,6 +969,23 @@ class TestTrust(LearnBase):
         self.assertEqual(([t for t, a in lines if a is None], today), (["Deploys go through staging", "Kept fact"], 2))
         self.assertEqual(learn.newest_learned(3)["backend"], ["Deploys go through staging", "Kept fact"])
 
+    def test_an_undone_replacement_restores_only_its_own_line(self):
+        # the undone row's restored pair was left over and cancelled an older replacement of the same text
+        self.soul_page()
+        steps = [("Tests run with pytest", None), ("Tests run with pytest -x", "Tests run with pytest"),
+                 ("Tests run with pytest", "Tests run with pytest -x"), ("Tests run with tox", "Tests run with pytest")]
+        for text, old in steps:
+            item = {"target": "memory", "text": text}
+            if old:
+                item["replaces"] = old
+            self.queue_up("s1", None, item)
+            self.apply()
+        self.assertEqual(self.cli("undo"), 0, self.err)
+        self.assertIn("Tests run with pytest", self.memory("backend"))
+        lines, today = self.learned_now()
+        self.assertEqual([t for t, a in lines if a is None], ["Tests run with pytest"])
+        self.assertEqual(today, 1)
+
     def test_a_damaged_undo_record_stops_the_undo(self):
         # undoing an older extraction in place of the damaged newest one would keep the newest change
         self.soul_page()

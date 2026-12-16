@@ -1829,7 +1829,8 @@ def live_learned(lines):
     replaced, undone, restored, out = set(), set(), set(), []
     for r in reversed(lines):
         mine = (r.get("identity"), r.get("key"))
-        if r.get("key") and mine in undone:
+        if r.get("key") and mine in undone:  # its own `replaces` is what the undo restored: used up here
+            restored.difference_update((r.get("wiki") or r.get("identity"), k) for k in r.get("replaces") or [])
             continue
         if not (r.get("key") and mine in replaced):
             out.append(r)
