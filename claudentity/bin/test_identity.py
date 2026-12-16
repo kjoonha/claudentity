@@ -115,6 +115,14 @@ class TestIdsHold(IdBase):
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
         self.assertIn("Buttons are 44px high", self.memory("design"))
 
+    def test_recall_and_learned_say_when_two_folders_share_an_id(self):
+        self.add_identity("backend", "the API")
+        shutil.copytree(core.identity_wiki_path("backend"), core.identity_wiki_path("backend-copy"))
+        for args in (["recall", "anything"], ["learned"]):
+            self.cli(*args)
+            said = [l for l in self.err.splitlines() if "backend-copy" in l]
+            self.assertEqual(len(said), 1, (args, self.err))
+
     def test_two_processes_reading_a_new_folder_agree_on_its_id(self):
         folder = core.identity_wiki_path("web")
         os.makedirs(folder)

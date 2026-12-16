@@ -1981,9 +1981,17 @@ def memory_use(identity):
     return {"chars": len(text), "cap": core.wiki.RULES_CHARS}
 
 
+def warn_shared_ids():
+    """One line on stderr when identity folders share an id: they are left out, so what is shown lacks them."""
+    problems = core.id_problems()
+    if problems:
+        sys.stderr.write("claudentity: %s; until then they are left out of this\n" % "; ".join(problems))
+
+
 def cmd_learned(args):
     """What was learned, newest last; the rows name the identity's id, what is shown names the identity (a removed
     one: "(removed)"). A session bound to a removed identity is an unbound one."""
+    warn_shared_ids()
     ids = core.identities()
     identity = args.identity
     if args.session:
@@ -2531,6 +2539,7 @@ def parse_when(text, now=None, end=False):
 def cmd_recall(args):
     """The memory entries, page lines and journal entries that best fit the words, best first (read-only). With
     `--since`/`--until` only what was learned or written in that time; with them and no words, the newest first."""
+    warn_shared_ids()
     query = " ".join(" ".join(args.query).split())
     try:
         since = parse_when(args.since) if args.since else None
