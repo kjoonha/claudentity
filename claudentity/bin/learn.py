@@ -478,7 +478,7 @@ def build_prompt(rec, text):
     out = "%s\n\n## Session\n\n%s\n\n## The identity\n\n%s\n\n%s## user.md\n\n%s\n" % (head, text, who, opened, user)
     if gone:
         out += ("\n## Forgotten\n\nThe user asked to forget these; never write them, or the same fact in other words, to "
-                "memory or the journal:\n%s\n" % NL.join("- " + f["text"] for f in gone))
+                "memory or the journal:\n%s\n" % NL.join("- %s [f:%s]" % (f["text"], f["tag"]) for f in gone))
     return out
 
 
@@ -558,7 +558,22 @@ def parse_answer(text):
     journal = answer.get("journal")
     journal = [journal] if isinstance(journal, str) else journal if isinstance(journal, list) else []
     answer["journal"] = [journal_line(j) for j in journal if isinstance(j, str) and j.strip()][:3]
+    for item in answer["items"]:
+        if isinstance(item, dict) and "unforgets" in item:
+            got = unforget_tags(item.pop("unforgets"))
+            if got:
+                item["unforgets"] = got
     return answer
+
+
+def unforget_tags(value):
+    """The tags of an item's `unforgets` (`1a2b3c4d` or `[f:1a2b3c4d]`); anything else is dropped."""
+    out = []
+    for x in value if isinstance(value, list) else []:
+        x = re.sub(r"^\[?f:|\]$", "", x.strip()) if isinstance(x, str) else ""
+        if FACT_TAG.match(x) and x not in out:
+            out.append(x)
+    return out
 
 
 # ---------------------------------------------------------------- extract
@@ -1260,6 +1275,8 @@ def apply_entry(entry):
                 continue
             if extra.get("_rules_full"):
                 rules_full = True
+            if done and not removing and item.get("unforgets"):  # the user taught a forgotten fact again
+                unforget(unforget_tags(item["unforgets"]))
             if not removing and isinstance(item.get("tag"), str):
                 held = extra.get("_key") if done else held_key(identity, item)  # a line the wiki held: its tag
                 if held:

@@ -129,7 +129,10 @@ a journal line says which facts it rests on, and forget follows those links, nev
   most 50 with the identity's own newest 25 always among them: "the user asked to forget these; never write them,
   or the same fact in other words, to memory or the journal". recall leaves out journal lines tagged with a
   forgotten tag. A line written to a wiki again (the curator, `wiki memory add`, `rules add`, an import) comes off
-  the list: the user taught it again.
+  the list: the user taught it again. The list is shown with tags; when the user teaches a forgotten fact again in
+  other words, the extractor's item names it (`"unforgets": ["<tag>"]`) and the curator takes those tags off the
+  list when it writes the item. The model judges the meaning, the code follows the tags; a tag not on the list
+  changes nothing.
 - **Undo.** A forget writes an undo record like an extraction's: the wiki file before and after, the journal lines it
   removed (file; the entry's heading, stamp, and place among entries alike; the line's place) and the tags it put on
   the forgotten list. Journal stamps are kept to the millisecond. `undo` puts the line and the journal

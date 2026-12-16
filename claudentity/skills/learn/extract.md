@@ -53,7 +53,7 @@ Besides the items, give `journal`: one to three short lines on what this part of
 
 Tags tie a journal line to the facts it rests on, so that forgetting a fact takes those lines too. Every memory.md and user.md entry you are shown ends with its tag, `[f:` and 8 characters `]`. A journal line that states a fact, or would tell a reader that fact, ends with the fact's tag: `"Set the deploy host to box-quartz-17 [f:1a2b3c4d]"`. For a fact this answer writes, give its item a label, `"tag": "n1"`, and end the journal line with `[f:n1]`; claudentity puts the fact's own tag in its place. A line may carry several tags; a line that rests on no kept fact carries none. Never invent a tag.
 
-`## Forgotten`, when given, lists what the user asked claudentity to forget. Never write any of it again, or the same fact in other words, to memory, a page or the journal.
+`## Forgotten`, when given, lists what the user asked claudentity to forget, each with its tag. Never write any of it again, or the same fact in other words, to memory, a page or the journal, unless the user clearly teaches it again in this session: then write the item and give it `"unforgets": ["<tag>"]`, the tags of the forgotten lines it brings back.
 
 ## Optional fields of an item
 

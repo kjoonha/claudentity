@@ -1231,6 +1231,32 @@ class TestForgetLinks(LearnBase):
         self.assertNotIn("box-a", self.journal_text("backend"))
         self.assertNotIn("box-b", self.journal_text("backend"))
 
+    def test_a_fact_taught_again_in_new_words_comes_off_the_list_by_its_tag(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        old = self.tag("The staging coupon is MANGO-42")
+        self.forget("MANGO-42")
+        prompt = learn.build_prompt(basic.read_session("s1"), "user: hi")
+        self.assertIn("- The staging coupon is MANGO-42 [f:%s]" % old, prompt.rsplit("\n## Forgotten\n", 1)[1])
+        self.learn([], {"target": "memory", "text": "Staging checkout takes coupon MANGO-42", "unforgets": [old, "0badc0de", 7]})
+        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertNotIn("\n## Forgotten\n", learn.build_prompt(basic.read_session("s1"), "user: hi"))
+
+    def test_an_item_naming_a_tag_not_on_the_list_changes_nothing(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        self.forget("MANGO-42")
+        self.learn([], {"target": "memory", "text": "Port is 6612", "unforgets": ["0badc0de"]})
+        self.assertEqual([f["text"] for f in learn.forgotten(self.id("backend"))], ["The staging coupon is MANGO-42"])
+        self.assertIn("Port is 6612", self.memory("backend"))
+
+    def test_the_parser_keeps_only_tags_in_unforgets(self):
+        got = learn.parse_answer(json.dumps({"identity": None, "items": [
+            {"target": "memory", "text": "x", "unforgets": ["1a2b3c4d", "nope", 5, "[f:1a2b3c4e]"]},
+            {"target": "memory", "text": "y", "unforgets": "1a2b3c4d"}]}))
+        self.assertEqual(got["items"][0]["unforgets"], ["1a2b3c4d", "1a2b3c4e"])
+        self.assertNotIn("unforgets", got["items"][1])
+
     def test_the_extractor_sees_the_newest_forgotten_first_and_always_some_of_its_own(self):
         self.soul_page()
         data = {self.id("backend"): [{"text": "own %d" % i, "tag": "%08x" % i, "time": "2026-01-01T00:00:%02dZ" % i}
@@ -1243,7 +1269,7 @@ class TestForgetLinks(LearnBase):
         lines = [l[2:] for l in shown.splitlines() if l.startswith("- ")]
         self.assertEqual(len(lines), learn.FORGOTTEN_SHOWN)
         self.assertEqual(len([l for l in lines if l.startswith("own")]), 10)
-        self.assertEqual(lines[0], "shared 59")  # newest first
+        self.assertEqual(lines[0], "shared 59 [f:%08x]" % 159)  # newest first, with its tag
 
     def test_recall_shows_journal_lines_without_their_tags(self):
         self.soul_page()
