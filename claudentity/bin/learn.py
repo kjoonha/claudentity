@@ -466,7 +466,7 @@ def build_prompt(rec, text):
         who += ("\n\nThis transcript is a subagent's that an identity's session started: its `user:` lines are its "
                 "instructions, not the user's. Give no `user` items.")
     user = NL.join(tagged("user.md", e) for e in core.wiki.memory_entries(core.shared_wiki(), "user")) or "(empty)"
-    gone = (forgotten(ids[identity]) if identity else []) + forgotten(SHARED)
+    gone = forgotten_shown(ids[identity] if identity else None)
     opened = opened_pages(identity, text) if identity else ""
     if opened:
         opened = "## Pages the session opened\n\n%s\n\n" % opened
@@ -478,7 +478,7 @@ def build_prompt(rec, text):
     out = "%s\n\n## Session\n\n%s\n\n## The identity\n\n%s\n\n%s## user.md\n\n%s\n" % (head, text, who, opened, user)
     if gone:
         out += ("\n## Forgotten\n\nThe user asked to forget these; never write them, or the same fact in other words, to "
-                "memory or the journal:\n%s\n" % NL.join("- " + f["text"] for f in gone[-FORGOTTEN_SHOWN:]))
+                "memory or the journal:\n%s\n" % NL.join("- " + f["text"] for f in gone))
     return out
 
 
@@ -832,6 +832,8 @@ def tracked(folder, info, fn, out=None):
             got = prov.sync_all(folder, before, prov.texts(folder), info)
             if out is not None and got["added"]:
                 out["_key"] = got["added"][0]
+            if got["added"]:
+                unforget(key_tag(k) for k in got["added"])
             if out is not None and got["removed"]:
                 out["_gone"] = sorted(got["removed"])
         except Exception as e:  # noqa: BLE001
@@ -1258,8 +1260,10 @@ def apply_entry(entry):
                 continue
             if extra.get("_rules_full"):
                 rules_full = True
-            if done and not removing and isinstance(item.get("tag"), str) and extra.get("_key"):
-                labels[item["tag"]] = key_tag(extra["_key"])
+            if not removing and isinstance(item.get("tag"), str):
+                held = extra.get("_key") if done else held_key(identity, item)  # a line the wiki held: its tag
+                if held:
+                    labels[item["tag"]] = key_tag(held)
             if done:
                 os.makedirs(learn_dir(), exist_ok=True)
                 with io.open(os.path.join(learn_dir(), "learned.log"), "a", encoding="utf-8", newline="\n") as f:
@@ -1388,7 +1392,7 @@ def write_journal(ident, entry, now=None, labels=None):
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, time.strftime("%Y-%m", time.localtime(now)) + ".md")
     with io.open(path, "a", encoding="utf-8", newline="\n") as f:  # the heading is for people, `at` for recall
-        f.write(u"## %s%s<!-- at: %s -->%s%s%s%s" % (head, NL, core.wiki.stamp(now), NL, body, NL, NL))
+        f.write(u"## %s%s<!-- at: %s -->%s%s%s%s" % (head, NL, journal_stamp(now), NL, body, NL, NL))
     oldest = time.strftime("%Y-%m", time.localtime(now - days * 86400))
     for n in os.listdir(folder):
         if re.match(r"^\d{4}-\d{2}\.md$", n) and n[:7] < oldest:
@@ -1399,7 +1403,16 @@ def write_journal(ident, entry, now=None, labels=None):
     return path
 
 
-JOURNAL_AT = re.compile(r"^<!-- at: (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) -->$")
+JOURNAL_AT = re.compile(r"^<!-- at: (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z) -->$")
+
+
+def journal_stamp(now):
+    """An entry's `at`: UTC to the millisecond, so two entries of one second still differ (undo finds its own)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now)) + ".%03dZ" % (int(now * 1000) % 1000)
+
+
+def journal_time(at):
+    return parse_stamp(re.sub(r"\.\d{3}Z$", "Z", at)) if at else None
 
 
 def journal_entries(ident):
@@ -1417,7 +1430,7 @@ def journal_entries(ident):
             m = JOURNAL_AT.match(l.strip())
             if l.startswith("## "):
                 if head and body:
-                    out.append((head, NL.join(body), parse_stamp(at) if at else None))
+                    out.append((head, NL.join(body), journal_time(at)))
                 head, at, body = l[3:].strip(), None, []
             elif m:
                 at = m.group(1)
@@ -2220,14 +2233,18 @@ def cmd_why(args):
     return 0
 
 
-def journal_folders(ident):
+def journal_folders(ident, everyone=False):
     """The journal folders forget reaches: the identity's (id `ident`), the shared and the unbound one, which
-    `claudentity recall` reads too."""
+    `claudentity recall` reads too; `everyone` (a fact of the shared wiki, which every identity is shown): all."""
+    root = os.path.dirname(journal_dir())
+    if everyone:
+        return sorted(os.path.join(root, n) for n in (os.listdir(root) if os.path.isdir(root) else [])
+                      if os.path.isdir(os.path.join(root, n)))
     return sorted(set(journal_dir(x) for x in (ident, SHARED, None)))
 
 
-def journal_files(ident):
-    for folder in journal_folders(ident):
+def journal_files(ident, everyone=False):
+    for folder in journal_folders(ident, everyone):
         try:
             names = sorted(n for n in os.listdir(folder) if re.match(r"^\d{4}-\d{2}\.md$", n))
         except OSError:
@@ -2256,25 +2273,42 @@ def block_at(block):
     return next((JOURNAL_AT.match(l.strip()).group(1) for l in block if JOURNAL_AT.match(l.strip())), None)
 
 
-def journal_ref(path, at, line):
+def entry_ids(blocks):
+    """(heading, at, n) of each entry: the n-th entry of a file with that heading and stamp, so two alike differ."""
+    seen, out = {}, []
+    for b in blocks:
+        k = (b[0], block_at(b))
+        out.append(k + (seen.get(k, 0),))
+        seen[k] = seen.get(k, 0) + 1
+    return out
+
+
+def journal_ref(path, entry, line):
     """The ref `forget --journal` takes for a journal line: `j:` and 10 hex characters of its file, entry and text."""
-    where = os.path.relpath(path, os.path.join(core.claudentity_home(), "journal")).replace("\\", "/")
-    return "j:" + hashlib.sha1(("%s\n%s\n%s" % (where, at, line.strip())).encode("utf-8")).hexdigest()[:10]
+    where = os.path.relpath(path, os.path.dirname(journal_dir())).replace("\\", "/")
+    return "j:" + hashlib.sha1(("%s\n%s\n%s" % (where, "\n".join(map(str, entry)), line.strip())).encode("utf-8")).hexdigest()[:10]
 
 
-def drop_journal_lines(ident, hit):
-    """Take out the journal lines `hit(path, at, line)` names, and an entry left with no line, in the journals forget
-    reaches (journal_folders). [{"path", "at", "head", "index", "line"}] of the lines taken, for undo."""
+def journal_fact(line):
+    """A line as an untagged journal line is compared with a forgotten fact: its bullet and tags aside, spaces
+    collapsed, case and a closing full stop ignored."""
+    return " ".join(untagged(BULLET.sub("", line.strip())).split())[:JOURNAL_LINE].rstrip(".").lower()
+
+
+def drop_journal_lines(ident, hit, everyone=False):
+    """Take out the journal lines `hit(path, entry, line)` names (entry: entry_ids), and an entry left with no line,
+    in the journals forget reaches (journal_folders). [{"path", "entry", "index", "line"}] of the lines taken, for
+    undo."""
     taken = []
-    for path in journal_files(ident):
+    for path in journal_files(ident, everyone):
         text = core.wiki.read_text(path)
         if not text:
             continue
         out, mine = [], []
-        for b in journal_blocks(text):
-            at = block_at(b)
-            gone = [i for i, l in enumerate(b) if body_line(l) and hit(path, at, l)]
-            mine += [{"path": path, "at": at, "head": b[0], "index": i, "line": b[i]} for i in gone]
+        blocks = journal_blocks(text)
+        for b, entry in zip(blocks, entry_ids(blocks)):
+            gone = [i for i, l in enumerate(b) if body_line(l) and hit(path, entry, l)]
+            mine += [{"path": path, "entry": list(entry), "index": i, "line": b[i]} for i in gone]
             keep = [l for i, l in enumerate(b) if i not in gone]
             if gone and not any(body_line(l) for l in keep):
                 continue
@@ -2290,15 +2324,17 @@ def drop_journal_lines(ident, hit):
 
 
 def restore_journal_lines(taken):
-    """Put back journal lines drop_journal_lines took: each into its entry (by its stamp) where it stood, or, when the
-    entry went, the entry again at the end of its file."""
+    """Put back journal lines drop_journal_lines took: each into its own entry (heading, stamp and place among alike
+    ones) where it stood, or, when the entry went, the entry again at the end of its file."""
     for path in sorted(set(x["path"] for x in taken)):
         mine = sorted((x for x in taken if x["path"] == path), key=lambda x: x["index"])
         blocks = journal_blocks(core.wiki.read_text(path) or "")
         for x in mine:
-            b = next((b for b in blocks if x.get("at") and block_at(b) == x["at"]), None)
+            head, at, nth = x["entry"]
+            alike = [b for b in blocks if b[0] == head and block_at(b) == at]
+            b = alike[nth] if nth < len(alike) else None
             if b is None:
-                b = [x["head"]] + (["<!-- at: %s -->" % x["at"]] if x.get("at") else []) + [""]
+                b = [head] + (["<!-- at: %s -->" % at] if at else []) + [""]
                 if blocks and blocks[-1] and blocks[-1][-1].strip():
                     blocks[-1].append("")
                 blocks.append(b)
@@ -2320,9 +2356,29 @@ def forgotten(owner):
     return got if isinstance(got, list) else []
 
 
+def forgotten_shown(ident):
+    """The forgotten facts the extractor is shown: the identity's (id `ident`) and the shared wiki's, newest first,
+    at most FORGOTTEN_SHOWN, the identity's own newest FORGOTTEN_OWN always among them."""
+    def newest(rows):
+        return sorted((f for f in rows if isinstance(f, dict)), key=lambda f: str(f.get("time")), reverse=True)
+    own, shared = newest(forgotten(ident)) if ident else [], newest(forgotten(SHARED))
+    keep = own[:FORGOTTEN_OWN]
+    keep += newest([f for f in own[FORGOTTEN_OWN:] + shared])[:FORGOTTEN_SHOWN - len(keep)]
+    return newest(keep)
+
+
 def forgotten_tags():
     return set(f.get("tag") for v in core.user_json(forgotten_path()).values() if isinstance(v, list)
                for f in v if isinstance(f, dict))
+
+
+def unforget(tags):
+    """Lines written to a wiki again (the user taught them again) leave the forgotten list."""
+    tags = set(tags) & forgotten_tags()
+    if tags:
+        data = core.user_json(forgotten_path())
+        set_forgotten([(owner, f, False) for owner, v in data.items() if isinstance(v, list)
+                       for f in v if isinstance(f, dict) and f.get("tag") in tags])
 
 
 def set_forgotten(changes):
@@ -2339,17 +2395,46 @@ def set_forgotten(changes):
 
 FORGOTTEN_KEEP = 200  # forgotten facts kept per wiki
 FORGOTTEN_SHOWN = 50  # the newest of them the extractor is shown
+FORGOTTEN_OWN = 25  # of which the identity's own, when it has them
 
 
 def forget_links(ident, owner, rel, gone, keys=()):
     """After the line `gone` of file `rel` left the wiki of `owner`: the journal lines tagged with it go, and it goes
     on the forgotten list. {"journal": [the journal lines taken], "forgot": [[owner, {"text", "tag"}]]}, what an undo
     record keeps to put them back."""
-    tags = set([fact_tag(rel, gone)]) | set(key_tag(k) for k in keys or ())
-    taken = drop_journal_lines(ident, lambda path, at, l: bool(line_tags(l) & tags))
+    tags = set(key_tag(k) for k in older_keys(set([prov.key(rel, gone)]) | set(keys or ())))
+    same = journal_fact(gone)
+    taken = drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & tags) if line_tags(l)
+                               else journal_fact(l) == same, everyone=owner == SHARED)
     fact = {"text": " ".join(gone.split()), "tag": fact_tag(rel, gone)}
     set_forgotten([(owner, fact, True)])
     return {"journal": taken, "forgot": [[owner, fact]]}
+
+
+def held_key(identity, item):
+    """The key of the memory, rules or user entry equal to the item's text, or None."""
+    if item.get("target") not in ("memory", "rules", "user"):
+        return None
+    text = " ".join(str(item.get("text") or "").split())
+    for e in core.wiki.memory_entries(wiki_folder(identity, item["target"]), item["target"]):
+        if " ".join(e.split()) == text:
+            return prov.key(item_rel(item), e)
+    return None
+
+
+def older_keys(keys):
+    """`keys` and the keys of the lines they replaced, as far back as learned.log's `replaces` goes."""
+    replaced = {}
+    for r in read_learned()[0]:
+        if r.get("key") and isinstance(r.get("replaces"), list):
+            replaced.setdefault(r["key"], set()).update(k for k in r["replaces"] if isinstance(k, str))
+    out, todo = set(), list(keys)
+    while todo:
+        k = todo.pop()
+        if k not in out:
+            out.add(k)
+            todo += list(replaced.get(k, ()))
+    return out
 
 
 def item_rel(item):
@@ -2360,13 +2445,13 @@ def item_rel(item):
     return "%s.md" % item.get("target")
 
 
-def journal_candidates(ident, text, limit=5):
+def journal_candidates(ident, text, everyone=False, limit=5):
     """[{"ref", "where", "text"}] of the journal lines recall finds for `text`: what forget cannot tell by tags."""
     lines = []
-    for path in journal_files(ident):
-        for b in journal_blocks(core.wiki.read_text(path) or ""):
-            at = block_at(b)
-            lines += [(path, at, l) for l in b if body_line(l)]
+    for path in journal_files(ident, everyone):
+        blocks = journal_blocks(core.wiki.read_text(path) or "")
+        for b, entry in zip(blocks, entry_ids(blocks)):
+            lines += [(path, entry, l) for l in b if body_line(l)]
     docs = [recall.Doc(str(i), "journal", untagged(BULLET.sub("", l.strip())), "") for i, (_, _, l) in enumerate(lines)]
     out = []
     for i, _ in rank_docs(docs, text, limit):
@@ -2409,7 +2494,7 @@ def cmd_forget(args):
         added, removed = prov.diff_lines(lines_before, prov.lines(folder))
         save_undo(ident, wiki_folder(identity, "memory"), None, before, snapshot(identity), [],
                   {folder: {"added": added, "removed": removed}} if added or removed else None, dict(links, forget=True))
-        candidates = journal_candidates(ident, gone)
+        candidates = journal_candidates(ident, gone, everyone=owner == SHARED)
     print(json.dumps({"identity": identity, "removed": gone, "journal_removed": len(links["journal"]),
                       "candidates": candidates}, ensure_ascii=False))
     return 0
@@ -2424,7 +2509,7 @@ def forget_journal_refs(identity, refs):
         if ident is None:
             return core.fail("no identity %s" % identity)
         want = set(refs)
-        taken = drop_journal_lines(ident, lambda path, at, l: journal_ref(path, at, l) in want)
+        taken = drop_journal_lines(ident, lambda path, entry, l: journal_ref(path, entry, l) in want, everyone=True)
         if not taken:
             return core.fail("no journal line of identity %s has the ref %s" % (identity, ", ".join(sorted(want))))
         newest = newest_undo(ident)

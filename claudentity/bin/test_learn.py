@@ -1156,12 +1156,94 @@ class TestForgetLinks(LearnBase):
         self.assertNotIn("6612", self.journal_text("backend"))
         self.assertIn("Tuned the pool", self.journal_text("backend"))
 
-    def test_text_alone_never_takes_a_journal_line(self):
+    def test_an_untagged_line_goes_only_when_it_is_the_fact_whole(self):
         self.soul_page()
-        self.learn(["Use uv", "Started the dev server with use uvicorn app:main"], {"target": "memory", "text": "Use uv"})
+        self.learn(["Use uv.", "Started the dev server with use uvicorn app:main", "Learned to use uv for venvs"],
+                   {"target": "memory", "text": "Use uv"})
         got = self.forget("Use uv")
-        self.assertEqual(got["journal_removed"], 0)
-        self.assertIn("- Use uv\n", self.journal_text("backend"))  # untagged: a candidate, not taken
+        self.assertEqual(got["journal_removed"], 1)
+        text = self.journal_text("backend")
+        self.assertNotIn("- Use uv.\n", text)  # equal, case and a closing full stop aside
+        self.assertIn("use uvicorn", text)
+        self.assertIn("Learned to use uv for venvs", text)  # a piece is never enough
+
+    def test_a_ref_takes_only_its_own_line(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        for sid in ("s0", "s9"):
+            learn.write_journal(self.id("backend"), {"session": sid, "journal": ["Tried MANGO-42 on checkout"]})
+        got = self.forget("MANGO-42")
+        refs = [c["ref"] for c in got["candidates"] if "MANGO" in c["text"]]
+        self.assertEqual(len(set(refs)), 2)
+        self.forget("--journal", refs[0])
+        self.assertEqual(self.journal_text("backend").count("Tried MANGO-42 on checkout"), 1)
+
+    def test_forgetting_a_user_fact_reaches_every_identitys_journal(self):
+        self.soul_page()
+        self.add_identity("design", "the web UI")
+        self.learn([], {"target": "user", "text": "The user's dog is called Biscuit"})
+        tag = self.tag("The user's dog is called Biscuit", "user.md")
+        learn.write_journal(self.id("design"), {"session": "s4", "journal": ["Named the demo dog Biscuit [f:%s]" % tag]})
+        learn.write_journal(self.id("design"), {"session": "s4", "journal": ["Biscuit the dog appears in the demo"]})
+        got = self.forget("Biscuit", "--identity", "backend")
+        self.assertEqual(got["journal_removed"], 1)
+        self.assertNotIn("Named the demo dog", self.journal_text("design"))
+        self.assertIn("Biscuit the dog appears in the demo", [c["text"] for c in got["candidates"]])
+
+    def test_a_fact_taught_again_comes_off_the_forgotten_list(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        self.forget("MANGO-42")
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})  # the user said it again
+        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.forget("MANGO-42")
+        self.assertEqual(self.cli("wiki", "memory", "add", "--text", "The staging coupon is MANGO-42", "--target", "memory", "--wiki", "backend"), 0, self.err)
+        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(self.cli("rules", "add", "Never push on Friday", "--identity", "backend"), 0, self.err)
+        self.assertEqual(self.cli("rules", "remove", "push on Friday", "--identity", "backend"), 0, self.err)
+        self.forget("--identity", "backend", "MANGO-42")
+        self.assertEqual(len(learn.forgotten(self.id("backend"))), 1)
+
+    def test_undo_puts_a_line_back_into_its_own_entry_when_two_share_a_heading_and_second(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        tag = self.tag("The staging coupon is MANGO-42")
+        now = time.time()
+        learn.write_journal(self.id("backend"), {"session": "s1", "journal": ["First entry"]}, now=now)
+        learn.write_journal(self.id("backend"), {"session": "s1", "journal": ["Second entry", "Used MANGO-42 [f:%s]" % tag]}, now=now)
+        before = self.journal_text("backend")
+        self.forget("MANGO-42")
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
+        self.assertEqual(self.journal_text("backend"), before)
+
+    def test_a_label_on_a_fact_already_held_gets_its_tag(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The DB listens on port 6612"})
+        self.learn(["Connected on 6612 [f:n1]"], {"target": "memory", "text": "The DB listens on port 6612", "tag": "n1"})
+        self.assertIn("6612 [f:%s]" % self.tag("The DB listens on port 6612"), self.journal_text("backend"))
+
+    def test_forgetting_a_reworded_fact_takes_the_journal_lines_of_its_older_wording(self):
+        self.soul_page()
+        self.learn(["Deployed to box-a [f:n1]"], {"target": "memory", "text": "The deploy host is box-a", "tag": "n1"})
+        self.learn(["Moved deploys to box-b [f:n1]"],
+                   {"target": "memory", "text": "The deploy host is box-b", "replaces": "box-a", "tag": "n1"})
+        self.forget("box-b")
+        self.assertNotIn("box-a", self.journal_text("backend"))
+        self.assertNotIn("box-b", self.journal_text("backend"))
+
+    def test_the_extractor_sees_the_newest_forgotten_first_and_always_some_of_its_own(self):
+        self.soul_page()
+        data = {self.id("backend"): [{"text": "own %d" % i, "tag": "%08x" % i, "time": "2026-01-01T00:00:%02dZ" % i}
+                                     for i in range(10)],
+                learn.SHARED: [{"text": "shared %d" % i, "tag": "%08x" % (100 + i), "time": "2026-06-01T00:00:%02dZ" % i}
+                               for i in range(60)]}
+        os.makedirs(learn.learn_dir(), exist_ok=True)
+        core.write_json_atomic(learn.forgotten_path(), data)
+        shown = learn.build_prompt(basic.read_session("s1"), "user: hi").rsplit("\n## Forgotten\n", 1)[1]
+        lines = [l[2:] for l in shown.splitlines() if l.startswith("- ")]
+        self.assertEqual(len(lines), learn.FORGOTTEN_SHOWN)
+        self.assertEqual(len([l for l in lines if l.startswith("own")]), 10)
+        self.assertEqual(lines[0], "shared 59")  # newest first
 
     def test_recall_shows_journal_lines_without_their_tags(self):
         self.soul_page()
@@ -2125,7 +2207,7 @@ class TestRecallJournalConfirm(LearnBase):
         self.queue_up("s1", None, [], ["Moved the deploy to Fridays"], {"cwd": "/w/shop", "branch": "main"})
         self.apply()
         self.assertRegex(self.journal_text("backend"),
-                         r"· shop \(main\)\n<!-- at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ -->\n- Moved the deploy to Fridays")
+                         r"· shop \(main\)\n<!-- at: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z -->\n- Moved the deploy to Fridays")
         self.assertFalse(os.path.exists(old))
 
     def test_no_journal_when_journal_days_is_zero(self):

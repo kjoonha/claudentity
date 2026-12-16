@@ -172,6 +172,9 @@ def wiki_locked(args):
                 if args.old is None:
                     return core.fail("memory remove needs --old (a piece of the entry)")
                 out = wiki.memory_remove(where, args.target, args.old, label)
+            if args.op in ("add", "patch") and not out.get("duplicate"):
+                import learn
+                learn.unforget([learn.fact_tag(args.target + ".md", args.text)])  # taught again: no longer forgotten
             print(json.dumps(out, ensure_ascii=False))
             return 0
         if args.action == "status":
