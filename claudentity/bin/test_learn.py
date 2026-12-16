@@ -1081,6 +1081,15 @@ class TestTrustFixes(TestTrust):
         self.assertEqual(self.cli("forget", "never pip"), 0, self.err)
         self.assertEqual(core.wiki.pages(core.shared_wiki()), [])
 
+    def test_the_vectors_are_encoded_outside_the_records_lock(self):
+        # the first extraction after `setup embeddings` encodes every line: forget, undo and rules waited 30 s for it
+        self.soul_page()
+        held = []
+        with mock.patch.object(learn, "warm_vectors", lambda identity: held.append(core.holds("records"))):
+            self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"})
+            self.apply()
+        self.assertEqual(held, [False])
+
     def test_undo_shared_takes_back_what_an_unbound_session_learned(self):
         self.add_identity("backend", "the API")
         self.bind("s2")  # bound to no identity: only what it says of the user is kept, in the shared wiki

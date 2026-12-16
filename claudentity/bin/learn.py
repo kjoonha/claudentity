@@ -1167,8 +1167,6 @@ def apply_entry(entry):
                 undo_meta[folder] = {"added": added, "removed": removed}
         save_undo(identity or SHARED, session, before, snapshot(identity), facts, undo_meta)  # unbound: `undo --identity shared`
         write_journal(identity, entry)
-        if facts:
-            warm_vectors(identity)
         rec = basic.read_session(session) if session else None
         if rec and rules_full:
             set_notice(session, "rules.md of %s is full (%d characters): a new rule was kept in memory.md. "
@@ -1179,6 +1177,8 @@ def apply_entry(entry):
                 notice = ("new identity %s: %s" % (identity, core.wiki.soul_about(core.identity_wiki_path(identity)) or "") if created
                           else facts[0])
                 set_notice(session, notice)
+    if facts:  # after the records lock: encoding every line once embeddings are new takes long, and forget waits for it
+        warm_vectors(identity)
 
 
 # ---------------------------------------------------------------- the journal
