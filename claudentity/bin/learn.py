@@ -848,7 +848,9 @@ def tracked(folder, info, fn, out=None):
             if out is not None and got["added"]:
                 out["_key"] = got["added"][0]
             if got["added"]:
-                unforget(key_tag(k) for k in got["added"])
+                gone = unforget(key_tag(k) for k in got["added"])
+                if out is not None and gone:
+                    out["_unforgot"] = gone
             if out is not None and got["removed"]:
                 out["_gone"] = sorted(got["removed"])
         except Exception as e:  # noqa: BLE001
@@ -1223,7 +1225,7 @@ def apply_entry(entry):
         repo = prov.git_info(meta["cwd"]) if isinstance(meta.get("cwd"), str) and meta["cwd"] else None
         agent = (basic.read_session(entry.get("session")) or {}).get("agent")
         removals, rules_full = 0, False
-        labels, links = {}, {"journal": [], "forgot": []}  # the answer's own tags; what its removals took
+        labels, links = {}, {"journal": [], "forgot": [], "unforgot": []}  # the answer's own tags; what it took
         for item in entry.get("items") or []:
             if not isinstance(item, dict):
                 continue
@@ -1275,8 +1277,9 @@ def apply_entry(entry):
                 continue
             if extra.get("_rules_full"):
                 rules_full = True
-            if done and not removing and item.get("unforgets"):  # the user taught a forgotten fact again
-                unforget(unforget_tags(item["unforgets"]))
+            links["unforgot"] += extra.get("_unforgot") or []  # a forgotten line written again
+            if done and not removing and item.get("unforgets") and not agent:  # the user taught a forgotten fact again
+                links["unforgot"] += unforget(unforget_tags(item["unforgets"]))
             if not removing and isinstance(item.get("tag"), str):
                 held = extra.get("_key") if done else held_key(identity, item)  # a line the wiki held: its tag
                 if held:
@@ -2161,6 +2164,8 @@ def cmd_undo(args):
             restore_journal_lines(rec["journal"])
         if rec.get("forgot"):
             set_forgotten([(owner, fact, False) for owner, fact in rec["forgot"]])
+        if rec.get("unforgot"):  # what it took off the forgotten list goes back, as it was
+            set_forgotten([(owner, fact, True) for owner, fact in rec["unforgot"]])
         try:  # kept (it counts toward UNDO_KEEP) so the next undo knows the newest is done
             core.write_json_atomic(os.path.join(undo_dir(), n), dict(core.user_json(os.path.join(undo_dir(), n)),
                                                                      undone=core.wiki.stamp()))
@@ -2390,12 +2395,16 @@ def forgotten_tags():
 
 
 def unforget(tags):
-    """Lines written to a wiki again (the user taught them again) leave the forgotten list."""
+    """Lines written to a wiki again (the user taught them again) leave the forgotten list. Returns [[owner, entry]]
+    of the entries taken off, whole, for an undo record to put back."""
     tags = set(tags) & forgotten_tags()
-    if tags:
-        data = core.user_json(forgotten_path())
-        set_forgotten([(owner, f, False) for owner, v in data.items() if isinstance(v, list)
-                       for f in v if isinstance(f, dict) and f.get("tag") in tags])
+    if not tags:
+        return []
+    data = core.user_json(forgotten_path())
+    gone = [[owner, f] for owner, v in data.items() if isinstance(v, list)
+            for f in v if isinstance(f, dict) and f.get("tag") in tags]
+    set_forgotten([(owner, f, False) for owner, f in gone])
+    return gone
 
 
 def set_forgotten(changes):
@@ -2404,7 +2413,7 @@ def set_forgotten(changes):
     for owner, fact, add in changes:
         mine = [f for f in data.get(owner) or [] if isinstance(f, dict) and f.get("tag") != fact["tag"]]
         if add:
-            mine.append({"text": fact["text"], "tag": fact["tag"], "time": core.wiki.stamp()})
+            mine.append({"text": fact["text"], "tag": fact["tag"], "time": fact.get("time") or core.wiki.stamp()})
         data[owner] = mine[-FORGOTTEN_KEEP:]
     os.makedirs(learn_dir(), exist_ok=True)
     core.write_json_atomic(forgotten_path(), dict((k, v) for k, v in data.items() if v))

@@ -1242,6 +1242,37 @@ class TestForgetLinks(LearnBase):
         self.assertEqual(learn.forgotten(self.id("backend")), [])
         self.assertNotIn("\n## Forgotten\n", learn.build_prompt(basic.read_session("s1"), "user: hi"))
 
+    def test_undo_of_an_extraction_that_unforgot_puts_the_forgotten_entries_back(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        old = self.tag("The staging coupon is MANGO-42")
+        self.forget("MANGO-42")
+        listed = learn.forgotten(self.id("backend"))
+        self.learn([], {"target": "memory", "text": "Checkout takes coupon MANGO-42", "unforgets": [old]})
+        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
+        self.assertEqual(learn.forgotten(self.id("backend")), listed)  # whole: its text, tag and time
+        self.assertNotIn("Checkout takes", self.memory("backend"))
+
+    def test_undo_of_an_extraction_that_wrote_a_forgotten_line_again_puts_it_back_on_the_list(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        self.forget("MANGO-42")
+        listed = learn.forgotten(self.id("backend"))
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
+        self.assertEqual(learn.forgotten(self.id("backend")), listed)
+
+    def test_a_subagents_extraction_unforgets_nothing(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        old = self.tag("The staging coupon is MANGO-42")
+        self.forget("MANGO-42")
+        basic.touch_session("s1-agent-a1", identity=self.id("backend"), agent=True, transcript=self.transcript)
+        self.learn([], {"target": "memory", "text": "Checkout takes coupon MANGO-42", "unforgets": [old]}, sid="s1-agent-a1")
+        self.assertEqual(len(learn.forgotten(self.id("backend"))), 1)
+
     def test_an_item_naming_a_tag_not_on_the_list_changes_nothing(self):
         self.soul_page()
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
