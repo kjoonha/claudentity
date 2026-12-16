@@ -537,10 +537,14 @@ def kill_tree(p):
 # ---------------------------------------------------------------- the command line
 
 def migrate_once():
-    """A home from before identity ids (it has state.json) is moved over to ids, once (migrate.py)."""
+    """A home from before identity ids (it has state.json) is moved over to ids (migrate.py). What is left undone is
+    said on stderr and in the feedback log, and the command goes on: the next one tries again."""
     if os.path.exists(state_path()):
         import migrate
-        migrate.run()
+        left = migrate.run()
+        if left:
+            log_feedback("cli", left)
+            sys.stderr.write("claudentity: %s\n" % left)
 
 
 def build_parser():
