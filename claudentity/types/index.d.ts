@@ -3,6 +3,7 @@ export type Memory = { chars: number; cap: number }
 
 /** What a session's identity learned, as `claudentity learned --session <id> --json` printed it. */
 export type Learned = {
+  /** The identity's name (claudentity's records hold its id; a rename shows at the next refresh). */
   identity: string
   today: number
   cost: number

@@ -255,8 +255,7 @@ def learn_dialogue(P, d, did, root, ledger, rows):
     P.use(home, {"learn": {"model": "sonnet"}})
     common.init_repo(repo, {"README.md": "# %s\n" % d["context"]["company"]})
     with P.claudentity.locked():
-        state = P.claudentity.load_state()
-        identity = P.learn.create_identity(state, {"name": "mentee", "about": "the mentee's Python work at %s, with the coding "
+        identity = P.learn.create_identity(P.claudentity.identities(), {"name": "mentee", "about": "the mentee's Python work at %s, with the coding "
                                        "guidelines the mentor gives" % d["context"]["company"]})
     for i, s in enumerate(d["sessions"]):
         if ledger.exhausted():
@@ -265,7 +264,7 @@ def learn_dialogue(P, d, did, root, ledger, rows):
         session = "d%s-s%d" % (did, i)
         common.write_text(path, "\n".join(transcript.build(turns_of(s["text"], d["context"]), repo.replace("\\", "/"),
                                                            session=session)) + "\n")
-        P.basic.touch_session(session, identity=identity, transcript=path, cwd=repo)
+        P.basic.touch_session(session, identity=P.claudentity.identities()[identity], transcript=path, cwd=repo)
         rec = P.basic.read_session(session)
         lines, _ = P.learn.read_new(path, 0)
         prompt = P.learn.build_prompt(rec, P.learn.cap_newest("\n".join(P.learn.condense(lines))))
@@ -289,7 +288,7 @@ def learn_dialogue(P, d, did, root, ledger, rows):
 def claudentity_context(P, did, identity, repo, query, k):
     """What a new session of the identity is given for `query`: its session-start text and the first-prompt lines."""
     session = "d%s-task%d" % (did, k)
-    P.basic.touch_session(session, identity=identity, cwd=repo)
+    P.basic.touch_session(session, identity=P.claudentity.identities()[identity], cwd=repo)
     start = P.basic.start_context(session, "startup") or ""
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -387,7 +386,7 @@ def run(args):
                 learned = []
                 home, repo, identity = learn_dialogue(P, d, did, root, ledger, learned)
                 row["cost_usd"]["learn"] = round(ledger.spent - spent0, 4)
-                folder = P.claudentity.wiki_dir(identity)
+                folder = P.claudentity.identity_wiki_path(identity)
                 wiki_text = "\n".join(P.wiki.read_text(os.path.join(folder, f)) or ""
                                       for f in ("rules.md", "memory.md")) + "\n" + "\n".join(
                     P.wiki.read_text(P.wiki.page_path(folder, pg)) or "" for pg in P.wiki.pages(folder))
@@ -418,7 +417,7 @@ def run(args):
                         text, _ = generate(P, P.core.rules_block(identity) + "\n" + TASK.format(query=q, mentor=ctx["mentor"]),
                                            sys_mentee, ledger)
                     elif arm == "rules_user":  # the stored rules alone, plainly: how far a better showing could go
-                        rules = "\n".join("- " + r for r in P.wiki.memory_entries(P.claudentity.wiki_dir(identity), "rules"))
+                        rules = "\n".join("- " + r for r in P.wiki.memory_entries(P.claudentity.identity_wiki_path(identity), "rules"))
                         text, _ = generate(P, RULES_USER.format(rules=rules) + TASK.format(query=q, mentor=ctx["mentor"]),
                                            sys_mentee, ledger)
                     else:

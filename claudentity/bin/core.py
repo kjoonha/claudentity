@@ -1,4 +1,4 @@
-"""claudentity's core: paths and config, state.json (the identities) and its locks, the wikis' folders and
+"""claudentity's core: paths and config, the identities (their folders and ids), the locks, the wikis' folders and
 snapshot, the feedback log and timed commands, and the command line."""
 import errno
 import io
@@ -15,9 +15,6 @@ import time
 import wiki
 import files
 from files import write_text_atomic
-
-
-EMPTY_STATE = {"identities": {}}
 
 
 CURRENT_COMMAND = []  # the running command's first words, for the feedback log (set by main)
@@ -77,7 +74,7 @@ def load_config():
 
 
 def write_json_atomic(path, obj):
-    # fsync: a crash must not leave state.json empty
+    # fsync: a crash must not leave a record empty
     write_text_atomic(path, json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True) + u"\n", fsync=True)
 
 
@@ -100,42 +97,8 @@ def read_json(path, default):
         return default
 
 
-def state_path():
-    return os.path.join(claudentity_home(), "state.json")
-
-
 class StateError(Exception):
     pass
-
-
-def load_state():
-    """state.json: {"identities": {<name>: {}}}. An unreadable file is an error, never silently replaced: it
-    names every identity."""
-    path = state_path()
-    state = json.loads(json.dumps(EMPTY_STATE))
-    if not os.path.exists(path):
-        return state
-    try:
-        text = files.read_text(path)  # tried again while a writer swaps it in (Windows)
-    except (IOError, OSError) as e:
-        raise StateError("cannot read state.json right now: %s" % e)
-    except ValueError:
-        text = ""  # no UTF-8: unreadable, as text that is no JSON is
-    try:
-        loaded = json.loads(text)
-        if not isinstance(loaded, dict):
-            raise ValueError("not an object")
-    except ValueError:
-        raise StateError("%s is unreadable: fix it, or move it aside (the identities' wikis stay in the wiki "
-                         "folder; `claudentity identity add` makes each again)" % path)
-    for key in EMPTY_STATE:
-        if isinstance(loaded.get(key), dict):
-            state[key] = loaded[key]
-    return state
-
-
-def save_state(state):
-    write_json_atomic(state_path(), state)
 
 
 def lock_path(name):
@@ -201,7 +164,7 @@ def unlock(name):
 
 
 class locked(object):
-    """Hold a lock around a read-modify-write of state.json or a wiki's .meta.json."""
+    """Hold a lock around a read-modify-write of the identities' folders or a wiki's .meta.json."""
 
     def __init__(self, name="records", timeout=30):
         self.name, self.timeout = name, timeout
@@ -302,17 +265,69 @@ def log_feedback(kind, text):
         return False
 
 
+def identities_root():
+    return os.path.join(load_config()["wiki_path"], "identities")
+
+
 def identity_wiki_path(name):
     """Where identity `name`'s wiki lives: `<wiki_path>/identities/<name>`."""
-    return os.path.join(load_config()["wiki_path"], "identities", name)
+    return os.path.join(identities_root(), name)
 
 
-def wiki_dir(name):
-    """The identity's wiki folder (one per identity), made if missing."""
-    path = identity_wiki_path(name)
-    if not os.path.isdir(path):
-        os.makedirs(path)
-    return path
+ID_FILE = ".id"  # in an identity's wiki folder: its id, written once when it is made
+ID = re.compile(r"^[0-9a-f]{12}$")
+
+
+def new_identity(name):
+    """Make identity `name`'s wiki folder with a new id in it; returns the id."""
+    folder = identity_wiki_path(name)
+    os.makedirs(folder)
+    return folder_id(folder)
+
+
+def folder_id(folder):
+    """The id in `folder`'s .id, written first when there is none (exclusively: two processes agree on one)."""
+    path = os.path.join(folder, ID_FILE)
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+    except OSError as e:
+        if e.errno != errno.EEXIST:
+            raise
+    else:
+        with os.fdopen(fd, "w") as f:
+            f.write(os.urandom(6).hex() + "\n")
+    text = read_text(path, "").strip()
+    if not ID.match(text):
+        raise StateError("%s is not an identity id (12 hex characters): delete it and the identity gets a new one "
+                         "(its journal, learned lines and undo stay with the old id)" % path.replace("\\", "/"))
+    return text
+
+
+def identities():
+    """{name: id} of the identities: the folders under `<wiki_path>/identities/` named by the name rule (a removed
+    one, `<name>.removed-<time>`, is not). A folder without an id gets one. Two folders with one id (one was copied)
+    are a StateError naming both: which one is the identity is not guessed."""
+    root = identities_root()
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return {}
+    out, by_id = {}, {}
+    for name in names:
+        folder = os.path.join(root, name)
+        if identity_name_problem(name) or not os.path.isdir(folder):
+            continue
+        ident = folder_id(folder)
+        if ident in by_id:
+            raise StateError("identity folders %s and %s hold the same id (in %s; one was copied): delete the copy's %s "
+                             "and it gets an id of its own" % (by_id[ident], name, ID_FILE, ID_FILE))
+        by_id[ident], out[name] = name, ident
+    return out
+
+
+def identity_name(ident, ids=None):
+    """The name of the identity with id `ident` (`ids`: identities(), when the caller has it), or None: removed."""
+    return next((n for n, i in (identities() if ids is None else ids).items() if i == ident), None)
 
 
 def shared_wiki():
@@ -361,13 +376,13 @@ def memory_snapshot(identity, soul=False, cwd=None, rules=True):
     """The wikis' snapshot a session of identity `identity` gets (with `soul`: its soul.md too); `identity`
     None: the shared wiki only. `cwd`: where the session works (memory.md's facts learned in that repository
     come first)."""
-    return wiki.snapshot(shared_wiki(), wiki_dir(identity) if identity else None, identity, soul, cwd=cwd,
+    return wiki.snapshot(shared_wiki(), identity_wiki_path(identity) if identity else None, identity, soul, cwd=cwd,
                          rules=rules)
 
 
 def rules_block(identity):
     """Identity `identity`'s and the shared wiki's rules, as a session's start text ends with them."""
-    return wiki.rules_block(shared_wiki(), wiki_dir(identity) if identity else None)
+    return wiki.rules_block(shared_wiki(), identity_wiki_path(identity) if identity else None)
 
 
 def stdin_text():

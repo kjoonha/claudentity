@@ -19,10 +19,10 @@ class TestBasic(Base):
         os.environ.pop("CLAUDENTITY_LEARNER", None)
 
     def add_identity(self, name, about):
-        st = core.load_state()
-        st["identities"][name] = {}
-        core.save_state(st)
-        self.assertEqual(self.cli("identity", "soul", name, "--about", about), 0, self.err)
+        self.assertEqual(self.cli("identity", "add", name, "--about", about), 0, self.err)
+
+    def id(self, name):
+        return core.identities()[name]
 
     def two_identities(self):
         self.add_identity("backend", "the API and its database")
@@ -35,7 +35,7 @@ class TestBasic(Base):
         with io.open(os.path.join(self.home, "learn", "learned.log"), "a", encoding="utf-8") if os.path.isdir(
                 os.path.join(self.home, "learn")) else self.learned_log() as f:
             for t in "abcd":
-                f.write(json.dumps({"identity": "backend", "text": t}) + "\n")
+                f.write(json.dumps({"identity": self.id("backend"), "text": t}) + "\n")
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
         row = json.loads(self.out)[0]
         self.assertEqual((row["name"], row["about"], row["memory_lines"]), ("backend", "the API", 2))
@@ -67,14 +67,17 @@ class TestBasic(Base):
         os.makedirs(learn.learn_dir())
         return io.open(learn.learned_path(), "a", encoding="utf-8")
 
-    def test_rename_moves_wiki_and_session_bindings(self):
+    def test_rename_moves_the_wiki_and_bound_sessions_keep_the_identity(self):
         self.add_identity("backend", "the API")
+        ident = self.id("backend")
         with io.open(os.path.join(core.identity_wiki_path("backend"), "memory.md"), "w", encoding="utf-8") as f:
             f.write(u"- one\n")
         self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0, self.err)
         self.assertEqual(self.cli("be", "--none", "--session", "s2"), 0, self.err)
         self.assertEqual(self.cli("identity", "rename", "backend", "api"), 0, self.err)
-        self.assertEqual(self.session("s1")["identity"], "api")
+        self.assertEqual(self.id("api"), ident)
+        self.assertEqual(self.session("s1")["identity"], ident)  # the session record is not touched
+        self.assertIn("working as the identity api", self.hook("s1"))
         self.assertIsNone(self.session("s2")["identity"])
         self.assertFalse(os.path.exists(core.identity_wiki_path("backend")))
         with io.open(os.path.join(core.identity_wiki_path("api"), "memory.md"), encoding="utf-8") as f:
@@ -106,18 +109,17 @@ class TestBasic(Base):
         self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0, self.err)
         basic.touch_session("s1", transcript=os.path.join(self.home, "gone.jsonl"))
         self.assertEqual(self.cli("be", "design", "--session", "s1"), 0, self.err)
-        self.assertEqual(self.session("s1")["identity"], "design")
+        self.assertEqual(self.session("s1")["identity"], self.id("design"))
         self.assertFalse([e for e in core.read_feedback() if "identity switch" in e.get("text", "")])
 
-    def test_a_hook_reads_state_json_once(self):
-        # every session runs these hooks (the prompt one before every prompt): state.json is read once a run
+    def test_a_hook_lists_the_identities_once(self):
+        # every session runs these hooks (the prompt one before every prompt): the identities' folders are read once a run
         self.two_identities()
         self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0, self.err)
-        import core
         reads = []
-        real = core.load_state
-        core.load_state = lambda *a, **k: reads.append(1) or real(*a, **k)
-        self.addCleanup(setattr, core, "load_state", real)
+        real = core.identities
+        core.identities = lambda *a, **k: reads.append(1) or real(*a, **k)
+        self.addCleanup(setattr, core, "identities", real)
         self.assertIn("backend", self.hook())
         self.assertEqual(len(reads), 1)
         del reads[:]
@@ -140,7 +142,7 @@ class TestBasic(Base):
         self.assertIn("do not edit the wiki files", out["note"])
         self.assertIn("be <identity> --subagent", out["note"])
         rec = self.session("s1")
-        self.assertEqual(rec["identity"], "backend")
+        self.assertEqual(rec["identity"], self.id("backend"))
         for key in ("transcript", "offset", "started"):
             self.assertIn(key, rec)
 
@@ -148,7 +150,7 @@ class TestBasic(Base):
         self.two_identities()
         self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0)
         self.assertEqual(self.cli("be", "design", "--session", "s1"), 0)
-        self.assertEqual(self.session("s1")["identity"], "design")
+        self.assertEqual(self.session("s1")["identity"], self.id("design"))
         self.assertEqual(self.cli("be", "--none", "--session", "s1"), 0, self.err)
         self.assertIsNone(self.session("s1")["identity"])
 
@@ -172,7 +174,7 @@ class TestBasic(Base):
         self.assertIn("the web UI", out["preamble"])
         self.assertIn("design", out["preamble"])
         self.assertIn("do not edit the wiki files", out["preamble"])
-        self.assertEqual(basic.PREAMBLE_RE.search(out["preamble"]).group(1), "design")
+        self.assertEqual(basic.PREAMBLE_RE.search(out["preamble"]).group(1), self.id("design"))
         self.assertFalse(os.path.isdir(os.path.join(self.home, "sessions")))
 
     def test_be_needs_a_session_or_subagent(self):
@@ -206,7 +208,7 @@ class TestBasic(Base):
             self.assertIn("be <identity> --subagent", text)
             self.assertIn(os.path.join(core.plugin_root(), "bin").replace("\\", "/") + "/claudentity.py", text)
             self.assertNotIn("--session", text)
-        self.assertEqual(self.session("s1")["identity"], "backend")
+        self.assertEqual(self.session("s1")["identity"], self.id("backend"))
 
     def test_bound_session_sees_other_identities_page_indexes_to_read(self):
         self.two_identities()
@@ -249,12 +251,6 @@ class TestBasic(Base):
             finally:
                 sys.stdin = old
             self.assertEqual(self.out.strip(), "")
-        with io.open(os.path.join(self.home, "state.json"), "w") as f:
-            f.write("{broken")
-        with self.assertRaises(KeyError):  # no context, but the user is told (below)
-            self.hook("s1")
-        self.assertIn("claudentity is off in this session", json.loads(self.out)["systemMessage"])
-        self.assertIn("state.json is unreadable", json.loads(self.out)["systemMessage"])
 
     def test_a_home_claudentity_cannot_use_is_told_at_session_start(self):
         # seen live: CLAUDENTITY_HOME naming a file left every session without claudentity, and nothing said so

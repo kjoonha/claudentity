@@ -192,7 +192,7 @@ def warm_all():
         import core
         import learn
         start = time.time()
-        for identity in sorted(core.load_state()["identities"]) or [None]:
+        for identity in sorted(core.identities()) or [None]:
             learn.warm_vectors(identity)
         say("Encoded the wikis' lines for search in %.0fs." % (time.time() - start))
     except Exception as e:  # noqa: BLE001 - the curator encodes them later anyway

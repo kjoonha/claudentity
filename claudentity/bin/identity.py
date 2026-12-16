@@ -6,7 +6,6 @@ import os
 import sys
 import time
 
-import basic
 import core
 import wiki
 
@@ -26,22 +25,6 @@ def rename_when_free(src, dst, seconds=FOLDER_FREE_WAIT):
             time.sleep(0.5)
 
 
-def move_folder(old, new):
-    """Rename folder `old` to `new`; an `old` already gone was moved by an earlier try. OSError names the folder."""
-    if not os.path.isdir(old):
-        return
-    try:
-        if os.path.isdir(new) and not os.listdir(new):
-            os.rmdir(new)
-        if os.path.exists(new):
-            raise OSError("%s exists already" % new.replace("\\", "/"))
-        if not os.path.isdir(os.path.dirname(new)):
-            os.makedirs(os.path.dirname(new))
-        rename_when_free(old, new)
-    except OSError as e:
-        raise OSError("could not move %s: %s" % (old.replace("\\", "/"), e))
-
-
 def has_learned(name):
     """Has identity `name` learned anything: a line in its memory or a page in its wiki (its soul line is no
     knowledge)?"""
@@ -51,7 +34,7 @@ def has_learned(name):
 
 def cmd_identity(args):
     if args.action == "list":
-        state = core.load_state()
+        ids = core.identities()
         try:
             import learn  # only some commands need it: not loaded at the top
             learned = learn.newest_learned(3)
@@ -59,50 +42,50 @@ def cmd_identity(args):
             core.log_crash("identity list's learned lines", e)
             learned = {}
         out = []
-        for name in sorted(state["identities"]):
+        for name in sorted(ids):
             out.append({"name": name, "about": wiki.soul_about(core.identity_wiki_path(name)),
                         "wiki": core.identity_wiki_path(name).replace("\\", "/"),
                         "memory_lines": len(wiki.memory_entries(core.identity_wiki_path(name), "memory")),
                         # false: the identity learned nothing yet
                         "knows": has_learned(name),
-                        "learned": learned.get(name, [])})
+                        "learned": learned.get(ids[name], [])})
         print(json.dumps(out, ensure_ascii=False))
         return 0
     if args.action in ("export", "import"):
         import learn  # only some commands need it: not loaded at the top
         return (learn.cmd_export if args.action == "export" else learn.cmd_import)(args)
     with core.locked():
-        state = core.load_state()
+        ids = core.identities()
         if args.action == "add":
             problem = core.identity_name_problem(args.name)
             if problem:
                 return core.fail(problem)
-            if args.name in state["identities"]:
+            if os.path.exists(core.identity_wiki_path(args.name)):
                 return core.fail("identity %s exists already" % args.name)
             problem = core.about_problem(args.about)
             if problem:
                 return core.fail(problem)
             try:
-                wiki.scan(args.about)  # before wiki_dir() makes the folder: a refused soul leaves none
-                about = wiki.write_soul(core.wiki_dir(args.name), args.name, args.about)
+                wiki.scan(args.about)  # before the folder is made: a refused soul leaves none
+                core.new_identity(args.name)
+                about = wiki.write_soul(core.identity_wiki_path(args.name), args.name, args.about)
             except wiki.WikiError as e:
                 return core.fail(str(e))
-            state["identities"][args.name] = {}
-            core.save_state(state)
-            out = {"name": args.name, "about": about, "wiki": core.wiki_dir(args.name).replace("\\", "/")}
+            out = {"name": args.name, "about": about, "wiki": core.identity_wiki_path(args.name).replace("\\", "/")}
             print(json.dumps(out, ensure_ascii=False))
             return 0
-        if args.name not in state["identities"]:
+        if args.name not in ids:
             return core.fail("no identity %s" % args.name)
+        old = core.identity_wiki_path(args.name)
         if args.action == "soul":
             problem = core.about_problem(args.about)
             if problem:
                 return core.fail(problem)
             try:
-                about = wiki.write_soul(core.wiki_dir(args.name), args.name, args.about)
+                about = wiki.write_soul(old, args.name, args.about)
             except wiki.WikiError as e:
                 return core.fail(str(e))
-            wiki.log(core.wiki_dir(args.name), "user", "soul.md: " + about)
+            wiki.log(old, "user", "soul.md: " + about)
             # a running session keeps the one it started with
             print(json.dumps({"name": args.name, "about": about}, ensure_ascii=False))
             return 0
@@ -110,50 +93,38 @@ def cmd_identity(args):
             problem = core.identity_name_problem(args.new)
             if problem:
                 return core.fail(problem)
-            old_wiki, new_wiki = core.identity_wiki_path(args.name), core.identity_wiki_path(args.new)
-            if args.new in state["identities"]:
-                return core.fail("identity %s exists already" % args.new)
-            # a folder of the new name left by an earlier try is fine while the old one is gone
-            if os.path.exists(new_wiki) and os.path.exists(old_wiki) and os.listdir(new_wiki):
-                return core.fail("a wiki named %s exists already" % args.new)
+            new = core.identity_wiki_path(args.new)
+            if os.path.exists(new):
+                return core.fail("identity %s exists already" % args.new if args.new in ids
+                                 else "%s exists already" % new.replace("\\", "/"))
+            # the folder is the name: one move, done or not. Everything else names the identity's id, kept in it
             try:
-                move_folder(old_wiki, new_wiki)
+                rename_when_free(old, new)
             except OSError as e:
-                return core.fail("identity %s was not renamed, nothing changed: %s. Close what holds it and run "
-                                 "this again" % (args.name, e))
-            state["identities"][args.new] = state["identities"].pop(args.name)
-            core.save_state(state)
-            # sessions bound to it follow, and so do its learned.log lines
-            basic.rebind_sessions(args.name, args.new)
-            import learn  # only some commands need it: not loaded at the top
-            log_renamed = learn.rename_identity_in_log(args.name, args.new)
-            out = {"name": args.new, "wiki": new_wiki.replace("\\", "/")}
+                return core.fail("identity %s was not renamed, nothing changed: %s. Close what holds its wiki folder "
+                                 "and run this again" % (args.name, e))
+            out = {"name": args.new, "wiki": new.replace("\\", "/")}
             try:
-                wiki.rename_soul(new_wiki, args.new)  # its heading names the identity
+                wiki.rename_soul(new, args.new)  # its heading names the identity, for people: nothing reads it
             except (IOError, OSError) as e:
                 out["soul_not_renamed"] = "soul.md still names %s in its heading: %s" % (args.name, e)
-            if not log_renamed:
-                out["learned_not_renamed"] = ("learned.log still names %s (the curator held it, or it could not "
-                                              "be written): its past lines show under the old name" % args.name)
             print(json.dumps(out, ensure_ascii=False))
             return 0
         if args.action != "remove":
             return core.fail("unknown action")
-        # a later identity of this name starts clean, with none of this one's files; the folder moves first,
-        # so a failed move leaves the identity as it was (run it again)
-        old = core.identity_wiki_path(args.name)
-        gone = old + ".removed-" + time.strftime("%Y%m%d-%H%M%S")
+        # the folder goes aside with its id: a new identity of this name gets a new id and shares nothing with it,
+        # and moving the folder back puts this one back whole
+        gone = stamp = old + ".removed-" + time.strftime("%Y%m%d-%H%M%S")
+        n = 1
+        while os.path.exists(gone):  # one of this name was removed this second already
+            n += 1
+            gone = "%s-%d" % (stamp, n)
         try:
-            move_folder(old, gone)
+            rename_when_free(old, gone)
         except OSError as e:
-            return core.fail("identity %s was not removed: %s. Close what holds it and run this again"
-                             % (args.name, e))
-        state["identities"].pop(args.name, None)
-        core.save_state(state)
-    out = {"removed": args.name}
-    if os.path.isdir(gone):
-        out["wiki_kept_at"] = gone.replace("\\", "/")
-    print(json.dumps(out, ensure_ascii=False))
+            return core.fail("identity %s was not removed, nothing changed: %s. Close what holds its wiki folder and "
+                             "run this again" % (args.name, e))
+    print(json.dumps({"removed": args.name, "wiki_kept_at": gone.replace("\\", "/")}, ensure_ascii=False))
     return 0
 
 
@@ -165,12 +136,11 @@ def cmd_wiki(args):
 
 
 def wiki_locked(args):
-    state = core.load_state()
     name = args.wiki
     shared = name == "shared"
-    if not shared and name not in state["identities"]:
+    if not shared and name not in core.identities():
         return core.fail("no identity %s (a wiki is `shared` or an identity's name)" % name)
-    where = core.shared_wiki() if shared else core.wiki_dir(name)
+    where = core.shared_wiki() if shared else core.identity_wiki_path(name)
     label = "claudentity"
     try:
         if args.action == "read":

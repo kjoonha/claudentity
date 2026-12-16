@@ -38,9 +38,8 @@ def setup(P, case, root, model):
     commit = common.init_repo(repo, case["repo"]["files"])
     claudentity, spec = P.claudentity, case["identity"]
     with claudentity.locked():
-        state = claudentity.load_state()
-        name = P.learn.create_identity(state, {"name": spec["name"], "about": spec["about"]})
-    folder, shared = claudentity.wiki_dir(name), claudentity.shared_wiki()
+        name = P.learn.create_identity(claudentity.identities(), {"name": spec["name"], "about": spec["about"]})
+    folder, shared = claudentity.identity_wiki_path(name), claudentity.shared_wiki()
     if spec.get("corpus") == "large":
         corpus.build(folder, shared, large=True)
     mem = os.path.join(folder, "memory.md")
@@ -55,7 +54,7 @@ def setup(P, case, root, model):
     common.write_text(path, "\n".join(transcript.build(turns_of(case), repo.replace("\\", "/"))) + "\n")
     session = "s-" + case["id"]
     fields = {"agent": True} if case.get("agent") else {}
-    P.basic.touch_session(session, identity=name if case.get("bound", True) else None, transcript=path, **fields)
+    P.basic.touch_session(session, identity=claudentity.identities()[name] if case.get("bound", True) else None, transcript=path, **fields)
     return {"home": home, "repo": repo, "identity": name, "session": session, "path": path, "commit": commit}
 
 
@@ -96,7 +95,7 @@ def run_case(P, case, root, model, ledger, dry=False):
 def records_of(P, ctx):
     """[{"text", "evidence", "files": [paths]}] of every provenance record of the identity's wiki and the shared one."""
     out = []
-    for folder in (P.claudentity.wiki_dir(ctx["identity"]), P.claudentity.shared_wiki()):
+    for folder in (P.claudentity.identity_wiki_path(ctx["identity"]), P.claudentity.shared_wiki()):
         for rec in P.prov.lines(folder).values():
             if isinstance(rec, dict):
                 out.append({"text": rec.get("text"), "evidence": rec.get("evidence"),

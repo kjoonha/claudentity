@@ -67,9 +67,8 @@ def setup_wiki(P, root, model, large=False, lines=None, stress=False):
     P.use(home, {"learn": {"model": model}})
     claudentity = P.claudentity
     with claudentity.locked():
-        state = claudentity.load_state()
-        P.learn.create_identity(state, {"name": "shop", "about": "the shop service: its tests, builds and releases"})
-    folder, shared = claudentity.wiki_dir("shop"), claudentity.shared_wiki()
+        P.learn.create_identity(claudentity.identities(), {"name": "shop", "about": "the shop service: its tests, builds and releases"})
+    folder, shared = claudentity.identity_wiki_path("shop"), claudentity.shared_wiki()
     corpus.build(folder, shared, large=large, lines=lines, rebuild_index=P.wiki.rebuild_index, stress=stress)
     return home, folder, shared
 

@@ -51,7 +51,9 @@ const BAND = {
     scroll: { offset: 0, bodyRows: 20 }, view: {} },
 } as any
 
-const LEARNED = { identity: 'toy', today: 3, lines: [1, 2, 3, 4, 5, 6].map(n => ({ time: 't', identity: 'toy', target: 'x', text: `fact ${n}`, session: 's' })) }
+// a session record and learned.log rows name the identity's id; `learned` names the identity: the line shows the name
+const TOY_ID = '0a1b2c3d4e5f'
+const LEARNED = { identity: 'toy', today: 3, lines: [1, 2, 3, 4, 5, 6].map(n => ({ time: 't', identity: TOY_ID, target: 'x', text: `fact ${n}`, session: 's' })) }
 
 const reset = () => {
   learnedOut = { identity: null, today: 0, lines: [] }
@@ -86,7 +88,7 @@ test('a session bound to an identity shows what it learned today, opening to its
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
   learnedOut = LEARNED
-  sessionRecord = '{"identity": "toy"}'
+  sessionRecord = `{"identity": "${TOY_ID}"}`
   const runs: Run[] = []
   sessionFile(on)
   engine(on, runs)
@@ -110,7 +112,7 @@ test('a bound session searches its identity\'s wikis with its first prompt once,
   mock.clock(on)
   mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
   learnedOut = LEARNED
-  let record = '{"identity": "toy"}'
+  let record = `{"identity": "${TOY_ID}"}`
   let seen: string | null = '120\n'
   on('fs.read', (_: any, e: any) => {
     const p = String(e.path)
@@ -160,7 +162,7 @@ test('a session that binds itself in its first turn searches its identity\'s wik
     await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
     await $.prompt.submit({ text: 'fix the login bug' } as any)  // unbound: the turn runs `claudentity be backend`
     expect(asked().length).toBe(0)
-    record = '{"identity": "backend"}'
+    record = '{"identity": "5f4e3d2c1b0a"}'
     await $.prompt.submit({ text: 'and the session timeout' } as any)
     expect(asked().length).toBe(1)
     expect(JSON.parse(String(asked()[0]!.init?.stdin))).toEqual({ session_id: 'sid-1', prompt: 'and the session timeout' })
@@ -175,7 +177,7 @@ test('a bound session runs claudentity learned at session.start and after a turn
   const clock = mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
   learnedOut = LEARNED
-  sessionRecord = '{"identity": "toy"}'
+  sessionRecord = `{"identity": "${TOY_ID}"}`
   const runs: Run[] = []
   sessionFile(on)
   engine(on, runs)
@@ -197,7 +199,7 @@ test('two overlapping learned refreshes leave the newer answer', async ($, on) =
   const clock = mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
   learnedOut = { ...LEARNED, today: 1 }
-  sessionRecord = '{"identity": "toy"}'
+  sessionRecord = `{"identity": "${TOY_ID}"}`
   sessionFile(on)
   engine(on, [])
   let release = () => {}
@@ -225,7 +227,7 @@ test('a learned fact with a newline stays one row', async ($, on) => {
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
   learnedOut = { identity: 'toy', today: 1, lines: [{ text: 'first\nsecond  part' }] }
-  sessionRecord = '{"identity": "toy"}'
+  sessionRecord = `{"identity": "${TOY_ID}"}`
   sessionFile(on)
   engine(on, [])
   try {
@@ -244,7 +246,7 @@ test('the line shows today\'s cost, a notice once, and a fact\'s X runs claudent
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
   learnedOut = { identity: 'toy', today: 2, cost: 0.0412, notice: 'new identity toy: the toy shop', lines: [
     { text: 'fact a', forget: 'fact a' }, { text: 'page t: line b (+1 lines)', forget: 'line b' }, { text: 'removed: fact c', action: 'remove' }] }
-  sessionRecord = '{"identity": "toy"}'
+  sessionRecord = `{"identity": "${TOY_ID}"}`
   const runs: Run[] = []
   sessionFile(on)
   engine(on, runs)
@@ -273,7 +275,7 @@ test('a bound session with no identity in the answer, or a failing learned call,
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
   sessionFile(on)
   engine(on, [])
-  sessionRecord = '{"identity": "toy"}'
+  sessionRecord = `{"identity": "${TOY_ID}"}`
   try {
     for (const out of [{ identity: null, today: 0, lines: [] }, 'fail']) {
       learnedOut = out
@@ -321,7 +323,7 @@ for (const on_ of [true, false]) {
     mock.clock(on)
     mock.env(on, { USERPROFILE: 'C:/Users/u' })
     learnedOut = { ...LEARNED, memory: { chars: 1100, cap: 2200 }, statusline: on_ }
-    sessionRecord = '{"identity": "toy"}'
+    sessionRecord = `{"identity": "${TOY_ID}"}`
     sessionFile(on)
     engine(on, [])
     let drawn: string | null = null

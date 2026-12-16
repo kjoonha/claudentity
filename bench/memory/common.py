@@ -30,7 +30,7 @@ class Product(object):
     """The product modules, with CLAUDENTITY_HOME pointed at a temp folder (`use(home)` switches it)."""
     def __init__(self):
         import core, wiki, learn, basic, prov  # noqa: E401
-        claudentity = core  # the command line (core.main), the state and the wikis' paths
+        claudentity = core  # the command line (core.main), the identities and the wikis' paths
         self.claudentity, self.core, self.wiki, self.learn, self.basic, self.prov = claudentity, core, wiki, learn, basic, prov
 
     def use(self, home, config=None):

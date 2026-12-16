@@ -30,7 +30,7 @@ SEEDED
 
 def truth(P, identity, repo_root):
     """The lines of the user's identity `identity` its sessions learned in the repository at `repo_root`."""
-    folder = P.claudentity.wiki_dir(identity)
+    folder = P.claudentity.identity_wiki_path(identity)
     recs = P.prov.lines(folder)
     want = os.path.normcase(os.path.abspath(repo_root))
     out = []
@@ -63,7 +63,7 @@ def cmd_gitseed(args, save):
     ledger.settle(home)
     if code:
         raise SystemExit("identity import --from-git failed")
-    seeded = [l for _, l in P.wiki.known_lines(P.claudentity.wiki_dir("seeded"), short=True)]
+    seeded = [l for _, l in P.wiki.known_lines(P.claudentity.identity_wiki_path("seeded"), short=True)]
     covered = []
     if seeded:
         prompt = JUDGE % ("\n".join("%d. %s" % (i + 1, f) for i, f in enumerate(facts)),

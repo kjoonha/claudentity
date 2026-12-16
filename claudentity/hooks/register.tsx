@@ -8,7 +8,8 @@ import type { Register } from 'claude-code'
 
 import type { Learned, Memory } from '../types'
 
-// what this session's identity learned, as `claudentity learned --session <id> --json` printed it; null: not bound
+// what this session's identity learned, as `claudentity learned --session <id> --json` printed it (`identity`: its name,
+// which the session record does not hold: that holds its id); null: not bound
 const learned = atom({ plugin: 'claudentity', key: 'learned' } as const, null as Learned | null, { shape: 'learned-1' })
 // the learned line's list is open
 const learnedOpen = atom({ plugin: 'claudentity', key: 'learnedOpen' } as const, false as boolean, { shape: 'learned-open-1' })
@@ -235,8 +236,8 @@ function memoryOf(m: any): Memory | null {
   return m && Number(m.cap) > 0 ? { chars: Number(m.chars) || 0, cap: Number(m.cap) } : null
 }
 
-/** Whether this session's record in claudentity's home names an identity: read directly, so an unbound session
- * runs no python. */
+/** Whether this session's record in claudentity's home holds an identity's id: read directly, so an unbound session
+ * runs no python. An id of a removed identity counts too: `claudentity learned` then answers with no identity. */
 async function sessionBound($: any): Promise<boolean> {
   try {
     const path = nativePath(`${await homeDir($)}/sessions/${sessionId}.json`)

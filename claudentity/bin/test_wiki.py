@@ -14,7 +14,7 @@ class TestWiki(Base):
         Base.setUp(self)
         self.identity = "identity-r"
         self.assertEqual(self.cli("identity", "add", self.identity, "--about", "the r repository"), 0, self.err)
-        self.dir = core.wiki_dir(self.identity)
+        self.dir = core.identity_wiki_path(self.identity)
 
     def page(self, name, text, base="new", *extra):
         src = self.write("src.md", text)
@@ -36,7 +36,7 @@ class TestWiki(Base):
 
     def test_the_layout_and_its_names_are_lower_case(self):
         root = core.load_config()["wiki_path"]
-        self.assertEqual(core.wiki_dir(self.identity), os.path.join(root, "identities", self.identity))
+        self.assertEqual(core.identity_wiki_path(self.identity), os.path.join(root, "identities", self.identity))
         self.assertEqual(core.shared_wiki(), os.path.join(root, "shared"))
         self.assertEqual(self.page("build.md", "when: before a build: the commands\n- run make\n"), 0, self.err)
         self.assertTrue(os.path.isfile(os.path.join(self.dir, "pages", "build.md")))

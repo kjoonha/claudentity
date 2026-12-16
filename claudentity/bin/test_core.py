@@ -1,4 +1,4 @@
-"""core.py: the home and its config, state.json, paths, names, the feedback log and the command line."""
+"""core.py: the home and its config, the identities and their ids, paths, names, the feedback log and the command line."""
 import io
 import json
 import os
@@ -16,7 +16,7 @@ class TestState(Base):
     def test_first_run_creates_home_and_defaults(self):
         home = os.path.join(self.tmp, "nope")
         os.environ["CLAUDENTITY_HOME"] = home
-        self.assertEqual(core.load_state(), {"identities": {}})
+        self.assertEqual(core.identities(), {})
         self.assertIs(core.load_config()["statusline"], True)
         self.assertTrue(os.path.isdir(home))
 
@@ -32,15 +32,6 @@ class TestState(Base):
         self.assertEqual(c["icons"], "plain")
         self.assertFalse(c["wiki_path"].startswith("~"))
 
-    def test_broken_state_is_an_error_and_never_replaced(self):
-        self.write("home/state.json", "{broken")
-        with self.assertRaises(core.StateError):
-            core.load_state()
-        self.assertEqual(self.cli("identity", "add", "backend", "--about", "the API"), 1)
-        self.assertIn("unreadable", self.err)
-        with io.open(core.state_path(), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "{broken")
-
     def test_normalize_windows_forms(self):
         self.assertEqual(core.normalize_path("/c/Users/X/r/.git", windows=True), "c:/users/x/r/.git")
         self.assertEqual(core.normalize_path("C:\\Users\\X\\r\\.git\\", windows=True), "c:/users/x/r/.git")
@@ -54,10 +45,11 @@ class TestState(Base):
 
     def test_the_wiki_is_one_folder_per_identity(self):
         root = core.load_config()["wiki_path"]
-        path = core.wiki_dir("backend")
+        ident = core.new_identity("backend")
+        path = core.identity_wiki_path("backend")
         self.assertEqual(os.path.normcase(path), os.path.normcase(os.path.join(root, "identities", "backend")))
         self.assertTrue(os.path.isdir(path))
-        self.assertEqual(core.wiki_dir("backend"), path)
+        self.assertEqual(core.identities(), {"backend": ident})
 
     def test_identity_names(self):
         self.assertIsNone(core.identity_name_problem("web-backend"))
@@ -76,9 +68,9 @@ class TestIdentityCli(Base):
         rows = json.loads(self.out)
         self.assertEqual([(r["name"], r["about"], r["knows"]) for r in rows], [("backend", "the API", False)])
         self.assertEqual(self.cli("identity", "rename", "backend", "api"), 0, self.err)
-        self.assertEqual(list(core.load_state()["identities"]), ["api"])
+        self.assertEqual(list(core.identities()), ["api"])
         self.assertEqual(self.cli("identity", "remove", "api"), 0, self.err)
-        self.assertEqual(core.load_state()["identities"], {})
+        self.assertEqual(core.identities(), {})
         self.assertTrue(json.loads(self.out)["wiki_kept_at"].startswith(
             core.identity_wiki_path("api").replace("\\", "/") + ".removed-"))
         self.assertEqual(self.cli("identity", "remove", "api"), 1)

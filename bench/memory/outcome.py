@@ -777,12 +777,12 @@ def context(P, task, home, warm, seeded=False, big=False, show_all=False):
     P.use(home)
     claudentity = P.claudentity
     with claudentity.locked():
-        state = claudentity.load_state()
-        name = task.identity if seeded and task.identity in state["identities"] else \
-            P.learn.create_identity(state, {"name": task.identity, "about": task.about})
+        ids = claudentity.identities()
+        name = task.identity if seeded and task.identity in ids else \
+            P.learn.create_identity(ids, {"name": task.identity, "about": task.about})
     if not name:
         raise RuntimeError("could not hire the identity for %s" % task.id)
-    folder = claudentity.wiki_dir(name)
+    folder = claudentity.identity_wiki_path(name)
     if warm or big:
         for line in task.memory:
             P.wiki.memory_add(folder, "memory", line, "bench")
@@ -791,7 +791,7 @@ def context(P, task, home, warm, seeded=False, big=False, show_all=False):
             P.wiki.memory_add(folder, "memory", line, "bench", dup_ok=True)
     P.wiki.rebuild_index(folder)
     session = "bench-%s-%s" % (task.id, "git" if seeded else "big" if big else "warm" if warm else "cold")
-    P.basic.touch_session(session, identity=name)
+    P.basic.touch_session(session, identity=claudentity.identities()[name])
     if not show_all:
         return P.basic.start_context(session, "startup"), name
     shown = P.wiki.memory_shown  # a control: the whole memory in the snapshot, as before it had no budget
@@ -900,7 +900,7 @@ def run_arm(P, task, arm, root, model, ledger, max_turns, dry=False, rep=0):
             ctx += "\n\n" + found
     if arm == "git":
         row["seed_cost_usd"] = round(seed_cost, 4)
-        row["seeded_memory"] = P.wiki._read(os.path.join(P.claudentity.wiki_dir(identity), "memory.md")) or ""
+        row["seeded_memory"] = P.wiki._read(os.path.join(P.claudentity.identity_wiki_path(identity), "memory.md")) or ""
     if dry:
         row["context"] = ctx
         return row

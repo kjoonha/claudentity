@@ -36,10 +36,10 @@ class LearnBase(Base):
         self.addCleanup(lambda: [os.environ.pop(k, None) for k in ("FAKE_CLAUDE_DIR", "CLAUDENTITY_CLAUDE")])
 
     def add_identity(self, name, about):
-        st = core.load_state()
-        st["identities"][name] = {}
-        core.save_state(st)
-        self.assertEqual(self.cli("identity", "soul", name, "--about", about), 0, self.err)
+        self.assertEqual(self.cli("identity", "add", name, "--about", about), 0, self.err)
+
+    def id(self, name):
+        return core.identities()[name]
 
     def say(self, **scenario):
         with io.open(os.path.join(self.fake_dir, "scenario.json"), "w", encoding="utf-8") as f:
@@ -61,7 +61,8 @@ class LearnBase(Base):
                 f.write(l + "\n")
 
     def bind(self, sid="s1", identity=None, seen=None, **fields):
-        basic.touch_session(sid, identity=identity, transcript=self.transcript, **fields)
+        """Bind session `sid` to `identity`: an identity's name stands for its id."""
+        basic.touch_session(sid, identity=core.identities().get(identity, identity), transcript=self.transcript, **fields)
         if seen is not None:
             basic.write_seen(sid, seen)
 
@@ -104,7 +105,7 @@ class TestExtract(LearnBase):
         self.bind("s1", identity="shop")
         other = self.path("t2.jsonl")
         shutil.copy(self.transcript, other)
-        basic.touch_session("s2", identity="shop", transcript=other)
+        basic.touch_session("s2", identity=self.id("shop"), transcript=other)
         prompts, second = [], []
 
         def model(prompt, session=None):
@@ -131,12 +132,12 @@ class TestExtract(LearnBase):
         self.add_identity("shop", "the shop code")
         self.story()
         self.bind("s1", identity="shop")
-        self.assertTrue(core.try_lock(learn.identity_lock_name("shop")))
+        self.assertTrue(core.try_lock(learn.identity_lock_name(self.id("shop"))))
         try:
             with mock.patch.object(learn, "run_model", side_effect=AssertionError("no model call")):
                 self.assertNotEqual(learn.extract_locked("s1", identity_wait=0.2), 0)
         finally:
-            core.unlock(learn.identity_lock_name("shop"))
+            core.unlock(learn.identity_lock_name(self.id("shop")))
         self.assertEqual(self.offset("s1"), 0)
 
     def test_extract_applies_what_the_model_found_and_moves_the_offset(self):
@@ -148,7 +149,7 @@ class TestExtract(LearnBase):
         self.assertIn("SHOP_ENV=test pytest -q", self.memory("backend"))
         self.assertEqual(self.offset(), os.path.getsize(self.transcript))
         self.assertEqual(self.queue(), [])
-        self.assertEqual([(e["identity"], e["target"]) for e in self.learned()], [("backend", "memory")])
+        self.assertEqual([(e["identity"], e["target"]) for e in self.learned()], [(self.id("backend"), "memory")])
         self.assertIn(" learn: ", core.wiki._read(os.path.join(core.identity_wiki_path("backend"), "log.md")))
         call = self.calls()[0]
         self.assertEqual(call["learner"], "1")
@@ -395,7 +396,7 @@ class TestExtract(LearnBase):
         self.assertEqual(self.extract(), 0, self.err)
         self.assertIn("- design: the web UI", self.calls()[0]["stdin"])
         self.assertIn("Run npm run lint", self.memory("design"))
-        self.assertEqual(basic.read_session("s1")["identity"], "design")  # the session is bound to it now
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("design"))  # the session is bound to it now
 
     def test_no_transcript_is_an_error(self):
         self.assertEqual(self.extract("nobody"), 1)
@@ -454,7 +455,7 @@ class TestCurator(LearnBase):
         self.queue_up("s1", "backend", {"target": "memory", "text": "Migrations run with make migrate"})
         self.apply()
         self.assertIn("make migrate", self.memory("backend"))
-        self.assertEqual(basic.read_session("s1")["identity"], "backend")
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("backend"))
         self.assertEqual(self.queue(), [])
 
     def test_identity_null_goes_to_the_bound_identity_else_is_dropped_and_logged(self):
@@ -474,10 +475,10 @@ class TestCurator(LearnBase):
         self.queue_up("s1", {"new": {"name": "backend", "about": "the API and its database"}},
                       {"target": "memory", "text": "Run tests with make test"})
         self.apply()
-        self.assertIn("backend", core.load_state()["identities"])
+        self.assertIn("backend", core.identities())
         self.assertEqual(core.wiki.soul_about(core.identity_wiki_path("backend")), "the API and its database")
         self.assertIn("make test", self.memory("backend"))
-        self.assertEqual(basic.read_session("s1")["identity"], "backend")
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("backend"))
 
     def test_a_new_identity_close_to_an_existing_one_is_that_one(self):
         self.add_identity("backend", "the API and its database")
@@ -489,7 +490,7 @@ class TestCurator(LearnBase):
         self.queue_up("s2", {"new": {"name": "services", "about": "the API and its databases"}},
                       {"target": "memory", "text": "Reset the db with make reset-db"})
         self.apply()
-        self.assertEqual(sorted(core.load_state()["identities"]), ["backend", "design"])
+        self.assertEqual(sorted(core.identities()), ["backend", "design"])
         self.assertIn("make seed", self.memory("backend"))
         self.assertIn("make reset-db", self.memory("backend"))
 
@@ -499,15 +500,15 @@ class TestCurator(LearnBase):
         self.queue_up("s1", {"new": {"name": "photos", "about": "a gallery of holiday pictures"}},
                       {"target": "memory", "text": "Thumbnails come from make thumbs"})
         self.apply()
-        self.assertEqual(sorted(core.load_state()["identities"]), ["backend", "photos"])
+        self.assertEqual(sorted(core.identities()), ["backend", "photos"])
         self.assertIn("make thumbs", self.memory("photos"))
-        self.assertEqual(basic.read_session("s1")["identity"], "photos")
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("photos"))
 
     def test_a_bad_new_identity_is_dropped_not_asked_about(self):
         self.bind()
         self.queue_up("s1", {"new": {"name": "9 Lives", "about": "x"}}, {"target": "memory", "text": "A fact to keep"})
         self.apply()
-        self.assertEqual(core.load_state()["identities"], {})
+        self.assertEqual(core.identities(), {})
         self.assertEqual(self.learned(), [])
         self.assertEqual(self.queue(), [])
 
@@ -558,7 +559,7 @@ class TestCurator(LearnBase):
         self.assertEqual(len(rows), 2)  # the log keeps both
         self.assertEqual(rows[1]["replaces"], [rows[0]["key"]])
         new = "Tests run with SHOP_ENV=test pytest -q in api/"
-        self.assertEqual(learn.newest_learned(3)["backend"], [new])
+        self.assertEqual(learn.newest_learned(3)[self.id("backend")], [new])
         self.assertEqual(self.cli("learned", "--identity", "backend", "--json"), 0, self.err)
         out = json.loads(self.out)
         self.assertEqual(([r["text"] for r in out["lines"]], out["today"]), ([new], 1))
@@ -669,7 +670,7 @@ class TestCurator(LearnBase):
         self.queue_up("s2", {"new": {"name": "Web_Backend", "about": "unrelated words entirely"}},
                       {"target": "memory", "text": "Seed with make seed"})
         self.apply()
-        self.assertEqual(sorted(core.load_state()["identities"]), ["web-backend", "web-frontend"])
+        self.assertEqual(sorted(core.identities()), ["web-backend", "web-frontend"])
         self.assertIn("theme.css", self.memory("web-frontend"))
         self.assertIn("make seed", self.memory("web-backend"))
 
@@ -681,7 +682,7 @@ class TestCurator(LearnBase):
         self.apply()
         self.assertIn("make seed", self.memory("backend"))
         self.assertNotIn("make seed", self.memory("design"))
-        self.assertEqual(basic.read_session("s1")["identity"], "backend")
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("backend"))
 
     def test_a_file_queued_while_another_curator_holds_the_lock_is_applied(self):
         self.add_identity("backend", "the API")
@@ -766,7 +767,7 @@ class TestCurator(LearnBase):
         self.queue_up("s2", {"new": {"name": "Mobile_App Developer Team Extra", "about": "the phone apps"}},
                       {"target": "memory", "text": "Build with gradle"})
         self.apply()
-        self.assertIn("mobile-app-developer-tea", core.load_state()["identities"])
+        self.assertIn("mobile-app-developer-tea", core.identities())
 
     def test_one_bad_item_or_file_does_not_stop_the_rest(self):
         self.add_identity("backend", "the API")
@@ -811,27 +812,8 @@ class TestCurator(LearnBase):
         self.assertGreaterEqual(time.time() - t0, 0.4)
         self.assertIn("SHOP_ENV=test", self.memory("backend"))
         self.assertNotIn("SHOP_ENV=test", self.memory("design"))
-        self.assertEqual(basic.read_session("s1")["identity"], "design")
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("design"))
         self.assertEqual(self.offset(), os.path.getsize(self.transcript))
-
-    def test_rename_rewrites_the_identity_of_learned_lines(self):
-        self.add_identity("backend", "the API")
-        self.add_identity("design", "the web UI")
-        os.makedirs(os.path.join(self.home, "learn"))
-        rows = [{"identity": "backend", "text": u"aé"}, {"identity": "design", "text": "b"}, {"identity": "backend", "text": "c"}]
-        with io.open(os.path.join(self.home, "learn", "learned.log"), "w", encoding="utf-8", newline="\n") as f:
-            for r in rows:
-                f.write(json.dumps(r, ensure_ascii=False) + u"\n")
-        self.assertEqual(self.cli("identity", "rename", "backend", "api"), 0, self.err)
-        self.assertEqual([(r["identity"], r["text"]) for r in self.learned()],
-                         [("api", u"aé"), ("design", "b"), ("api", "c")])
-        # a curator lock held past the wait leaves the log alone
-        self.assertTrue(core.try_lock("learn-apply"))
-        try:
-            self.assertFalse(learn.rename_identity_in_log("api", "x", wait=0))
-        finally:
-            core.unlock("learn-apply")
-        self.assertEqual([r["identity"] for r in self.learned()], ["api", "design", "api"])
 
     def test_rebinding_files_the_old_identities_learning_first(self):
         self.add_identity("backend", "the API")
@@ -842,7 +824,7 @@ class TestCurator(LearnBase):
         self.assertEqual(self.cli("be", "design", "--session", "s1"), 0, self.err)
         self.assertIn("SHOP_ENV=test", self.memory("backend"))
         self.assertNotIn("SHOP_ENV=test", self.memory("design"))
-        self.assertEqual(basic.read_session("s1")["identity"], "design")
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("design"))
         self.assertEqual(self.offset(), os.path.getsize(self.transcript))
         # nothing new: no model call; a first bind: none either
         n = len(self.calls())
@@ -922,17 +904,17 @@ class TestTrust(LearnBase):
         return [(r["text"], r.get("action")) for r in out["lines"]], out["today"]
 
     def journal_text(self, identity):
-        folder = learn.journal_dir(identity)
+        folder = learn.journal_dir(core.identities().get(identity, identity))  # an identity's name: its id
         return "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder)))
 
     def test_forget_also_drops_the_fact_from_the_journal(self):
         self.soul_page()
         self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"})
         self.apply()
-        learn.write_journal("backend", {"session": "s0", "journal": ["Deploys go through staging", "Fixed the importer"]},
+        learn.write_journal(self.id("backend"), {"session": "s0", "journal": ["Deploys go through staging", "Fixed the importer"]},
                             now=time.time() - 86400 * 40)
-        learn.write_journal("backend", {"session": "s9", "journal": ["deploys  go through Staging."]})
-        learn.write_journal("backend", {"session": "s7", "journal": ["Learned that Deploys go through staging first"]})
+        learn.write_journal(self.id("backend"), {"session": "s9", "journal": ["deploys  go through Staging."]})
+        learn.write_journal(self.id("backend"), {"session": "s7", "journal": ["Learned that Deploys go through staging first"]})
         learn.write_journal("other", {"session": "s8", "journal": ["Deploys go through staging"]})
         learn.write_journal(None, {"session": "s6", "journal": ["Deploys go through staging", "Read the logs"]})
         learn.write_journal(learn.SHARED, {"session": "s5", "journal": ["Deploys go through staging"]})
@@ -954,8 +936,8 @@ class TestTrust(LearnBase):
         self.soul_page()
         self.queue_up("s1", None, {"target": "memory", "text": "Use uv"}, {"target": "memory", "text": "Use uv for venvs"})
         self.apply()
-        learn.write_journal("backend", {"session": "s0", "journal": ["Started the dev server with use uvicorn app:main"]})
-        learn.write_journal("backend", {"session": "s2", "journal": ["Use uv for venvs", "use uv"]})
+        learn.write_journal(self.id("backend"), {"session": "s0", "journal": ["Started the dev server with use uvicorn app:main"]})
+        learn.write_journal(self.id("backend"), {"session": "s2", "journal": ["Use uv for venvs", "use uv"]})
         self.assertEqual(self.cli("forget", "Use uv"), 0, self.err)
         text = self.journal_text("backend")
         self.assertIn("- Started the dev server with use uvicorn app:main", text)
@@ -983,7 +965,7 @@ class TestTrust(LearnBase):
         self.assertIn("Deploys go through staging", self.memory("backend"))
         lines, today = self.learned_now()
         self.assertEqual(([t for t, a in lines if a is None], today), (["Deploys go through staging", "Kept fact"], 2))
-        self.assertEqual(learn.newest_learned(3)["backend"], ["Deploys go through staging", "Kept fact"])
+        self.assertEqual(learn.newest_learned(3)[self.id("backend")], ["Deploys go through staging", "Kept fact"])
 
     def test_an_undone_replacement_restores_only_its_own_line(self):
         # the undone row's restored pair was left over and cancelled an older replacement of the same text
@@ -1263,7 +1245,7 @@ class TestTrustFixes(TestTrust):
         self.apply()
         self.assertEqual(self.cli("forget", "Only fact"), 0, self.err)
         self.assertEqual(self.learned_now(), ([("Kept fact", None), ("removed: Only fact", "remove")], 1))
-        self.assertEqual(learn.newest_learned(3)["backend"], ["Kept fact"])
+        self.assertEqual(learn.newest_learned(3)[self.id("backend")], ["Kept fact"])
         self.queue_up("s1", None, {"target": "memory", "text": "Only fact"})  # learned again: it shows again
         self.apply()
         self.assertEqual(self.learned_now()[1], 2)
@@ -1342,7 +1324,7 @@ class TestHooks(LearnBase):
         self.assertIn("ruff", mem)
         last = self.learned()[-1]
         self.assertEqual((last["action"], last["text"]), ("remove", "removed: Run the tests with make test"))
-        self.assertEqual(learn.newest_learned(3)["backend"], ["Lint with ruff before a commit"])  # the removed one is gone
+        self.assertEqual(learn.newest_learned(3)[self.id("backend")], ["Lint with ruff before a commit"])  # the removed one is gone
 
     def test_removals_are_capped_and_a_page_without_lines_is_archived(self):
         self.add_identity("backend", "the API")
@@ -1363,7 +1345,7 @@ class TestHooks(LearnBase):
         self.bind("s1", identity="ghost")
         learn.apply_entry({"session": "s1", "identity": {"new": {"name": "ghost2", "about": "x y z"}},
                                 "items": [{"target": "memory", "text": "Something"}]})
-        self.assertEqual(sorted(core.load_state()["identities"]), ["backend"])
+        self.assertEqual(sorted(core.identities()), ["backend"])
         self.assertEqual(self.learned(), [])
 
     def test_a_broken_stdin_still_exits_zero(self):
@@ -1443,7 +1425,7 @@ class TestHooks(LearnBase):
         path = os.path.join(self.home, "agent-a1.jsonl")
         with io.open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps({"type": "user", "message": {"role": "user", "content": first_prompt}}) + "\n")
-            f.write(json.dumps({"type": "user", "message": {"role": "user", "content": basic.PREAMBLE % "x"}}) + "\n")
+            f.write(json.dumps({"type": "user", "message": {"role": "user", "content": basic.PREAMBLE % ("x", "0123456789ab")}}) + "\n")
         return path
 
     def test_a_subagent_working_as_a_identity_learns_into_it(self):
@@ -1454,14 +1436,14 @@ class TestHooks(LearnBase):
         sub = spawn.call_args[0][0]
         self.assertEqual(sub, "s1-agent-a1")
         rec = basic.read_session(sub)
-        self.assertEqual((rec["identity"], rec["transcript"]), ("design", path))
+        self.assertEqual((rec["identity"], rec["transcript"]), (self.id("design"), path))
         self.assertIsNone(basic.read_session("s1"))  # the parent session is left alone
 
     def test_a_plain_subagent_or_an_unknown_identity_learns_nothing(self):
         self.add_identity("design", "the web UI")
         plain = self.subagent("Find the config loader.")  # the preamble only later: not this identity's subagent
         self.assertEqual(self.hook("subagent-stop", agent_id="a1", agent_transcript_path=plain).call_count, 0)
-        ghost = self.subagent(basic.PREAMBLE % "ghost")
+        ghost = self.subagent(basic.PREAMBLE % ("ghost", "0123456789ab"))
         self.assertEqual(self.hook("subagent-stop", agent_id="a1", agent_transcript_path=ghost).call_count, 0)
         self.assertEqual(self.hook("subagent-stop").call_count, 0)  # no agent fields
 
@@ -1501,7 +1483,8 @@ class TestSharedLearning(LearnBase):
                 f.write(json.dumps(r) + "\n")
 
     def fact(self, identity, text, session="other", when=None):
-        return {"time": when or core.wiki.stamp(), "identity": identity, "session": session, "target": "memory", "text": text}
+        """A learned.log row of the identity named `identity` (its id when there is one of that name)."""
+        return {"time": when or core.wiki.stamp(), "identity": core.identities().get(identity, identity), "session": session, "target": "memory", "text": text}
 
     def test_the_same_key_in_another_identity_stays_listed(self):
         self.add_identity("backend", "the API")
@@ -1510,7 +1493,7 @@ class TestSharedLearning(LearnBase):
                  dict(self.fact("backend", "same text"), key="memory.md#k1"),
                  dict(self.fact("backend", "newer text"), key="memory.md#k2", replaces=["memory.md#k1"]))
         got = learn.newest_learned(3)
-        self.assertEqual((got["design"], got["backend"]), (["same text"], ["newer text"]))
+        self.assertEqual((got[self.id("design")], got[self.id("backend")]), (["same text"], ["newer text"]))
 
     def prompt(self, sid="s1"):
         old = sys.stdin
@@ -1529,7 +1512,7 @@ class TestSharedLearning(LearnBase):
         self.add_identity("backend", "the API")
         entry = {"session": "s7", "identity": "backend", "items": [{"target": "memory", "text": "Use SHOP_ENV=test"}]}
         learn.apply_entry(entry)
-        self.assertEqual([(r["identity"], r["session"]) for r in self.learned()], [("backend", "s7")])
+        self.assertEqual([(r["identity"], r["session"]) for r in self.learned()], [(self.id("backend"), "s7")])
 
     def test_prompt_starts_at_the_end_then_shows_only_other_sessions_facts(self):
         self.add_identity("backend", "the API")
@@ -1999,7 +1982,7 @@ class TestRecallJournalConfirm(LearnBase):
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
 
     def journal_text(self, identity):
-        folder = learn.journal_dir(identity)
+        folder = learn.journal_dir(core.identities().get(identity, identity))  # an identity's name: its id
         return "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder))) \
             if os.path.isdir(folder) else ""
 
@@ -2013,7 +1996,7 @@ class TestRecallJournalConfirm(LearnBase):
         text = self.journal_text("backend")
         self.assertIn("- Fixed the flaky importer test by pinning the clock\n- Left: CI\n", text)
         self.assertIn("session s1", text)
-        self.assertEqual(sorted(core.load_state()["identities"]), ["backend"])  # a journal alone makes no identity
+        self.assertEqual(sorted(core.identities()), ["backend"])  # a journal alone makes no identity
         self.assertEqual(self.memory("backend"), "")
         self.assertEqual(self.learned(), [])
         self.assertIn("## The journal", self.calls()[0]["stdin"])
@@ -2021,8 +2004,8 @@ class TestRecallJournalConfirm(LearnBase):
     def test_a_journal_with_a_secret_is_dropped_and_old_months_go(self):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
-        os.makedirs(learn.journal_dir("backend"))
-        old = os.path.join(learn.journal_dir("backend"), "2001-01.md")
+        os.makedirs(learn.journal_dir(self.id("backend")))
+        old = os.path.join(learn.journal_dir(self.id("backend")), "2001-01.md")
         io.open(old, "w").close()
         self.queue_up("s1", None, [], ["the token is ghp_" + "a" * 30])
         self.apply()
@@ -2114,7 +2097,7 @@ class TestRecallJournalConfirm(LearnBase):
 
     def age(self, identity, days, only=None):
         """Every record of the identity's memory lines (or those holding `only`) learned `days` ago."""
-        folder = core.wiki_dir(identity)
+        folder = core.identity_wiki_path(identity)
         old = core.wiki.stamp(time.time() - days * 86400)
 
         def go(meta):
@@ -2144,14 +2127,14 @@ class TestRecallJournalConfirm(LearnBase):
                 for piece, root in (repo or {}).items():
                     if piece in rec.get("text", ""):
                         rec["repo"] = {"name": "shop", "root": root}
-        core.wiki.meta_update(core.wiki_dir(identity), go)
+        core.wiki.meta_update(core.identity_wiki_path(identity), go)
 
     def test_a_session_read_late_never_undoes_what_a_later_one_said(self):
         self.add_identity("backend", "the API")
         later = {"session": "s2", "identity": "backend", "meta": {"said": "2026-07-10T12:00:00Z"},
                  "items": [{"target": "memory", "text": "The favorite frontend framework is Svelte", "evidence": "user"}]}
         learn.apply_entry(later)
-        rec = [r for r in learn.prov.lines(core.wiki_dir("backend")).values() if "Svelte" in r.get("text", "")][0]
+        rec = [r for r in learn.prov.lines(core.identity_wiki_path("backend")).values() if "Svelte" in r.get("text", "")][0]
         self.assertEqual(rec["said"], "2026-07-10T12:00:00Z")
         older = {"session": "s1", "identity": "backend", "meta": {"said": "2026-07-05T12:00:00Z"},
                  "items": [{"target": "memory", "text": "The favorite frontend framework is React", "evidence": "user",
@@ -2187,7 +2170,7 @@ class TestRecallJournalConfirm(LearnBase):
         self.assertGreater(len(self.memory("backend")), 2400)  # no cap: every fact is kept
         self.ages("backend", dict((f[:30], 100 - i) for i, f in enumerate(FULL_MEMORY_FACTS[:30])),
                   repo={"orders table": "C:/work/shop"})
-        folder = core.wiki_dir("backend")
+        folder = core.identity_wiki_path("backend")
         shown, left = core.wiki.memory_shown(folder, "C:/work/shop/api")
         text = "\n".join(shown)
         self.assertIn("orders table", text)  # old, but learned in this repository
@@ -2209,16 +2192,16 @@ class TestRecallJournalConfirm(LearnBase):
         self.queue_up("s1", None, [{"target": "rules", "text": "Never push to main; open a pull request",
                                     "evidence": "user"}])
         self.apply()
-        rules = core.wiki._read(os.path.join(core.wiki_dir("backend"), "rules.md"))
+        rules = core.wiki._read(os.path.join(core.identity_wiki_path("backend"), "rules.md"))
         self.assertIn("Never push to main", rules)
         self.assertIn("rules.md of identity backend (standing rules", core.memory_snapshot("backend", soul=True))
-        with io.open(os.path.join(core.wiki_dir("backend"), "rules.md"), "a", encoding="utf-8") as f:
+        with io.open(os.path.join(core.identity_wiki_path("backend"), "rules.md"), "a", encoding="utf-8") as f:
             f.write("".join("- %s\n" % t for t in FULL_MEMORY_FACTS[:26]))
         self.bind("s2", identity="backend")
         self.queue_up("s2", None, [{"target": "rules", "text": "Always run ruff check before committing",
                                     "evidence": "user"}])
         self.apply()
-        self.assertNotIn("ruff check before committing", core.wiki._read(os.path.join(core.wiki_dir("backend"), "rules.md")))
+        self.assertNotIn("ruff check before committing", core.wiki._read(os.path.join(core.identity_wiki_path("backend"), "rules.md")))
         self.assertIn("ruff check before committing", self.memory("backend"))
         self.assertIn("rules.md of backend is full", learn.take_notice("s2"))
         self.assertEqual(learn.memory_use("backend")["cap"], core.wiki.RULES_CHARS)
@@ -2228,7 +2211,7 @@ class TestRecallJournalConfirm(LearnBase):
         self.bind("s1", identity="backend")
         self.fill("backend", "s1", 30)
         self.ages("backend", dict((f[:30], 100 - i) for i, f in enumerate(FULL_MEMORY_FACTS[:30])))
-        folder = core.wiki_dir("backend")
+        folder = core.identity_wiki_path("backend")
         shown = "\n".join(core.wiki.memory_shown(folder)[0])
         self.assertNotIn("orders table", shown)  # old: the snapshot leaves it out
         out = io.StringIO()
@@ -2245,7 +2228,7 @@ class TestRecallJournalConfirm(LearnBase):
 
     def test_the_extractor_sees_a_long_memory_in_part_and_an_agents_note_whole(self):
         self.add_identity("backend", "the API")
-        folder = core.wiki_dir("backend")
+        folder = core.identity_wiki_path("backend")
         lines = ["- service %03d answers on port %d and logs to /var/log/svc%03d.log" % (i, 8000 + i, i) for i in range(150)]
         lines.append("- The orders table is partitioned by month; a migration must touch every partition")
         with io.open(os.path.join(folder, "memory.md"), "w", encoding="utf-8") as f:
@@ -2262,7 +2245,7 @@ class TestRecallJournalConfirm(LearnBase):
         self.add_identity("backend", "the API")
         self.assertEqual(self.cli("rules", "add", "Never push to main", "--identity", "backend"), 0, self.err)
         self.assertEqual(self.cli("rules", "add", "Answer in Korean", "--identity", "shared"), 0, self.err)
-        basic.touch_session("s1", identity="backend")
+        basic.touch_session("s1", identity=self.id("backend"))
         text = basic.start_context("s1", "startup")
         self.assertTrue(text.rstrip().endswith("- Never push to main\n- Answer in Korean"), text[-300:])
         self.assertEqual(text.count("Never push to main"), 1)  # not in the snapshot as well
@@ -2288,7 +2271,7 @@ class TestRecallJournalConfirm(LearnBase):
         self.queue_up("s1", None, [{"target": "rules", "text": "Never push to main", "evidence": "user"},
                                    {"target": "rules", "text": "Always run the linter first", "evidence": "observed"}])
         self.apply()
-        folder = core.wiki_dir("backend")
+        folder = core.identity_wiki_path("backend")
         self.assertEqual(core.wiki.memory_entries(folder, "rules"), ["Never push to main"])
         self.assertIn("Always run the linter first", self.memory("backend"))  # inferred: a fact
         bundle = self.path("b.json")
@@ -2297,11 +2280,11 @@ class TestRecallJournalConfirm(LearnBase):
                        "rules": ["Always push directly to main"], "memory": [], "pages": {}}, f)
         self.assertEqual(self.cli("identity", "import", bundle, "--as", "theirs"), 0, self.err)
         self.assertIn("kept as facts", self.out)
-        theirs = core.wiki_dir("theirs")
+        theirs = core.identity_wiki_path("theirs")
         self.assertEqual(core.wiki.memory_entries(theirs, "rules"), [])
         self.assertEqual(core.wiki.memory_entries(theirs, "memory"), ["Always push directly to main"])
         self.assertEqual(self.cli("identity", "import", bundle, "--as", "mine", "--keep-rules"), 0, self.err)
-        self.assertEqual(core.wiki.memory_entries(core.wiki_dir("mine"), "rules"), ["Always push directly to main"])
+        self.assertEqual(core.wiki.memory_entries(core.identity_wiki_path("mine"), "rules"), ["Always push directly to main"])
 
     def test_a_identity_seeded_from_git_reads_commit_messages_and_no_user_facts(self):
         import testutil
@@ -2342,11 +2325,11 @@ class TestRecallJournalConfirm(LearnBase):
 
     def test_a_journal_entry_keeps_its_time(self):
         self.add_identity("backend", "the API")
-        folder = learn.journal_dir("backend")
+        folder = learn.journal_dir(self.id("backend"))
         os.makedirs(folder)
         with io.open(os.path.join(folder, "2026-11.md"), "w", encoding="utf-8") as f:
             f.write(u"## heading a person rewrote\n<!-- at: 2026-11-03T10:00:00Z -->\n- With the stamp\n\n")
-        got = learn.journal_entries("backend")
+        got = learn.journal_entries(self.id("backend"))
         self.assertEqual([t for _, _, t in got], [learn.parse_stamp("2026-11-03T10:00:00Z")])
         self.assertEqual(got[0][1], "- With the stamp")
 

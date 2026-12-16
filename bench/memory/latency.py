@@ -60,14 +60,13 @@ def run(P, root, warm=3, timed=30, sizes=SIZES, anchors=0):
         P.use(home, {})
         claudentity = P.claudentity
         with claudentity.locked():
-            state = claudentity.load_state()
-            P.learn.create_identity(state, {"name": "shop", "about": "the shop service"})
-        folder, shared = claudentity.wiki_dir("shop"), claudentity.shared_wiki()
+            P.learn.create_identity(claudentity.identities(), {"name": "shop", "about": "the shop service"})
+        folder, shared = claudentity.identity_wiki_path("shop"), claudentity.shared_wiki()
         info = corpus.build(folder, shared, lines=size, rebuild_index=P.wiki.rebuild_index)
         if anchors:
             anchor(P, root, folder, anchors)
         session = "s-lat"
-        P.basic.touch_session(session, identity="shop", transcript=os.path.join(home, "t.jsonl"))
+        P.basic.touch_session(session, identity=P.claudentity.identities()["shop"], transcript=os.path.join(home, "t.jsonl"))
         common.write_text(os.path.join(home, "t.jsonl"), "")
         row = {"lines": info["lines"], "pages": info["pages"]}
         start = hook("session-start", home, session, {"session_id": session, "source": "startup"})

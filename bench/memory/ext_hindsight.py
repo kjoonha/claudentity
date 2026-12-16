@@ -197,14 +197,14 @@ def new_home(P, root, name, about):
     home = os.path.join(root, "home")
     P.use(home, {"learn": {"model": EXTRACT_MODEL}})
     with P.claudentity.locked():
-        identity = P.learn.create_identity(P.claudentity.load_state(), {"name": name, "about": about})
+        identity = P.learn.create_identity(P.claudentity.identities(), {"name": name, "about": about})
     return home, identity
 
 
 def learn_from(P, identity, path, session, repo):
     """claudentity's extraction of the transcript at `path` for session `session` bound to `identity`, applied by the curator.
     Returns the items the model proposed (or raises RuntimeError)."""
-    P.basic.touch_session(session, identity=identity, transcript=path)
+    P.basic.touch_session(session, identity=P.claudentity.identities()[identity], transcript=path)
     rec = P.basic.read_session(session)
     lines, _ = P.learn.read_new(path, 0)
     text = P.learn.cap_newest("\n".join(P.learn.condense(lines)))
@@ -218,7 +218,7 @@ def stored(P, identity):
     """Every line claudentity keeps for the identity and in the shared wiki, rendered for the judge: where it is and who it came
     from (the record's evidence: the user said it, or the session saw or did it)."""
     out = []
-    for label, folder in ((identity, P.claudentity.wiki_dir(identity)), ("shared", P.claudentity.shared_wiki())):
+    for label, folder in ((identity, P.claudentity.identity_wiki_path(identity)), ("shared", P.claudentity.shared_wiki())):
         recs = P.prov.lines(folder)
         for where, line in P.wiki.known_lines(folder, short=True):
             rec = recs.get(P.prov.key(where, line)) or {}
@@ -362,7 +362,7 @@ def cmd_consolidate(args, P, ledger, root):
         row["extract_usd"] = round(common.cost_log_total(home) - t0, 4)
         lines = stored(P, identity)
         session = "s-%s-next" % sid
-        P.basic.touch_session(session, identity=identity)
+        P.basic.touch_session(session, identity=P.claudentity.identities()[identity])
         snap = P.basic.start_context(session, "startup") or ""
         j0 = common.cost_log_total(jhome)
         musts, traps = s.get("must") or [], s.get("traps") or []
@@ -457,7 +457,7 @@ def cmd_coding(args, P, ledger, root):
                 repo = os.path.join(base, "a%d" % n)
                 fixture(args, repo)
                 session = "s-%s-a%d" % (s["id"], n)
-                P.basic.touch_session(session, identity=identity)
+                P.basic.touch_session(session, identity=P.claudentity.identities()[identity])
                 ctx = P.basic.start_context(session, "startup")
                 out = run_claude(P, home, repo, prompts[0], ctx, args.model)
                 trace = outcome.parse_stream(out)
@@ -479,7 +479,7 @@ def cmd_coding(args, P, ledger, root):
             repo = os.path.join(base, "b")  # machine B: a fresh clone, the same claudentity home
             fixture(args, repo)
             session = "s-%s-b" % s["id"]
-            P.basic.touch_session(session, identity=identity)
+            P.basic.touch_session(session, identity=P.claudentity.identities()[identity])
             ctx = P.basic.start_context(session, "startup") or ""
             first = first_lines(P, session, s["request"])
             row["first_chars"] = len(first)

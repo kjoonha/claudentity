@@ -47,11 +47,11 @@ def touch_session(session, **fields):
     return rec
 
 
-def bind_session(session, identity):
-    """Bind `session` to `identity`, and start what its prompts show of the identity's learning (learned.log) here:
+def bind_session(session, ident):
+    """Bind `session` to the identity with id `ident`, and start what its prompts show of the identity's learning (learned.log) here:
     what it learns from now on, in other sessions, comes with the next prompt (the snapshot holds what came before)."""
     import learn  # imports this module: not at the top
-    rec = touch_session(session, identity=identity)
+    rec = touch_session(session, identity=ident)
     write_seen(session, learn.learned_size())
     drop_old_seen()
     return rec
@@ -87,24 +87,6 @@ def set_transcript(session, path):
         touch_session(session, transcript=path)
 
 
-def rebind_sessions(old, new):
-    """Sessions bound to identity `old` follow it to `new` (an identity renamed). Best effort per file."""
-    try:
-        names = os.listdir(sessions_dir())
-    except OSError:
-        return
-    for fname in names:
-        if not fname.endswith(".json"):
-            continue
-        session = fname[:-5]
-        rec = read_session(session)
-        if rec and rec.get("identity") == old:
-            try:
-                touch_session(session, identity=new)
-            except (IOError, OSError):
-                pass
-
-
 def folder_key(path):
     """`path` as learn.exclude compares it: absolute, ~ expanded, normalized."""
     return core.normalize_path(os.path.abspath(os.path.expanduser(core.native_path(str(path).strip()))))
@@ -113,16 +95,18 @@ def folder_key(path):
 PEEK_INDEX_LINES = 12  # of each other identity's index.md a bound session starts with
 
 
-def roster(state):
-    return [(name, core.wiki.soul_about(core.identity_wiki_path(name)) or "") for name in sorted(state["identities"])]
+def roster(ids):
+    """[(name, soul line)] of the identities `ids` (core.identities())."""
+    return [(name, core.wiki.soul_about(core.identity_wiki_path(name)) or "") for name in sorted(ids)]
 
 
 def roster_text(rows):
     return "\n".join("- %s: %s" % (n, about) if about else "- %s" % n for n, about in rows)
 
 
-PREAMBLE = "You work as the identity %s: its soul and memory follow. Work as yourself, with them."
-PREAMBLE_RE = re.compile(r"You work as the identity ([^\s:]+): its soul and memory follow\.")
+# the id, not the name, says whose subagent it is: a rename while it runs does not lose its learning
+PREAMBLE = "You work as the identity %s (id %s): its soul and memory follow. Work as yourself, with them."
+PREAMBLE_RE = re.compile(r"You work as the identity [^\s:]+ \(id ([0-9a-f]{12})\): its soul and memory follow\.")
 
 
 NO_WIKI_EDITS = "claudentity files what you learn into the wikis after you finish: do not edit the wiki files yourself."
@@ -149,7 +133,7 @@ def claudentity_command():
 
 
 def preamble(identity):
-    return (PREAMBLE % identity) + " " + NO_WIKI_EDITS + "\n\n" + core.memory_snapshot(identity, soul=True, cwd=os.getcwd())
+    return (PREAMBLE % (identity, core.identities()[identity])) + " " + NO_WIKI_EDITS + "\n\n" + core.memory_snapshot(identity, soul=True, cwd=os.getcwd())
 
 
 def file_before_switch(session, rec):
@@ -186,31 +170,30 @@ def cmd_be(args):
         return 0
     if not args.identity or bool(args.session) == bool(args.subagent):
         return core.fail("usage: claudentity be <identity> --session <id> | claudentity be <identity> --subagent | claudentity be --none --session <id>")
-    state = core.load_state()
-    if args.identity not in state["identities"]:
-        rows = roster(state)
-        return core.fail("no identity %s; the identities: %s" % (args.identity, ", ".join(n for n, _ in rows) or "(none)"))
+    ids = core.identities()
+    if args.identity not in ids:
+        return core.fail("no identity %s; the identities: %s" % (args.identity, ", ".join(sorted(ids)) or "(none)"))
     if args.subagent:
         print(json.dumps({"identity": args.identity, "preamble": preamble(args.identity)}, ensure_ascii=False))
         return 0
     rec = read_session(args.session) or {}
-    if rec.get("identity") and rec["identity"] != args.identity:
+    if rec.get("identity") and rec["identity"] != ids[args.identity]:
         file_before_switch(args.session, rec)
-    bind_session(args.session, args.identity)
+    bind_session(args.session, ids[args.identity])
     print(json.dumps({"session": args.session, "identity": args.identity, "note": bound_note(claudentity_command()),
                       "snapshot": core.memory_snapshot(args.identity, soul=True, cwd=rec.get("cwd") or os.getcwd())},
                      ensure_ascii=False))
     return 0
 
 
-def start_context(session, source, state=None):
-    """The text a session starts with, or None."""
-    state = state or core.load_state()
+def start_context(session, source, ids=None):
+    """The text a session starts with, or None. A session bound to a removed identity starts as an unbound one."""
+    ids = core.identities() if ids is None else ids
     rec = read_session(session) or {}
-    bound = rec.get("identity")
-    rows = roster(state)
+    bound = core.identity_name(rec.get("identity"), ids)
+    rows = roster(ids)
     command = claudentity_command()
-    if bound and bound in state["identities"]:
+    if bound:
         others = [(n, core.identity_wiki_path(n)) for n, _ in rows if n != bound]
         peek = ("\n\n%s\nWhen the user's request reaches another identity's area, read the pages of its index that fit "
                 "(`%s wiki read <page> --wiki <identity>`), read-only: never edit another identity's wiki. Tell the user in "
@@ -298,11 +281,11 @@ def prompt_context(session):
     that has not looked yet starts at the end of the log."""
     import learn  # imports this module: not at the top
     rec = read_session(session) or {}
-    identity = rec.get("identity")
-    if not identity:
+    ident = rec.get("identity")
+    if not ident:
         return
-    state = core.load_state()  # once: a prompt hook runs before every prompt
-    if identity not in state["identities"]:
+    identity = core.identity_name(ident)  # once: a prompt hook runs before every prompt
+    if not identity:
         return
     seen, size = read_seen(session), learn.learned_size()
     if seen is None or seen > size:  # not looked yet, or the log was cut: start at its end
@@ -314,7 +297,7 @@ def prompt_context(session):
     write_seen(session, end)
     own = (session, session + "-agent-")  # this session and its own subagents
     mine = [r for r in lines
-            if r.get("identity") == identity and not (r.get("session") == own[0] or str(r.get("session") or "").startswith(own[1]))]
+            if r.get("identity") == ident and not (r.get("session") == own[0] or str(r.get("session") or "").startswith(own[1]))]
     facts = [r["text"] for r in mine if r.get("action") != "remove"]
     gone = [r["text"][len("removed: "):] if r["text"].startswith("removed: ") else r["text"]
             for r in mine if r.get("action") == "remove"]
@@ -345,12 +328,11 @@ def first_prompt_context(session, prompt):
     and agents seldom search by themselves. Once per session (its record keeps `first_recall`)."""
     import learn  # imports this module: not at the top
     rec = read_session(session) or {}
-    identity = rec.get("identity")
     text = " ".join(str(prompt or "").split())[:FIRST_QUERY]
-    if not identity or rec.get("first_recall") or not text:
+    if not rec.get("identity") or rec.get("first_recall") or not text:
         return
-    state = core.load_state()
-    if identity not in state["identities"]:
+    identity = core.identity_name(rec["identity"])
+    if not identity:
         return
     touch_session(session, first_recall=True)
     w = core.wiki
@@ -381,7 +363,8 @@ def first_prompt_context(session, prompt):
 
 
 def subagent_identity(path):
-    """The identity a subagent works as: named by the `claudentity be --subagent` preamble opening its first prompt."""
+    """The id of the identity a subagent works as: named by the `claudentity be --subagent` preamble opening its first
+    prompt."""
     try:
         with io.open(path, encoding="utf-8") as f:
             for raw in f:
@@ -401,16 +384,16 @@ def subagent_identity(path):
     return None
 
 
-def subagent_stop(session, data, state=None):
+def subagent_stop(session, data, ids=None):
     """A subagent that worked as an identity learns into that identity, under a session record of its own."""
     path, agent = data.get("agent_transcript_path"), data.get("agent_id")
     if not isinstance(path, str) or not path or not isinstance(agent, str) or not agent:
         return
-    identity = subagent_identity(path)
-    if not identity or identity not in (state or core.load_state())["identities"]:
+    ident = subagent_identity(path)
+    if not ident or ident not in (core.identities() if ids is None else ids).values():
         return
     sub = "%s-agent-%s" % (session, agent)
-    touch_session(sub, identity=identity, agent=True)
+    touch_session(sub, identity=ident, agent=True)
     set_transcript(sub, path)
     spawn_extract(sub)
 
@@ -431,12 +414,12 @@ def cmd_hook(args):
         if args.event == "first-prompt":  # the mod calls it once per bound session, with the prompt's text
             first_prompt_context(session, data.get("prompt"))
             return 0
-        state = core.load_state()  # read once: nothing below writes it (touch_session writes the session's own file)
+        ids = core.identities()  # read once: nothing below changes them
         own = read_session(session) or {}
         if cwd and own.get("cwd") != cwd:
             own = touch_session(session, cwd=cwd)  # where it works: learn.exclude reads it
         if args.event == "subagent-stop":
-            subagent_stop(session, data, state)
+            subagent_stop(session, data, ids)
             return 0
         if args.event != "session-start":  # pre-compact, session-end, stop
             if isinstance(data.get("transcript_path"), str):
@@ -448,7 +431,7 @@ def cmd_hook(args):
                 spawn_extract(session)
             return 0
         set_transcript(session, data.get("transcript_path"))
-        text = start_context(session, str(data.get("source") or ""), state)
+        text = start_context(session, str(data.get("source") or ""), ids)
         if text:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
                                                      "additionalContext": text}}, ensure_ascii=False))
