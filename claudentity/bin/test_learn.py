@@ -427,7 +427,11 @@ class TestExtract(LearnBase):
         self.assertEqual(condensed("claudentity forget x || true"), "tool: Bash true")
         self.assertEqual(condensed('& "C:\\Py\\python.exe" "C:\\p\\bin\\claudentity.py" undo'), "")
         self.assertEqual(condensed("claudentity undo"), "")
-        for kept in ("cat /p/bin/claudentity.py", "grep -n forget /p/bin/claudentity", "git log -- claudentity"):
+        self.assertEqual(condensed("make\nclaudentity forget x\nmake test"), "tool: Bash make; make test")
+        self.assertEqual(condensed('py -3 "C:\\p\\bin\\claudentity.py" forget x'), "")
+        self.assertEqual(condensed("python -X utf8 -u /p/bin/claudentity.py undo"), "")
+        self.assertEqual(condensed("python3 -B /p/bin/claudentity rules add x && ls"), "tool: Bash ls")
+        for kept in ("python -X utf8 tools/build.py", "cat /p/bin/claudentity.py", "grep -n forget /p/bin/claudentity", "git log -- claudentity"):
             self.assertEqual(condensed(kept), "tool: Bash " + kept)
 
 

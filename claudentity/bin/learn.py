@@ -208,11 +208,12 @@ def private_spans(raw_lines):
     return spans
 
 
-SHELLS = ("sh", "bash", "zsh", "dash", "py", "python", "python3")  # run a script: the program is the next word
+SHELLS = ("sh", "bash", "zsh", "dash", "py", "python", "python3")  # run a script: the program is the first word after
+OPTIONS_WITH_A_VALUE = ("-X", "-W", "-o")  # options: python -X utf8, -W ignore; sh -o pipefail
 
 
 def command_parts(command):
-    """[(separator before it, part)] of a shell command split at the `&&`, `||` and `;` outside quotes."""
+    """[(separator before it, part)] of a shell command split at the `&&`, `||`, `;` and line ends outside quotes."""
     parts, sep, cur, quote, i = [], "", "", None, 0
     while i < len(command):
         c = command[i]
@@ -220,9 +221,9 @@ def command_parts(command):
             quote = None if c == quote else quote
         elif c in "'\"":
             quote = c
-        elif command.startswith(("&&", "||"), i) or c == ";":
+        elif command.startswith(("&&", "||"), i) or c in ";\n":
             parts.append((sep, cur))
-            sep = command[i:i + (1 if c == ";" else 2)]
+            sep = command[i:i + (1 if c in ";\n" else 2)]
             cur, i = "", i + len(sep)
             continue
         cur += c
@@ -232,7 +233,8 @@ def command_parts(command):
 
 def runs_claudentity(part):
     """Whether one simple command runs claudentity: `claudentity ...`, `./claudentity ...`, `<path>/bin/claudentity`,
-    or a shell or python running `.../claudentity` or `.../claudentity.py` (PowerShell's `&` first is allowed).
+    or a shell or python running `.../claudentity` or `.../claudentity.py` after its options (`py -3`, `python -X utf8
+    -u`; PowerShell's `&` first is allowed).
     Reading the files (`cat .../claudentity.py`) is not running them."""
     import shlex
     flat = part.replace("\\", "/")
@@ -240,7 +242,7 @@ def runs_claudentity(part):
         words = shlex.split(flat)
     except ValueError:
         words = flat.split()
-    words = [w for w in words if w != "&" and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)][:2]
+    words = [w for w in words if w != "&" and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)]
 
     def name(word):
         return word.rstrip("/").rsplit("/", 1)[-1].lower()
@@ -249,8 +251,12 @@ def runs_claudentity(part):
     program = re.sub(r"\.exe$", "", name(words[0]))
     if program == "claudentity":
         return True
-    return (program in SHELLS or re.match(r"^python3(\.\d+)?$", program)) and len(words) > 1 \
-        and name(words[1]) in ("claudentity", "claudentity.py")
+    if not (program in SHELLS or re.match(r"^python3(\.\d+)?$", program)):
+        return False
+    rest = words[1:]
+    while rest and rest[0].startswith("-"):
+        rest = rest[2:] if rest[0] in OPTIONS_WITH_A_VALUE else rest[1:]
+    return bool(rest) and name(rest[0]) in ("claudentity", "claudentity.py")
 
 
 def without_claudentity(command):
@@ -259,7 +265,7 @@ def without_claudentity(command):
     kept = [(sep, part.strip()) for sep, part in command_parts(command) if part.strip() and not runs_claudentity(part)]
     if not kept:
         return None
-    return " ".join([kept[0][1]] + ["%s %s" % (sep, part) for sep, part in kept[1:]])
+    return "".join([kept[0][1]] + [("; " if sep in ";\n" else " %s " % sep) + part for sep, part in kept[1:]])
 
 
 def condense(raw_lines, hidden=()):
