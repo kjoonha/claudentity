@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import sys
+import threading
 import time
 from unittest import mock
 
@@ -90,6 +91,53 @@ class TestIds(IdBase):
         self.assertIn("(removed): Deploys go through staging", self.out)
         self.assertEqual(self.cli("learned", "--session", "s1", "--json"), 0, self.err)
         self.assertIsNone(json.loads(self.out)["identity"])  # bound to a removed identity: unbound
+
+
+class TestIdsHold(IdBase):
+    def test_a_duplicated_id_stops_identity_commands_but_hooks_and_the_curator_skip_only_its_folders(self):
+        self.add_identity("backend", "the API")
+        self.add_identity("design", "the web UI")
+        shutil.copytree(core.identity_wiki_path("backend"), core.identity_wiki_path("backend-copy"))
+        self.assertEqual(self.cli("identity", "list"), 1)
+        self.assertIn("backend-copy", self.err)
+        self.assertEqual(sorted(core.identities()), ["design"])  # the rest keeps working
+        self.bind("s1", identity="design")
+        self.assertIn("working as the identity design", self.start_text("s1"))
+        self.learn_into("s1", {"target": "memory", "text": "Buttons are 44px high"})
+        self.assertIn("Buttons are 44px high", self.memory("design"))
+        self.assertTrue(any("backend-copy" in e.get("text", "") for e in core.read_feedback()))
+
+    def test_two_processes_reading_a_new_folder_agree_on_its_id(self):
+        folder = core.identity_wiki_path("web")
+        os.makedirs(folder)
+        got, errors = [], []
+
+        def read():
+            try:
+                got.append(core.folder_id(folder))
+            except Exception as e:  # noqa: BLE001
+                errors.append(e)
+        threads = [threading.Thread(target=read) for _ in range(16)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(len(set(got)), 1)
+
+    def test_an_id_file_still_being_written_is_waited_for(self):
+        folder = core.identity_wiki_path("web")
+        os.makedirs(folder)
+        io.open(os.path.join(folder, ".id"), "w").close()  # made, not yet written
+
+        def write():
+            time.sleep(0.2)
+            with io.open(os.path.join(folder, ".id"), "w") as f:
+                f.write(u"0123456789ab\n")
+        th = threading.Thread(target=write)
+        th.start()
+        self.assertEqual(core.folder_id(folder), "0123456789ab")
+        th.join()
 
 
 class TestRename(IdBase):

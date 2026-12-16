@@ -34,7 +34,7 @@ def has_learned(name):
 
 def cmd_identity(args):
     if args.action == "list":
-        ids = core.identities()
+        ids = core.identities(strict=True)
         try:
             import learn  # only some commands need it: not loaded at the top
             learned = learn.newest_learned(3)
@@ -55,7 +55,7 @@ def cmd_identity(args):
         import learn  # only some commands need it: not loaded at the top
         return (learn.cmd_export if args.action == "export" else learn.cmd_import)(args)
     with core.locked():
-        ids = core.identities()
+        ids = core.identities(strict=True)
         if args.action == "add":
             problem = core.identity_name_problem(args.name)
             if problem:

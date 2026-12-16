@@ -290,43 +290,67 @@ def new_identity(name):
     return folder_id(folder)
 
 
-def folder_id(folder):
-    """The id in `folder`'s .id, written first when there is none (exclusively: two processes agree on one)."""
+ID_WAIT = 1.0  # seconds a reader waits for an .id that is there but empty (a writer without links is filling it)
+
+
+def folder_id(folder, new=None):
+    """The id in `folder`'s .id. When there is none, `new` (or a random id) is written first: whole into a file of its
+    own, then linked into place, which never replaces an .id another process put there first, so every reader agrees."""
     path = os.path.join(folder, ID_FILE)
-    try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-    except OSError as e:
-        if e.errno != errno.EEXIST:
-            raise
-    else:
-        with os.fdopen(fd, "w") as f:
-            f.write(os.urandom(6).hex() + "\n")
+    if not os.path.exists(path):
+        fd, tmp = tempfile.mkstemp(prefix=ID_FILE + ".", dir=folder)
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write((new or os.urandom(6).hex()) + "\n")
+            try:
+                os.link(tmp, path)
+            except FileExistsError:
+                pass  # another process was first: its id holds
+            except OSError:  # a file system without links: made empty, then written
+                try:
+                    with io.open(path, "x") as f:
+                        f.write(read_text(tmp, ""))
+                except FileExistsError:
+                    pass
+        finally:
+            os.remove(tmp)
+    end = time.time() + ID_WAIT
     text = read_text(path, "").strip()
+    while not text and time.time() < end:
+        time.sleep(0.05)
+        text = read_text(path, "").strip()
     if not ID.match(text):
-        raise StateError("%s is not an identity id (12 hex characters): delete it and the identity gets a new one "
-                         "(its journal, learned lines and undo stay with the old id)" % path.replace("\\", "/"))
+        raise StateError("%s does not hold an identity id (12 hex characters). If it was edited, put the id back; or "
+                         "delete it, and the identity gets a new id (its journal, learned lines and undo stay with the "
+                         "old one)" % path.replace("\\", "/"))
     return text
 
 
-def identities():
+def identities(strict=False):
     """{name: id} of the identities: the folders under `<wiki_path>/identities/` named by the name rule (a removed
-    one, `<name>.removed-<time>`, is not). A folder without an id gets one. Two folders with one id (one was copied)
-    are a StateError naming both: which one is the identity is not guessed."""
+    one, `<name>.removed-<time>`, is not). A folder without an id gets one. Two folders with one id (one was copied):
+    which one is the identity is not guessed. `strict` (the `identity` commands) raises a StateError naming both;
+    otherwise both are left out and the feedback log says so, and the other identities keep working."""
     root = identities_root()
     try:
         names = sorted(os.listdir(root))
     except OSError:
         return {}
-    out, by_id = {}, {}
+    by_id = {}
     for name in names:
         folder = os.path.join(root, name)
-        if identity_name_problem(name) or not os.path.isdir(folder):
+        if not identity_name_problem(name) and os.path.isdir(folder):
+            by_id.setdefault(folder_id(folder), []).append(name)
+    out = {}
+    for ident, found in sorted(by_id.items()):
+        if len(found) == 1:
+            out[found[0]] = ident
             continue
-        ident = folder_id(folder)
-        if ident in by_id:
-            raise StateError("identity folders %s and %s hold the same id (in %s; one was copied): delete the copy's %s "
-                             "and it gets an id of its own" % (by_id[ident], name, ID_FILE, ID_FILE))
-        by_id[ident], out[name] = name, ident
+        problem = ("identity folders %s hold the same id (in %s; one was copied): delete the copy's %s and it gets an id "
+                   "of its own" % (" and ".join(found), ID_FILE, ID_FILE))
+        if strict:
+            raise StateError(problem)
+        log_feedback("cli", problem + "; until then they are left out")
     return out
 
 
