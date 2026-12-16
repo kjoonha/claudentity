@@ -139,6 +139,42 @@ class TestIdsHold(IdBase):
         self.assertEqual(core.folder_id(folder), "0123456789ab")
         th.join()
 
+    def test_forget_undo_and_rules_fail_cleanly_when_the_identity_was_renamed_meanwhile(self):
+        self.add_identity("backend", "the API")
+        self.assertEqual(self.cli("identity", "rename", "backend", "api"), 0, self.err)
+        with mock.patch.object(learn, "pick_identity", return_value="backend"):  # named before the rename
+            for args in (["forget", "x"], ["undo"], ["rules", "add", "No force push"]):
+                self.assertEqual(self.cli(*args), 1, args)
+                self.assertIn("no identity backend", self.err)
+        self.assertFalse(os.path.exists(core.identity_wiki_path("backend")))
+
+    def test_a_queued_extraction_names_its_identity_by_id_after_the_session_is_unbound(self):
+        self.add_identity("backend", "the API")
+        self.bind("s1")  # unbound since it was read
+        os.makedirs(learn.queue_dir(), exist_ok=True)
+        with io.open(os.path.join(learn.queue_dir(), "20261216T000000-s1.json"), "w", encoding="utf-8") as f:
+            json.dump({"session": "s1", "identity": self.id_of("backend"),
+                       "items": [{"target": "memory", "text": "Deploys go through staging"}]}, f)
+        self.assertEqual(self.cli("learn", "apply"), 0, self.err)
+        self.assertIn("Deploys go through staging", self.memory("backend"))
+        self.assertIsNone(basic.read_session("s1")["identity"])  # the user's unbind stands
+
+    def test_a_queued_extraction_of_a_removed_identity_goes_nowhere_else(self):
+        self.add_identity("backend", "the API")
+        self.add_identity("design", "the web UI")
+        gone = self.id_of("backend")
+        self.assertEqual(self.cli("identity", "remove", "backend"), 0, self.err)
+        self.bind("s1", identity="design")  # rebound since it was read
+        os.makedirs(learn.queue_dir(), exist_ok=True)
+        with io.open(os.path.join(learn.queue_dir(), "20261216T000000-s1.json"), "w", encoding="utf-8") as f:
+            json.dump({"session": "s1", "identity": gone, "items": [{"target": "memory", "text": "Deploys go through staging"}]}, f)
+        self.assertEqual(self.cli("learn", "apply"), 0, self.err)
+        self.assertNotIn("Deploys", self.memory("design"))
+
+    def test_the_shared_wiki_is_known_by_any_spelling_of_its_path(self):
+        self.assertEqual(learn.wiki_owner("x", core.shared_wiki() + os.sep), learn.SHARED)
+        self.assertEqual(learn.wiki_owner("x", os.path.join(core.shared_wiki(), "pages", "..")), learn.SHARED)
+
 
 class TestRename(IdBase):
     def test_rename_then_undo_learned_recall_and_forget_work_under_the_new_name(self):

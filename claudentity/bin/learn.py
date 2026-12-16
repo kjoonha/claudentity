@@ -691,12 +691,17 @@ def create_identity(ids, new):
 
 
 def choose_identity(ids, entry):
-    """The name of the identity an extraction's items belong to (reuse first), or None."""
+    """The name of the identity an extraction's items belong to (reuse first), or None. A bound session's extraction
+    names its identity's id: the identity it was bound to when it was read, whatever it is bound to now."""
+    want = entry.get("identity")
+    if want and want in ids.values():
+        return core.identity_name(want, ids)
+    if isinstance(want, str) and core.ID.match(want) and want not in ids:
+        return None  # the id of an identity removed since: its learning goes nowhere else
     srec = basic.read_session(entry.get("session")) or {}
     bound = core.identity_name(srec.get("identity"), ids)
     if srec.get("identity") and not bound:
         return None  # its identity was removed meanwhile: dropped, never a near-duplicate new identity
-    want = entry.get("identity")
     identity = None
     if bound:
         identity = bound  # the session's own identity, whatever the model named
@@ -1372,6 +1377,8 @@ def cmd_rules(args):
         use_lock()
         try:
             with core.locked():
+                if record_id(identity) is None:
+                    return core.fail("no identity %s" % identity)
                 if args.action == "add":
                     done = tracked(folder, {"source": "extract", "evidence": "user"},
                                    lambda: w.memory_add(folder, "rules", text, "user", dup_ok=True))
@@ -1956,12 +1963,16 @@ def pick_identity(name):
 
 def wiki_owner(ident, folder):
     """What learned.log rows name the wiki `folder` by: "shared" for the shared wiki, else `ident`, its identity's id."""
-    return SHARED if os.path.normcase(folder) == os.path.normcase(core.shared_wiki()) else ident
+    def same(path):
+        return os.path.normcase(os.path.normpath(path))
+    return SHARED if same(folder) == same(core.shared_wiki()) else ident
 
 
 def record_id(identity):
-    """What the records name identity `identity` (a name, or SHARED) by: its id, or SHARED."""
-    return SHARED if identity == SHARED else core.identities()[identity]
+    """What the records name identity `identity` (a name, or SHARED) by: its id, or SHARED; None when there is no such
+    identity any more. A command names it before it takes the records lock: it looks again under the lock, which a
+    rename and a remove take too."""
+    return SHARED if identity == SHARED else core.identities().get(identity)
 
 
 def log_removed(ident, session, text, **taken):
@@ -1982,6 +1993,8 @@ def cmd_undo(args):
         return 1
     with core.locked():
         ident, base = record_id(identity), wiki_folder(identity, "memory")
+        if ident is None:
+            return core.fail("no identity %s" % identity)
         names = sorted(n for n in os.listdir(undo_dir()) if n.endswith(".json")) if os.path.isdir(undo_dir()) else []
         found = None
         for n in reversed(names):
@@ -2188,6 +2201,9 @@ def cmd_forget(args):
     w = core.wiki
     use_lock()
     with core.locked():
+        ident = record_id(identity)
+        if ident is None:
+            return core.fail("no identity %s" % identity)
         hit, problem = locate(identity, piece)
         if problem:
             return core.fail(problem)
@@ -2197,7 +2213,6 @@ def cmd_forget(args):
             gone = remove_item(folder, item, taken)
         except w.WikiError as e:
             return core.fail(first_line(e))
-        ident = record_id(identity)
         if isinstance(gone, str) and gone.split():
             forget_journal(ident, [gone])
         owner = wiki_owner(ident, folder)
