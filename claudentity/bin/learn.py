@@ -753,9 +753,10 @@ def tracked(folder, info, fn, out=None):
             note("provenance not updated for %s: %s" % (folder, e))
 
 
-def remove_item(folder, item):
-    """Take out the one memory entry, or page line, that `remove` names. Returns the text taken out."""
-    return tracked(folder, None, lambda: _remove_item(folder, item))
+def remove_item(folder, item, out=None):
+    """Take out the one memory entry, or page line, that `remove` names. Returns the text taken out; `out` gets
+    `_gone`, the keys of the records it took out (see tracked)."""
+    return tracked(folder, None, lambda: _remove_item(folder, item), out)
 
 
 def _remove_item(folder, item):
@@ -1803,10 +1804,20 @@ def read_learned(start=0):
 
 
 def live_learned(lines):
-    """learned.log lines without those a later line of the same identity replaced (its `replaces` keys): one fact
-    the wiki changed shows once, as it is now."""
-    gone = set((r.get("identity"), k) for r in lines for k in (r.get("replaces") or []))
-    return [r for r in lines if not (r.get("key") and (r.get("identity"), r["key"]) in gone)]
+    """learned.log lines without those a later line took back: one fact the wiki changed shows once, as it is now,
+    and a forgotten or undone one not at all. A later line's `replaces` (a fact it replaced, or a forget's: the keys
+    in the wiki `wiki` names, else in its identity's) hides the lines of those keys; an undo's `undoes` ([wiki, key]
+    pairs) hides the lines it took back, and what those had replaced shows again (the undo put it back)."""
+    replaced, undone, out = set(), set(), []
+    for r in reversed(lines):
+        mine = (r.get("identity"), r.get("key"))
+        if r.get("key") and mine in undone:
+            continue
+        if not (r.get("key") and mine in replaced):
+            out.append(r)
+        replaced.update((r.get("wiki") or r.get("identity"), k) for k in (r.get("replaces") or []))
+        undone.update(tuple(p) for p in (r.get("undoes") or []) if isinstance(p, list) and len(p) == 2)
+    return out[::-1]
 
 
 def newest_learned(count):
@@ -1881,12 +1892,19 @@ def pick_identity(name):
     return None
 
 
-def log_removed(identity, session, text):
+def wiki_owner(identity, folder):
+    """The name learned.log rows give the wiki `folder`: "shared" for the shared wiki, else `identity`."""
+    return SHARED if os.path.normcase(folder) == os.path.normcase(core.shared_wiki()) else identity
+
+
+def log_removed(identity, session, text, **taken):
+    """A learned.log row for what a forget or an undo took out; `taken` is what it took back (see live_learned)."""
     os.makedirs(learn_dir(), exist_ok=True)
+    row = {"time": core.wiki.stamp(), "identity": identity, "session": session, "target": "memory",
+           "action": "remove", "text": "removed: " + " ".join(text.split())}
+    row.update((k, v) for k, v in taken.items() if v)
     with io.open(learned_path(), "a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps({"time": core.wiki.stamp(), "identity": identity, "session": session, "target": "memory",
-                            "action": "remove", "text": "removed: " + " ".join(text.split())},
-                           ensure_ascii=False) + u"\n")
+        f.write(json.dumps(row, ensure_ascii=False) + u"\n")
 
 
 def cmd_undo(args):
@@ -1956,7 +1974,9 @@ def cmd_undo(args):
         except (IOError, OSError) as e:
             note("undo: record %s not marked undone: %s" % (n, e))
         core.wiki.log(wiki_folder(identity, "memory"), "undo", "undid what was learned at %s (%d files)" % (rec["time"], len(rec["files"])))
-        log_removed(identity, rec.get("session"), "; ".join(rec.get("facts") or []) or "what was learned at " + rec["time"])
+        log_removed(identity, rec.get("session"), "; ".join(rec.get("facts") or []) or "what was learned at " + rec["time"],
+                    undoes=[[wiki_owner(identity, folder), k] for folder, d in sorted((rec.get("meta") or {}).items())
+                            for k in d.get("added") or []])
     print(json.dumps({"identity": identity, "undone": rec["time"], "files": len(rec["files"])}))
     return 0
 
@@ -2098,14 +2118,15 @@ def cmd_forget(args):
         if problem:
             return core.fail(problem)
         item, folder = hit
-        item = dict(item, remove=piece)
+        item, taken = dict(item, remove=piece), {}
         try:
-            gone = remove_item(folder, item)
+            gone = remove_item(folder, item, taken)
         except w.WikiError as e:
             return core.fail(first_line(e))
         if isinstance(gone, str) and gone.split():
             forget_journal(identity, [gone])
-        log_removed(identity, None, gone)
+        owner = wiki_owner(identity, folder)
+        log_removed(identity, None, gone, replaces=taken.get("_gone"), wiki=owner if owner != identity else None)
     print(json.dumps({"identity": identity, "removed": gone}, ensure_ascii=False))
     return 0
 

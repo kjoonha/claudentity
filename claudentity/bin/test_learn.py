@@ -1171,15 +1171,37 @@ class TestTrustFixes(TestTrust):
         self.assertIn("First", self.memory("backend"))
         self.assertNotIn("Second", self.memory("backend"))
 
-    def test_removals_are_not_counted_as_learned_today(self):
+    def learned_now(self):
+        self.assertEqual(self.cli("learned", "--session", "s1", "--json"), 0, self.err)
+        out = json.loads(self.out)
+        return [(r["text"], r.get("action")) for r in out["lines"]], out["today"]
+
+    def test_a_forgotten_fact_leaves_the_learned_lists_and_the_count(self):
+        # seen: the open line still listed a forgotten fact with its X, and clicking it said "could not forget that"
         self.soul_page()
-        self.queue_up("s1", None, {"target": "memory", "text": "Only fact"})
+        self.queue_up("s1", None, {"target": "memory", "text": "Only fact"}, {"target": "memory", "text": "Kept fact"})
         self.apply()
         self.assertEqual(self.cli("forget", "Only fact"), 0, self.err)
-        self.assertEqual(self.cli("learned", "--session", "s1", "--json"), 0)
-        out = json.loads(self.out)
-        self.assertEqual(out["today"], 1)
-        self.assertEqual(len(out["lines"]), 2)
+        self.assertEqual(self.learned_now(), ([("Kept fact", None), ("removed: Only fact", "remove")], 1))
+        self.assertEqual(learn.newest_learned(3)["backend"], ["Kept fact"])
+        self.queue_up("s1", None, {"target": "memory", "text": "Only fact"})  # learned again: it shows again
+        self.apply()
+        self.assertEqual(self.learned_now()[1], 2)
+
+    def test_an_undone_learning_leaves_the_learned_lists_and_what_it_replaced_comes_back(self):
+        self.soul_page()
+        self.queue_up("s1", None, {"target": "memory", "text": "Tests run with pytest -q in api/"})
+        self.apply()
+        self.queue_up("s1", None, {"target": "memory", "replaces": "Tests run with pytest",
+                                   "text": "Tests run with SHOP_ENV=test pytest -q in api/"},
+                      {"target": "user", "text": "Answers in Korean"})
+        self.apply()
+        self.assertEqual(self.learned_now()[1], 1)
+        self.assertEqual(self.cli("undo"), 0, self.err)
+        lines, today = self.learned_now()
+        self.assertEqual((lines[0], today), (("Tests run with pytest -q in api/", None), 1))
+        self.assertEqual([a for _, a in lines[1:]], ["remove"])
+        self.assertNotIn("shared", learn.newest_learned(3))  # the shared wiki's fact went with it
 
     def test_a_billed_call_with_an_unreadable_answer_is_still_costed(self):
         self.add_identity("backend", "the API")
