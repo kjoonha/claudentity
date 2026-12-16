@@ -256,7 +256,10 @@ class TestWiki(Base):
         usage["build.md"]["used"] = later
         wiki.meta_update(self.dir, lambda m: m.__setitem__("pages", usage))
         self.assertEqual(wiki.prune(self.dir, False, later), ["old.md"])
+        self.assertEqual(sorted(wiki.status(self.dir, later)["pages"][0]),  # no use counts: nothing keeps them
+                         ["cap", "chars", "idle_days", "page", "pinned", "state"])
         self.assertEqual(wiki.prune(self.dir, True, later), ["old.md"])
+        self.assertIn("archived pages/old.md: not written for 30 days", self.text(self.dir, "log.md"))  # reads are not tracked
         self.assertFalse(os.path.exists(os.path.join(self.dir, "pages", "old.md")))
         self.assertEqual(len(os.listdir(os.path.join(self.dir, ".archive"))), 1)
         self.assertNotIn("old.md", self.text(self.dir, "index.md"))

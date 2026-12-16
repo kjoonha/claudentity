@@ -251,6 +251,7 @@ def add_parser(sub):
         if name in ("write", "patch", "memory"):
             p.add_argument("--dup-ok", action="store_true", help="lines that only look like ones the wiki holds")
         if name == "prune":
+            p.description = "the pages nobody wrote for %d days (pinned ones never) go to .archive/" % wiki.ARCHIVE_DAYS
             p.add_argument("--apply", action="store_true", help="move them; without it only list them")
         if name == "archive":
             p.add_argument("--reason", required=True)

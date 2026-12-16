@@ -416,10 +416,10 @@ class TestMeta(Base):
         wiki.write(self.wiki, "tests.md", "when: x\n- one", "new", "t", "n")
         stale = load_usage(self.wiki)
         k = self.add("- a fact learned meanwhile")
-        stale["tests.md"]["uses"] = 9
+        stale["tests.md"]["pinned"] = True
         save_usage(self.wiki, stale)
         self.assertIn(k, prov.lines(self.wiki))
-        self.assertEqual(load_usage(self.wiki)["tests.md"]["uses"], 9)
+        self.assertIs(load_usage(self.wiki)["tests.md"]["pinned"], True)
 
     def test_meta_update_takes_the_lock_function_and_writes_only_changes(self):
         events = []

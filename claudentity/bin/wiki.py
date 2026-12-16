@@ -3,8 +3,7 @@
 line, an index.md claudentity builds from those lines, and a log.md line per change; the shared one
 also holds user.md (the user's preferences and corrections), an identity's also soul.md (who it is).
 Writes are capped, start from the current text, refuse near-duplicates and prompt-injection
-text, and nothing is deleted: `wiki prune --apply` moves a page nobody read or wrote for a long time to
-.archive/."""
+text, and nothing is deleted: `wiki prune --apply` moves a page nobody wrote for a long time to .archive/."""
 import difflib
 import errno
 import hashlib
@@ -499,9 +498,9 @@ def soul_about(wiki):
 # ---------------------------------------------------------------- usage and cleanup
 
 # One sidecar per wiki folder, `.meta.json`: {"version": 1, "pages": {<page>: usage}, "lines": {<key>: record}}.
-# `pages` is each page's usage (created, used, uses, wrong, wrong_why, pinned); `lines` is prov.py's
+# `pages` is each page's usage (created; used: when it was last written, not read; pinned); `lines` is prov.py's
 # provenance of memory entries and page lines. Markdown stays the source of truth: deleting the sidecar loses
-# only counts and provenance. Only code that holds the `records` lock writes it (hooks never do).
+# only usage and provenance. Only code that holds the `records` lock writes it (hooks never do).
 META_VERSION = 1
 LOCK = None  # callable -> a context manager that takes the records lock, or None when it is held already
 PROBLEM = None  # callable(text): told when a sidecar cannot be read (learn.py sets it to the curator log)
@@ -614,8 +613,7 @@ def status(wiki, now=None):
         last = u.get("used") or u.get("created", now)
         idle = int((now - last) // DAY)
         out.append({"page": page, "chars": len(_read(page_path(wiki, page)) or ""), "cap": PAGE_CHARS,
-                    "uses": u.get("uses", 0), "idle_days": idle, "wrong": u.get("wrong", 0),
-                    "wrong_why": u.get("wrong_why"), "pinned": bool(u.get("pinned")),
+                    "idle_days": idle, "pinned": bool(u.get("pinned")),  # idle: days since it was last written
                     "state": "pinned" if u.get("pinned") else
                     "archive_due" if idle >= ARCHIVE_DAYS else "stale" if idle >= STALE_DAYS else "active"})
     files = dict((t + ".md", {"chars": len(_read(memory_path(wiki, t)) or ""), "cap": CAPS.get(t)})
@@ -647,7 +645,7 @@ def prune(wiki, apply, now=None):
     due = [p["page"] for p in status(wiki, now)["pages"] if p["state"] == "archive_due"]
     if apply:
         for page in due:
-            archive(wiki, page, "not read for %d days" % ARCHIVE_DAYS, now=now)
+            archive(wiki, page, "not written for %d days" % ARCHIVE_DAYS, now=now)
     return due
 
 
