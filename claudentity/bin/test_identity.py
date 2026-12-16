@@ -458,6 +458,15 @@ class TestMigration(IdBase):
         self.assertTrue(os.path.isdir(learn.journal_dir("backend")))
         self.assertEqual([r["identity"] for r in self.learned()][:2], ["backend", "gone"])
 
+    def test_an_undo_record_that_does_not_parse_is_left_as_it_is(self):
+        self.main_era_home()
+        broken = os.path.join(learn.undo_dir(), "0000000000002-s3.json")
+        with io.open(broken, "wb") as f:
+            f.write(b'{"identity": "backend", "files": {')
+        self.assertEqual(self.cli("identity", "list"), 0, self.err)
+        with io.open(broken, "rb") as f:
+            self.assertEqual(f.read(), b'{"identity": "backend", "files": {')
+
     def test_records_of_names_without_a_folder_stay_and_unbound_undo_records_are_the_shared_wikis(self):
         root, shared = os.path.join(self.home, "wiki", "identities"), os.path.join(self.home, "wiki", "shared")
         os.makedirs(os.path.join(root, "api"))

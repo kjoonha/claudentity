@@ -127,9 +127,11 @@ def rewrite_records(ids):
     undo = learn.undo_dir()
     for n in sorted(os.listdir(undo)) if os.path.isdir(undo) else []:
         path = os.path.join(undo, n)
-        rec = core.user_json(path)
+        rec = core.read_json(path, None) if n.endswith(".json") else None
+        if not isinstance(rec, dict):
+            continue  # not JSON: left as it is
         name = rec.get("identity") or learn.SHARED  # an unbound session's, from before it said so
-        if not n.endswith(".json") or not (name in ids or name == learn.SHARED):
+        if not (name in ids or name == learn.SHARED):
             continue
         base = core.shared_wiki() if name == learn.SHARED else core.identity_wiki_path(name)
         new = dict(rec, identity=to_id(name))
