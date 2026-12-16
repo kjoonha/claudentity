@@ -33,12 +33,17 @@ def write_session(session, rec):
     files.write_text_atomic(path, json.dumps(rec, ensure_ascii=False, indent=2) + "\n")
 
 
+SESSION_WAIT = 10  # seconds a session record's writer waits for another's (each holds it for one read and write)
+
+
 def touch_session(session, **fields):
-    """Create the session's record or refresh the given fields; the rest is kept."""
-    rec = read_session(session) or {"identity": None, "transcript": None, "offset": 0,
-                                         "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    rec.update(fields)
-    write_session(session, rec)
+    """Create the session's record or refresh the given fields; the rest is kept. Under the `sessions` lock: the
+    extractor writes `offset` while a hook or `be` writes another field, and neither may lose the other's."""
+    with core.locked("sessions", SESSION_WAIT):
+        rec = read_session(session) or {"identity": None, "transcript": None, "offset": 0,
+                                        "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        rec.update(fields)
+        write_session(session, rec)
     return rec
 
 

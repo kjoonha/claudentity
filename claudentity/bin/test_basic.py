@@ -3,7 +3,10 @@ import io
 import json
 import os
 import sys
+import threading
+import time
 import unittest
+from unittest import mock
 
 from testutil import Base
 import basic
@@ -38,6 +41,26 @@ class TestBasic(Base):
         self.assertEqual((row["name"], row["about"], row["memory_lines"]), ("backend", "the API", 2))
         self.assertEqual(row["learned"], ["b", "c", "d"])
         self.assertTrue(row["knows"])
+
+    def test_two_writers_of_a_session_record_lose_neither_field(self):
+        # the extractor writes `offset` while a hook or `be` writes another field of the same record
+        basic.touch_session("s1", transcript="t.jsonl")
+        real, went = basic.read_session, threading.Event()
+
+        def slow(session):
+            rec = real(session)
+            if threading.current_thread() is not threading.main_thread():
+                went.set()
+                time.sleep(0.3)  # the other writer comes in between this read and its write
+            return rec
+        with mock.patch.object(basic, "read_session", slow):
+            t = threading.Thread(target=basic.touch_session, args=("s1",), kwargs={"identity": "backend"})
+            t.start()
+            went.wait(5)
+            basic.touch_session("s1", offset=42)
+            t.join()
+        rec = basic.read_session("s1")
+        self.assertEqual((rec["identity"], rec["offset"]), ("backend", 42))
 
     def learned_log(self):
         import learn
