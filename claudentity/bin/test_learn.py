@@ -1479,6 +1479,20 @@ class TestSharedLearning(LearnBase):
         self.assertEqual(basic.read_seen("s1"), learn.learned_size())
         self.assertIsNone(self.prompt())  # seen moved: nothing twice
 
+    def test_what_others_learned_between_binding_and_the_first_prompt_is_shown(self):
+        self.add_identity("backend", "the API")
+        self.log(self.fact("backend", "old fact"))  # in the snapshot `be` prints
+        self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0, self.err)
+        self.log(self.fact("backend", "learned meanwhile"))
+        self.assertIn("- learned meanwhile", self.prompt())
+        # the curator binding a session to the identity it made starts it there too
+        self.bind("s3")
+        learn.apply_entry({"session": "s3", "identity": "backend", "items": [{"target": "memory", "text": "Use SHOP_ENV=test"}]})
+        self.log(self.fact("backend", "learned after s3 was bound"))
+        text = self.prompt("s3")
+        self.assertIn("- learned after s3 was bound", text)
+        self.assertNotIn("old fact", text)
+
     def test_prompt_shows_a_removal_apart_from_the_facts(self):
         self.add_identity("backend", "the API")
         self.bind(identity="backend", seen=0)

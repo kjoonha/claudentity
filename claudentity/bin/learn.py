@@ -644,7 +644,7 @@ def choose_identity(state, entry):
         if identity is None:
             identity = create_identity(state, want["new"])
     if identity and not bound and entry.get("session"):
-        basic.touch_session(entry["session"], identity=identity)
+        basic.bind_session(entry["session"], identity)
     return identity
 
 

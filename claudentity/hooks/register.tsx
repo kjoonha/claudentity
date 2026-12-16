@@ -192,7 +192,7 @@ async function refreshLearnedOnce($: any): Promise<void> {
 
 /** What the identity this session works as learned in other sessions since its last prompt, for the model
  * beside the prompt; null when nothing. Python runs only when learned.log grew past what the session has
- * seen (`sessions/<id>.seen`, which `claudentity hook prompt` keeps), so a prompt with no news costs one stat. */
+ * seen (`sessions/<id>.seen`, which binding sets and `claudentity hook prompt` keeps), so a prompt with no news costs one stat. */
 async function learnedNews($: any): Promise<string | null> {
   if (!sessionId) return null
   try {

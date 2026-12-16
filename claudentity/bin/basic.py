@@ -42,6 +42,15 @@ def touch_session(session, **fields):
     return rec
 
 
+def bind_session(session, identity):
+    """Bind `session` to `identity`, and start what its prompts show of the identity's learning (learned.log) here:
+    what it learns from now on, in other sessions, comes with the next prompt (the snapshot holds what came before)."""
+    import learn  # imports this module: not at the top
+    rec = touch_session(session, identity=identity)
+    write_seen(session, learn.learned_size())
+    return rec
+
+
 def set_transcript(session, path):
     """Record the session's transcript; a new file (resume, clear) is read from its start."""
     if not isinstance(path, str) or not path:
@@ -164,7 +173,7 @@ def cmd_be(args):
     rec = read_session(args.session) or {}
     if rec.get("identity") and rec["identity"] != args.identity:
         file_before_switch(args.session, rec)
-    touch_session(args.session, identity=args.identity)
+    bind_session(args.session, args.identity)
     print(json.dumps({"session": args.session, "identity": args.identity, "note": bound_note(claudentity_command()),
                       "snapshot": core.memory_snapshot(args.identity, soul=True, cwd=rec.get("cwd") or os.getcwd())},
                      ensure_ascii=False))
@@ -246,8 +255,8 @@ def seen_path(session):
 
 
 def read_seen(session):
-    """The learned.log offset the session's prompts have shown up to, or None. A file of its own:
-    the prompt hook writes it on every prompt, apart from the record the extractor writes."""
+    """The learned.log offset the session's prompts have shown up to, or None. A file of its own, apart from the
+    record the extractor writes: binding sets it, the prompt hook moves it on every prompt."""
     try:
         with io.open(seen_path(session), encoding="utf-8") as f:
             return int(f.read().strip())
