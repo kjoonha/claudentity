@@ -1081,6 +1081,18 @@ class TestTrustFixes(TestTrust):
         self.assertEqual(self.cli("forget", "never pip"), 0, self.err)
         self.assertEqual(core.wiki.pages(core.shared_wiki()), [])
 
+    def test_undo_shared_takes_back_what_an_unbound_session_learned(self):
+        self.add_identity("backend", "the API")
+        self.bind("s2")  # bound to no identity: only what it says of the user is kept, in the shared wiki
+        before = core.wiki._read(os.path.join(core.shared_wiki(), "user.md"))
+        self.queue_up("s2", None, {"target": "user", "text": "Answers in Korean"})
+        self.apply()
+        self.assertIn("Answers in Korean", core.wiki._read(os.path.join(core.shared_wiki(), "user.md")))
+        self.assertEqual(self.cli("undo", "--identity", "shared"), 0, self.err)
+        self.assertEqual(core.wiki._read(os.path.join(core.shared_wiki(), "user.md")), before)
+        self.assertEqual(self.learned()[-1]["identity"], "shared")
+        self.assertFalse(os.path.exists(core.identity_wiki_path("shared")))  # no identity is named so
+
     def test_forget_takes_the_exact_entry_when_it_is_a_piece_of_another(self):
         self.soul_page()
         self.queue_up("s1", None, {"target": "memory", "text": "Use uv"}, {"target": "memory", "text": "Use uv for venvs"},

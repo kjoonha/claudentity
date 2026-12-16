@@ -1164,7 +1164,7 @@ def apply_entry(entry):
                 continue
             if added or removed:
                 undo_meta[folder] = {"added": added, "removed": removed}
-        save_undo(identity, session, before, snapshot(identity), facts, undo_meta)
+        save_undo(identity or SHARED, session, before, snapshot(identity), facts, undo_meta)  # unbound: `undo --identity shared`
         write_journal(identity, entry)
         if facts:
             warm_vectors(identity)
@@ -1955,7 +1955,7 @@ def cmd_undo(args):
             core.write_json_atomic(os.path.join(undo_dir(), n), dict(rec, undone=core.wiki.stamp()))
         except (IOError, OSError) as e:
             note("undo: record %s not marked undone: %s" % (n, e))
-        core.wiki.log(core.wiki_dir(identity), "undo", "undid what was learned at %s (%d files)" % (rec["time"], len(rec["files"])))
+        core.wiki.log(wiki_folder(identity, "memory"), "undo", "undid what was learned at %s (%d files)" % (rec["time"], len(rec["files"])))
         log_removed(identity, rec.get("session"), "; ".join(rec.get("facts") or []) or "what was learned at " + rec["time"])
     print(json.dumps({"identity": identity, "undone": rec["time"], "files": len(rec["files"])}))
     return 0
