@@ -10,7 +10,8 @@ records lock, until it is done; then state.json becomes state.json.pre-ids.
 - A record naming a name with no folder (an identity removed or renamed before ids) stays as it is. An undo record of
   no identity is the shared wiki's.
 - Each step checks what is already done. One that fails (Windows holding a journal folder open) is said and left for
-  a later command; a failed run is not tried again within RETRY_EVERY seconds."""
+  a later command. Hooks and the work they start do not try a failed run again within RETRY_EVERY seconds; a
+  command the user runs always tries."""
 import hashlib
 import io
 import json
@@ -40,9 +41,10 @@ def last_left():
 
 def run(wait):
     """Move the home over; None when it is done (or not tried now), else what is left, to say. `wait`: seconds a
-    journal move waits for Windows to let go of a folder (0 in hooks and the background work they start)."""
+    journal move waits for Windows to let go of a folder (0 in hooks and the background work they start, which then
+    do not try again within RETRY_EVERY seconds of a run left undone)."""
     tried = os.path.join(core.claudentity_home(), TRIED)
-    if os.path.exists(tried) and time.time() - os.path.getmtime(tried) < RETRY_EVERY:
+    if not wait and os.path.exists(tried) and time.time() - os.path.getmtime(tried) < RETRY_EVERY:
         return None
     with core.locked():
         path = core.state_path()

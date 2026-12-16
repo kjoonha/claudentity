@@ -351,15 +351,14 @@ class TestMigration(IdBase):
             self.assertEqual(self.cli("identity", "list"), 1)
             self.assertIn("cut short", self.err)
             self.state_kept()
-            self.assertEqual(self.cli("learned"), 1)  # within the minute: not tried again, still said
-            self.assertIn("cut short", self.err)
+            self.assertEqual(self.hook_start("s1"), 0, self.err)  # a hook within the minute: not tried again
+            self.assertIn("cut short", json.loads(self.out)["systemMessage"])
             self.assertEqual(rewrite.call_count, 1)
-            self.a_minute_later()
-            self.assertEqual(self.cli("learned"), 1)  # again cut short: no harm in the done steps
+            self.assertEqual(self.cli("learned"), 1)  # a command the user runs tries at once: no harm in the done steps
+            self.assertIn("cut short", self.err)
             self.assertEqual(rewrite.call_count, 2)
         ident = self.id_of("backend")
         self.assertTrue(os.path.isdir(learn.journal_dir(ident)))  # steps 1 and 2 were done
-        self.a_minute_later()
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
         self.check_migrated()
 
