@@ -901,38 +901,46 @@ class TestTrust(LearnBase):
         self.assertEqual(self.cli("undo", "--identity", "backend"), 1)
         self.assertIn("Old fact kept", self.memory("backend"))
 
+    def journal_text(self, identity):
+        folder = learn.journal_dir(identity)
+        return "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder)))
+
     def test_forget_also_drops_the_fact_from_the_journal(self):
         self.soul_page()
         self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"})
         self.apply()
-        learn.write_journal("backend", {"session": "s0", "journal": ["Learned that Deploys go through staging first", "Fixed the importer"]},
+        learn.write_journal("backend", {"session": "s0", "journal": ["Deploys go through staging", "Fixed the importer"]},
                             now=time.time() - 86400 * 40)
-        learn.write_journal("backend", {"session": "s9", "journal": ["Only: Deploys go through staging, noted"]})
-        learn.write_journal("other", {"session": "s8", "journal": ["Deploys go through staging elsewhere"]})
-        self.assertEqual(self.cli("recall", "deploys", "staging", "--identity", "backend"), 0, self.err)
-        self.assertIn("journal", self.out)
+        learn.write_journal("backend", {"session": "s9", "journal": ["deploys  go through Staging."]})
+        learn.write_journal("backend", {"session": "s7", "journal": ["Learned that Deploys go through staging first"]})
+        learn.write_journal("other", {"session": "s8", "journal": ["Deploys go through staging"]})
+        learn.write_journal(None, {"session": "s6", "journal": ["Deploys go through staging", "Read the logs"]})
+        learn.write_journal(learn.SHARED, {"session": "s5", "journal": ["Deploys go through staging"]})
         self.assertEqual(self.cli("forget", "Deploys go through staging", "--identity", "backend"), 0, self.err)
-        self.assertEqual(self.cli("recall", "deploys", "staging", "--identity", "backend"), 0, self.err)
-        self.assertNotIn("Deploys go through", self.out)
-        text = "".join(core.wiki._read(os.path.join(learn.journal_dir("backend"), n)) or ""
-                       for n in sorted(os.listdir(learn.journal_dir("backend"))))
+        text = self.journal_text("backend")
         self.assertIn("- Fixed the importer", text)
         self.assertNotIn("session s9", text)  # an entry left with no line goes whole
-        self.assertIn("Deploys go through staging elsewhere", core.wiki._read(os.path.join(
-            learn.journal_dir("other"), os.listdir(learn.journal_dir("other"))[0])))
+        self.assertNotIn("- Deploys go through staging\n", text)
+        self.assertIn("- Learned that Deploys go through staging first", text)  # a line that only holds it is another line
+        self.assertIn("Deploys go through staging", self.journal_text("other"))  # another identity's journal is its own
+        self.assertNotIn("Deploys", self.journal_text(None))  # the unbound and shared journals: recall reads them too
+        self.assertIn("- Read the logs", self.journal_text(None))
+        self.assertNotIn("Deploys", self.journal_text(learn.SHARED))
+        self.assertEqual(self.cli("recall", "deploys", "staging", "--identity", "backend", "--json"), 0, self.err)
+        self.assertEqual([h["text"] for h in json.loads(self.out)["hits"]], ["- Learned that Deploys go through staging first"])
 
-    def test_forget_with_a_short_piece_drops_only_journal_lines_with_the_whole_fact(self):
+    def test_forget_with_a_short_piece_drops_only_journal_lines_that_are_the_fact(self):
+        # seen: forget "Use uv" took "Started the dev server with use uvicorn app:main" and its whole entry
         self.soul_page()
-        self.queue_up("s1", None, {"target": "memory", "text": "Run db migrations before tests"})
+        self.queue_up("s1", None, {"target": "memory", "text": "Use uv"}, {"target": "memory", "text": "Use uv for venvs"})
         self.apply()
-        learn.write_journal("backend", {"session": "s0", "journal": ["Noted: run db migrations before tests, always",
-                                                                      "Debugged the db connection pool", "Dropped the old db"]})
-        self.assertEqual(self.cli("forget", "db"), 0, self.err)
-        folder = learn.journal_dir("backend")
-        text = "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder)))
-        self.assertNotIn("migrations", text)
-        self.assertIn("- Debugged the db connection pool", text)
-        self.assertIn("- Dropped the old db", text)
+        learn.write_journal("backend", {"session": "s0", "journal": ["Started the dev server with use uvicorn app:main"]})
+        learn.write_journal("backend", {"session": "s2", "journal": ["Use uv for venvs", "use uv"]})
+        self.assertEqual(self.cli("forget", "Use uv"), 0, self.err)
+        text = self.journal_text("backend")
+        self.assertIn("- Started the dev server with use uvicorn app:main", text)
+        self.assertIn("- Use uv for venvs", text)
+        self.assertNotIn("- use uv\n", text)
 
     def test_a_damaged_undo_record_stops_the_undo(self):
         # undoing an older extraction in place of the damaged newest one would keep the newest change

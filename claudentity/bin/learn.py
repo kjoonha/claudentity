@@ -2035,11 +2035,23 @@ def cmd_why(args):
     return 0
 
 
+def journal_fact(line):
+    """A journal line as `forget` compares it with a fact: its bullet aside, spaces collapsed, case and a closing
+    full stop ignored, cut where write_journal cuts a line."""
+    flat = " ".join(BULLET.sub("", line.strip()).split())[:JOURNAL_LINE]
+    return flat.rstrip(".").lower()
+
+
 def forget_journal(identity, pieces):
-    """Drop the journal lines of identity `identity` that hold, whole, any of `pieces` (the removed line: case and spacing ignored), and an entry
-    left with no line: a forgotten fact must not stay findable in an older entry."""
-    needles = [" ".join(x.split()).lower() for x in pieces if isinstance(x, str) and x.strip()]
-    folder = journal_dir(identity)
+    """Drop the journal lines that are any of `pieces` (the removed text: see journal_fact), and an entry left with
+    no line, in identity `identity`'s journal and in the shared and unbound journals `claudentity recall` reads too:
+    a forgotten fact must not stay findable there. A line that only holds the text (a piece of a longer line) stays."""
+    needles = set(journal_fact(x) for x in pieces if isinstance(x, str) and x.strip())
+    for folder in sorted(set(journal_dir(x) for x in (identity, SHARED, None))):
+        forget_in_journal(folder, needles)
+
+
+def forget_in_journal(folder, needles):
     try:
         names = sorted(n for n in os.listdir(folder) if re.match(r"^\d{4}-\d{2}\.md$", n))
     except OSError:
@@ -2059,7 +2071,7 @@ def forget_journal(identity, pieces):
         out, changed = [], False
         for b in blocks:
             keep = [l for l in b if not (not l.startswith("## ") and not JOURNAL_AT.match(l.strip())
-                                         and any(x in " ".join(l.split()).lower() for x in needles))]
+                                         and l.strip() and journal_fact(l) in needles)]
             if len(keep) != len(b):
                 changed = True
                 if not any(l.strip() and not l.startswith("## ") and not JOURNAL_AT.match(l.strip()) for l in keep):
