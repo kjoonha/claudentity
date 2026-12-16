@@ -133,13 +133,10 @@ class TestIdsHold(IdBase):
         self.assertEqual(errors, [])
         self.assertEqual(len(set(got)), 1)
 
-    def test_until_the_move_to_ids_is_done_a_new_id_is_made_from_the_name(self):
+    def test_a_new_id_is_random_even_while_state_json_is_there(self):
         os.makedirs(core.identity_wiki_path("web"))
-        core.write_json_atomic(core.state_path(), {"identities": {}})
-        self.assertEqual(core.folder_id(core.identity_wiki_path("web")), hashlib.sha1(b"web").hexdigest()[:12])
-        os.remove(core.state_path())
-        os.makedirs(core.identity_wiki_path("api"))
-        self.assertNotEqual(core.folder_id(core.identity_wiki_path("api")), hashlib.sha1(b"api").hexdigest()[:12])
+        core.write_json_atomic(core.state_path(), {"identities": {"web": {}}})
+        self.assertNotEqual(core.folder_id(core.identity_wiki_path("web")), hashlib.sha1(b"web").hexdigest()[:12])
 
     def test_an_id_file_still_being_written_is_waited_for(self):
         folder = core.identity_wiki_path("web")
@@ -335,17 +332,30 @@ class TestMigration(IdBase):
         if os.path.exists(tried):
             os.utime(tried, (time.time() - 61, time.time() - 61))
 
+    def held(self):
+        import migrate
+        return mock.patch.object(migrate.identity, "rename_when_free", side_effect=PermissionError("held open"))
+
+    def pending(self):
+        """A main-era home whose move to ids was left undone (a journal folder held open)."""
+        self.main_era_home()
+        with self.held():
+            self.assertEqual(self.cli("identity", "list"), 1)
+        self.assertIn("claudentity is updating its data", self.err)
+        self.state_kept()
+
     def test_a_migration_cut_short_is_reported_and_finished_by_a_later_command(self):
         import migrate
         self.main_era_home()
         with mock.patch.object(migrate, "rewrite_records", side_effect=OSError("cut short")) as rewrite:
-            self.assertEqual(self.cli("identity", "list"), 0, self.err)  # the command runs all the same
+            self.assertEqual(self.cli("identity", "list"), 1)
             self.assertIn("cut short", self.err)
             self.state_kept()
-            self.assertEqual(self.cli("learned"), 0, self.err)  # within the minute: not tried again
+            self.assertEqual(self.cli("learned"), 1)  # within the minute: not tried again, still said
+            self.assertIn("cut short", self.err)
             self.assertEqual(rewrite.call_count, 1)
             self.a_minute_later()
-            self.assertEqual(self.cli("learned"), 0, self.err)  # again cut short: no harm in the done steps
+            self.assertEqual(self.cli("learned"), 1)  # again cut short: no harm in the done steps
             self.assertEqual(rewrite.call_count, 2)
         ident = self.id_of("backend")
         self.assertTrue(os.path.isdir(learn.journal_dir(ident)))  # steps 1 and 2 were done
@@ -353,23 +363,25 @@ class TestMigration(IdBase):
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
         self.check_migrated()
 
-    def hook_start(self, sid):
+    def hook(self, event, sid="s1", **extra):
         old = sys.stdin
-        sys.stdin = io.StringIO(json.dumps({"session_id": sid, "transcript_path": self.transcript, "source": "startup"}))
+        sys.stdin = io.StringIO(json.dumps(dict({"session_id": sid, "transcript_path": self.transcript,
+                                                 "source": "startup"}, **extra)))
         try:
-            return self.cli("hook", "session-start")
+            return self.cli("hook", event)
         finally:
             sys.stdin = old
 
+    def hook_start(self, sid):
+        return self.hook("session-start", sid)
+
     def test_a_held_journal_is_tried_once_by_a_hook_waited_for_by_a_command_and_left_for_later(self):
-        import migrate
         self.main_era_home()
-        held = mock.patch.object(migrate.identity, "rename_when_free", side_effect=PermissionError("held open"))
-        with held as rename:
+        with self.held() as rename:
             self.assertEqual(self.hook_start("s1"), 0, self.err)
             self.assertEqual([c[0][2] for c in rename.call_args_list], [0])  # a hook never waits
             self.a_minute_later()
-            self.assertEqual(self.cli("identity", "list"), 0, self.err)
+            self.assertEqual(self.cli("identity", "list"), 1)
             self.assertGreater(rename.call_args_list[-1][0][2], 0)  # a command the user runs waits a little
         self.state_kept()
         self.assertTrue(any("held open" in e.get("text", "") for e in core.read_feedback()))
@@ -377,10 +389,68 @@ class TestMigration(IdBase):
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
         self.check_migrated()
 
+    def test_while_the_move_is_pending_claudentity_does_no_normal_work(self):
+        self.pending()
+        with self.held():
+            self.assertEqual(self.hook_start("s1"), 0, self.err)
+            said = json.loads(self.out)
+            self.assertNotIn("hookSpecificOutput", said)  # no snapshot, no roster
+            self.assertIn("claudentity is updating its data", said["systemMessage"])
+            self.assertEqual(len(said["systemMessage"].splitlines()), 1)
+            for event in ("prompt", "stop", "session-end"):
+                with mock.patch.object(basic, "spawn_extract") as spawn:
+                    self.assertEqual(self.hook(event, prompt="hi"), 0, self.err)
+                self.assertEqual(self.out.strip(), "")
+                spawn.assert_not_called()
+            for args in (["forget", "x"], ["undo"], ["rules", "add", "No force push"], ["be", "backend", "--session", "s1"],
+                         ["learn", "extract", "--session", "s1"], ["recall", "importer"]):
+                self.assertEqual(self.cli(*args), 1, args)
+                self.assertIn("claudentity is updating its data", self.err)
+        self.assertFalse(os.path.exists(learn.queue_dir()))  # nothing was extracted
+        self.assertFalse(os.path.exists(learn.journal_dir(self.id_of("backend"))))
+
+    def test_the_curator_keeps_its_queue_while_the_move_is_pending(self):
+        self.pending()
+        import migrate
+        ident = migrate.name_id("backend")
+        os.makedirs(learn.queue_dir(), exist_ok=True)
+        with io.open(os.path.join(learn.queue_dir(), "20261216T000000-s1.json"), "w", encoding="utf-8") as f:
+            json.dump({"session": "s1", "identity": None, "items": [{"target": "memory", "text": "Use uv"}],
+                       "journal": ["Pinned the clock"]}, f)
+        with self.held():
+            self.assertEqual(self.cli("learn", "apply"), 1)
+        self.assertEqual(os.listdir(learn.queue_dir()), ["20261216T000000-s1.json"])
+        self.assertFalse(os.path.exists(learn.journal_dir(ident)))  # the held journal is not passed by
+        self.a_minute_later()
+        self.assertEqual(self.cli("learn", "apply"), 0, self.err)  # the move first, then the queue
+        self.assertFalse(os.path.exists(core.state_path()))
+        self.assertIn("Use uv", self.memory("backend"))
+        text = "".join(io.open(os.path.join(learn.journal_dir(ident), n), encoding="utf-8").read()
+                       for n in os.listdir(learn.journal_dir(ident)))
+        self.assertIn("Moved the backend importer", text)
+        self.assertIn("Pinned the clock", text)  # both in the one journal
+        self.assertFalse(os.path.exists(learn.journal_dir("backend")))
+
+    def test_remove_and_add_wait_for_the_move(self):
+        self.pending()
+        with self.held():
+            for args in (["identity", "remove", "backend"], ["identity", "add", "backend", "--about", "x"]):
+                self.assertEqual(self.cli(*args), 1, args)
+        self.assertEqual(os.listdir(os.path.join(self.home, "wiki", "identities")), ["backend"])
+
+    def test_a_journal_under_both_name_and_id_leaves_the_move_unfinished(self):
+        import migrate
+        self.main_era_home()
+        learn.write_journal(migrate.name_id("backend"), {"session": "s7", "journal": ["Written meanwhile"]})
+        self.assertEqual(self.cli("identity", "list"), 1)
+        self.assertIn(learn.journal_dir("backend"), self.err)
+        self.state_kept()
+        self.assertTrue(os.path.isdir(learn.journal_dir("backend")))
+
     def test_a_wiki_that_is_not_there_changes_nothing(self):
         self.main_era_home()
         shutil.rmtree(os.path.join(self.home, "wiki"))  # wiki_path not mounted, or not cloned yet
-        self.assertEqual(self.cli("identity", "list"), 0, self.err)
+        self.assertEqual(self.cli("identity", "list"), 1)
         self.assertIn("identities", self.err)
         self.assertIn("state.json", self.err)  # it may be renamed by hand
         self.state_kept()

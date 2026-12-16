@@ -1,7 +1,6 @@
 """claudentity's core: paths and config, the identities (their folders and ids), the locks, the wikis' folders and
 snapshot, the feedback log and timed commands, and the command line."""
 import errno
-import hashlib
 import io
 import json
 import os
@@ -294,19 +293,11 @@ def new_identity(name):
 ID_WAIT = 1.0  # seconds a reader waits for an .id that is there but empty (a writer without links is filling it)
 
 
-def name_id(name):
-    """The id a folder named `name` gets while a home from before ids is moved over (migrate.py): made from the name,
-    so every machine that shares the wiki gives the folder the same id."""
-    return hashlib.sha1(name.encode("utf-8")).hexdigest()[:12]
-
-
-def folder_id(folder):
-    """The id in `folder`'s .id. When there is none, a new one is written first: whole into a file of its own, then
-    linked into place, which never replaces an .id another process put there first, so every reader agrees. It is
-    random, but made from the folder's name (name_id) while state.json says the move to ids is not done."""
+def folder_id(folder, new=None):
+    """The id in `folder`'s .id. When there is none, `new` (or a random id) is written first: whole into a file of its
+    own, then linked into place, which never replaces an .id another process put there first, so every reader agrees."""
     path = os.path.join(folder, ID_FILE)
     if not os.path.exists(path):
-        new = name_id(os.path.basename(os.path.normpath(folder))) if os.path.exists(state_path()) else None
         fd, tmp = tempfile.mkstemp(prefix=ID_FILE + ".", dir=folder)
         try:
             with os.fdopen(fd, "w") as f:
@@ -558,18 +549,22 @@ def kill_tree(p):
 # ---------------------------------------------------------------- the command line
 
 MIGRATE_WAIT = 5  # seconds a command the user runs waits for Windows to let go of a journal folder it moves
+UPDATING = "claudentity is updating its data (moving to identity ids)"
 
 
 def migrate_once(wait=MIGRATE_WAIT):
-    """A home from before identity ids (it has state.json) is moved over to ids (migrate.py). What is left undone is
-    said on stderr and in the feedback log, and the command goes on: a later one tries again. Hooks and the work they
-    start in the background pass `wait` 0: they never wait for a folder."""
-    if os.path.exists(state_path()):
-        import migrate
-        left = migrate.run(wait)
-        if left:
-            log_feedback("cli", left)
-            sys.stderr.write("claudentity: %s\n" % left)
+    """A home from before identity ids (it has state.json) is moved over to ids (migrate.py) before anything else.
+    None when it is done; else what is left undone, said from UPDATING: until then claudentity does no normal work.
+    Hooks and the work they start in the background pass `wait` 0: they never wait for a folder."""
+    if not os.path.exists(state_path()):
+        return None
+    import migrate
+    left = migrate.run(wait)
+    if left:
+        log_feedback("cli", left)
+    if not os.path.exists(state_path()):
+        return None
+    return "%s: %s" % (UPDATING, left or migrate.last_left() or "another process is at it")
 
 
 def build_parser():
@@ -596,7 +591,9 @@ def main(argv):
     CURRENT_COMMAND[:] = [cmd]
     try:
         if args.command != "hook":  # a hook does it in its own guard: a hook never breaks a session
-            migrate_once(0 if args.command == "learn" else MIGRATE_WAIT)  # `learn`: started by hooks
+            pending = migrate_once(0 if args.command == "learn" else MIGRATE_WAIT)  # `learn`: started by hooks
+            if pending:
+                return fail(pending)  # nothing else runs on records half moved over
         return args.func(args)
     except StateError as e:
         return fail(str(e))

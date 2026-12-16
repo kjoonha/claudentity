@@ -3,12 +3,15 @@ records named the identities, which state.json listed. Run while state.json is t
 records lock, until it is done; then state.json becomes state.json.pre-ids.
 
 - It needs the identity folders: with no `<wiki_path>/identities/` (not mounted, or not cloned yet) nothing changes.
-- Every identity folder gets the id its name gives (core.name_id, which folder_id uses while state.json is there), so
-  machines that share the wiki through git agree. Ids made after the move are random.
+- The folders of the identities state.json lists get the id their name gives (name_id), so machines that share the
+  wiki through git agree. Any other folder gets a random id, as after the move.
+- Until it is done claudentity does nothing else (core.migrate_once): no hook, curator or command works on records
+  half moved over.
 - A record naming a name with no folder (an identity removed or renamed before ids) stays as it is. An undo record of
   no identity is the shared wiki's.
 - Each step checks what is already done. One that fails (Windows holding a journal folder open) is said and left for
   a later command; a failed run is not tried again within RETRY_EVERY seconds."""
+import hashlib
 import io
 import json
 import os
@@ -25,6 +28,16 @@ TRIED = "migrate.tried"  # in the home: its time is the last run that was left u
 RETRY_EVERY = 60
 
 
+def name_id(name):
+    """The id the move gives the folder of identity `name`."""
+    return hashlib.sha1(name.encode("utf-8")).hexdigest()[:12]
+
+
+def last_left():
+    """What the last run left undone, or None."""
+    return core.user_json(os.path.join(core.claudentity_home(), TRIED)).get("left")
+
+
 def run(wait):
     """Move the home over; None when it is done (or not tried now), else what is left, to say. `wait`: seconds a
     journal move waits for Windows to let go of a folder (0 in hooks and the background work they start)."""
@@ -37,7 +50,7 @@ def run(wait):
             return None  # another process moved it over meanwhile
         left = steps(wait)
         if left:
-            core.write_json_atomic(tried, {"time": core.wiki.stamp(time.time())})
+            core.write_json_atomic(tried, {"time": core.wiki.stamp(time.time()), "left": left})
             return ("moving this home over to identity ids is not finished (claudentity tries again on a later command): "
                     "%s" % left)
         os.replace(path, os.path.join(core.claudentity_home(), PRE_IDS))  # done: kept, but never read again
@@ -52,15 +65,26 @@ def steps(wait):
     if not os.path.isdir(root):
         return ("there is no identity folder %s (is config.json's wiki_path there, or not cloned yet?). To leave the "
                 "records of the identities as they are, rename %s to %s" % (root, core.state_path(), PRE_IDS))
-    ids = core.identities()  # 1. every identity folder gets its id
+    state = core.read_json(core.state_path(), None)
+    listed = state.get("identities") if isinstance(state, dict) else None
+    for name in sorted(listed) if isinstance(listed, dict) else []:  # 1. the listed identities' ids, by name
+        folder = core.identity_wiki_path(name)
+        if not core.identity_name_problem(name) and os.path.isdir(folder):
+            core.folder_id(folder, name_id(name))
+    ids = core.identities()  # any other folder: a random id
     problems = []
     for name, ident in sorted(ids.items()):  # 2. journal/<name>/ becomes journal/<id>/
         old, new = learn.journal_dir(name), learn.journal_dir(ident)
-        if os.path.isdir(old) and not os.path.exists(new):
-            try:
-                identity.rename_when_free(old, new, wait)
-            except OSError as e:
-                problems.append("journal of %s not moved: %s" % (name, e))
+        if not os.path.isdir(old):
+            continue
+        if os.path.exists(new):
+            problems.append("%s and %s are both there: move the files of the first into the second (a month in both: "
+                            "append it), then delete the first" % (old, new))
+            continue
+        try:
+            identity.rename_when_free(old, new, wait)
+        except OSError as e:
+            problems.append("journal of %s not moved: %s" % (name, e))
     try:  # 3. the records name the id
         rewrite_records(ids)
     except Exception as e:  # noqa: BLE001 - said; a later command tries again
