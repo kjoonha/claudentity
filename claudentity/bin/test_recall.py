@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 import os
 import sys
-import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -84,15 +83,13 @@ class Lex(unittest.TestCase):
     def test_nothing_matches(self):
         self.assertEqual(recall.Lexical().fit(self.docs()).rank("zzz qqq", 3), [])
 
-    def test_speed_1000_docs(self):
+    def test_1000_docs(self):
+        # how long it takes is measured in the bench (eval.py latency: recall_ms), not here: a clock fails a loaded machine
         D = recall.Doc
         docs = [D(str(i), "p", "line %d about topic%d with helper_%d and path src/mod%d/file.py" % (i, i % 37, i, i % 50), "p%d.md when x" % (i % 30))
                 for i in range(1000)]
-        t0 = time.time()
-        s = recall.Lexical().fit(docs)
-        r = s.rank("topic5 helper_77 src/mod7/file.py", 10)
-        self.assertLess(time.time() - t0, 1.0)  # 150 to 300 ms on a quiet machine; slack for a loaded one (0.59 s seen)
-        self.assertTrue(r)
+        r = recall.Lexical().fit(docs).rank("topic5 helper_77 src/mod7/file.py", 10)
+        self.assertEqual(docs[r[0][0]].text, "line 77 about topic3 with helper_77 and path src/mod27/file.py")
 
 
 if __name__ == "__main__":

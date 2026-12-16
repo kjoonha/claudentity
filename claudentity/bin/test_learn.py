@@ -1279,14 +1279,11 @@ class TestHooks(LearnBase):
         old = sys.stdin
         sys.stdin = io.StringIO(json.dumps(dict({"session_id": sid, "transcript_path": self.transcript}, **extra)))
         try:
-            with mock.patch.object(basic, "spawn_extract") as spawn:
-                start = time.time()
+            with mock.patch.object(basic, "spawn_extract") as spawn:  # how long a hook takes: eval.py latency
                 code = self.cli("hook", event)
-                took = time.time() - start
         finally:
             sys.stdin = old
         self.assertEqual(code, 0, self.err)
-        self.assertLess(took, 1.0)
         return spawn
 
     def test_pre_compact_and_session_end_spawn_the_extractor_once(self):
