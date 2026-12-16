@@ -554,7 +554,7 @@ UPDATING = "claudentity is updating its data (moving to identity ids)"
 
 def migrate_once(wait=MIGRATE_WAIT):
     """A home from before identity ids (it has state.json) is moved over to ids (migrate.py) before anything else.
-    None when it is done; else what is left undone, said from UPDATING: until then claudentity does no normal work.
+    None when it is done; else what is left undone, what to do first: until then claudentity does no normal work.
     Hooks and the work they start in the background pass `wait` 0: they never wait for a folder."""
     if not os.path.exists(state_path()):
         return None
@@ -564,7 +564,7 @@ def migrate_once(wait=MIGRATE_WAIT):
         log_feedback("cli", left)
     if not os.path.exists(state_path()):
         return None
-    return "%s: %s" % (UPDATING, left or migrate.last_left() or "another process is at it")
+    return left or migrate.last_left() or "Wait a moment: another claudentity process is moving it"
 
 
 def build_parser():
@@ -593,7 +593,7 @@ def main(argv):
         if args.command != "hook":  # a hook does it in its own guard: a hook never breaks a session
             pending = migrate_once(0 if args.command == "learn" else MIGRATE_WAIT)  # `learn`: started by hooks
             if pending:
-                return fail(pending)  # nothing else runs on records half moved over
+                return fail("%s. %s: nothing else runs until then" % (pending, UPDATING))
         return args.func(args)
     except StateError as e:
         return fail(str(e))

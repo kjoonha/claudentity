@@ -457,6 +457,28 @@ class TestMigration(IdBase):
         self.assertTrue(os.path.isdir(learn.journal_dir("backend")))
         self.assertEqual([r["identity"] for r in self.learned()][:2], ["backend", "gone"])
 
+    def test_a_wiki_that_is_not_there_says_what_to_do_first_at_session_start(self):
+        self.main_era_home()
+        shutil.rmtree(os.path.join(self.home, "wiki"))
+        self.assertEqual(self.hook_start("s1"), 0, self.err)
+        said = json.loads(self.out)["systemMessage"]
+        self.assertTrue(said.startswith("Make "), said)
+        self.assertIn(core.state_path(), said)
+        self.assertIn("state.json.pre-ids", said)  # whole: the action is never cut
+
+    def test_no_wiki_and_no_records_of_the_listed_identities_finishes_the_move(self):
+        core.write_json_atomic(core.state_path(), {"identities": {"draft": {}}})  # listed, never used
+        basic.touch_session("s1", identity=None, transcript=self.transcript)
+        self.assertFalse(os.path.exists(core.identities_root()))
+        self.assertEqual(self.cli("identity", "list"), 0, self.err)
+        self.assertFalse(os.path.exists(core.state_path()))
+        self.assertTrue(os.path.exists(os.path.join(self.home, "state.json.pre-ids")))
+
+    def test_no_wiki_and_an_empty_state_finishes_the_move(self):
+        core.write_json_atomic(core.state_path(), {"identities": {}})
+        self.assertEqual(self.cli("learned"), 0, self.err)
+        self.assertFalse(os.path.exists(core.state_path()))
+
     def test_an_undo_record_that_does_not_parse_is_left_as_it_is(self):
         self.main_era_home()
         broken = os.path.join(learn.undo_dir(), "0000000000002-s3.json")

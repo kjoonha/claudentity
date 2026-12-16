@@ -418,7 +418,8 @@ def cmd_hook(args):
         pending = core.migrate_once(0)
         if pending:  # nothing else runs on records half moved over; a session start says so in one line
             if args.event == "session-start":
-                print(json.dumps({"systemMessage": " ".join(pending.split())[:300]}, ensure_ascii=False))
+                print(json.dumps({"systemMessage": "%s (%s; it is off until then)" % (" ".join(pending.split()), core.UPDATING)},
+                                 ensure_ascii=False))
             return 0
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else None
         if args.event == "prompt":  # every prompt of every session: the cheap checks first, in there
