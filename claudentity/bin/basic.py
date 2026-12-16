@@ -53,7 +53,25 @@ def bind_session(session, identity):
     import learn  # imports this module: not at the top
     rec = touch_session(session, identity=identity)
     write_seen(session, learn.learned_size())
+    drop_old_seen()
     return rec
+
+
+def drop_old_seen(now=None):
+    """Remove the .seen markers of sessions gone for SEEN_DAYS (one file per session ever bound otherwise stays).
+    A session that comes back later starts again at the log's end."""
+    end = (time.time() if now is None else now) - SEEN_DAYS * 86400
+    try:
+        names = [n for n in os.listdir(sessions_dir()) if n.endswith(".seen")]
+    except OSError:
+        return
+    for n in names:
+        path = os.path.join(sessions_dir(), n)
+        try:
+            if os.path.getmtime(path) < end:
+                os.remove(path)
+        except OSError:
+            pass
 
 
 def set_transcript(session, path):
@@ -253,6 +271,7 @@ def grown_enough(session):
 
 
 PROMPT_FACTS = 10  # the newest facts one prompt carries
+SEEN_DAYS = 30  # a session's .seen marker not written for this long goes when another session binds
 
 
 def seen_path(session):

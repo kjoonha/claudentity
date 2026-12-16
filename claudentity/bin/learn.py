@@ -460,8 +460,8 @@ def run_model(prompt, session=None):
     if isinstance(env_json, dict):  # a call that ran was billed, whatever its answer is
         try:
             add_cost(session, max(0.0, float(env_json.get("total_cost_usd") or 0)))
-        except (TypeError, ValueError):
-            pass
+        except (TypeError, ValueError, IOError, OSError, core.StateError) as e:  # the answer is kept all the same
+            note("cost of %s not recorded: %s" % (session, e))
     if not isinstance(env_json, dict) or env_json.get("is_error"):
         raise RuntimeError("claude -p failed: %s" % first_line(out))
     return parse_answer(env_json.get("result"))
@@ -1029,28 +1029,44 @@ def take_notice(session):
     except (IOError, OSError):
         return ""
 
+COST_LOG_MAX = 256 * 1024  # bytes of cost.log kept (thousands of days at the daily cap's pace); its older half goes
+
+
+def cost_path():
+    return os.path.join(learn_dir(), "cost.log")
+
+
 def add_cost(session, cost):
-    """One line in learn/cost.log: what an extraction's model call cost."""
+    """One line in learn/cost.log: what an extraction's model call cost. Over COST_LOG_MAX, only its newer half stays."""
     if not cost:
         return
     os.makedirs(learn_dir(), exist_ok=True)
-    with io.open(os.path.join(learn_dir(), "cost.log"), "a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps({"time": core.wiki.stamp(), "session": session, "cost": cost}) + u"\n")
+    with core.locked("cost", 10):  # an append of another extractor must not fall between the trim's read and write
+        with io.open(cost_path(), "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"time": core.wiki.stamp(), "session": session, "cost": cost}) + u"\n")
+        if os.path.getsize(cost_path()) > COST_LOG_MAX:
+            with io.open(cost_path(), "rb") as f:
+                f.seek(-(COST_LOG_MAX // 2), os.SEEK_END)
+                tail = f.read()
+            files.write_text_atomic(cost_path(), tail[tail.find(b"\n") + 1:])
 
 
 def cost_today():
+    """What today's extractions cost: the log's end only (today is at its end; it is bounded anyway)."""
     today, total = time.strftime("%Y-%m-%d"), 0.0
     try:
-        with io.open(os.path.join(learn_dir(), "cost.log"), encoding="utf-8") as f:
-            for l in f:
-                try:
-                    r = json.loads(l)
-                    if same_local_day(r.get("time"), today):
-                        total += float(r.get("cost") or 0)
-                except (ValueError, TypeError, AttributeError):
-                    continue
+        with io.open(cost_path(), "rb") as f:
+            f.seek(max(0, os.fstat(f.fileno()).st_size - COST_LOG_MAX))
+            data = f.read()
     except (IOError, OSError):
-        pass
+        return 0.0
+    for l in data.split(b"\n"):
+        try:
+            r = json.loads(l.decode("utf-8"))
+            if same_local_day(r.get("time"), today):
+                total += float(r.get("cost") or 0)
+        except (ValueError, TypeError, AttributeError):
+            continue
     return round(total, 4)
 
 

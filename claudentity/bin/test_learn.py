@@ -1008,6 +1008,22 @@ class TestTrust(LearnBase):
         self.assertEqual(self.cli("learned", "--session", sid, "--json"), 0, self.err)
         return json.loads(self.out)["cost"]
 
+    def test_the_cost_log_is_bounded_and_read_from_its_end(self):
+        os.makedirs(learn.learn_dir(), exist_ok=True)
+        path = os.path.join(learn.learn_dir(), "cost.log")
+        old = json.dumps({"time": "2020-01-01T00:00:00Z", "session": "x", "cost": 0.01}) + "\n"
+        with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(old * (learn.COST_LOG_MAX // len(old) + 10))
+        learn.add_cost("s1", 0.25)
+        self.assertLessEqual(os.path.getsize(path), learn.COST_LOG_MAX)
+        self.assertAlmostEqual(learn.cost_today(), 0.25)
+        with mock.patch.object(learn, "COST_LOG_MAX", 4 * len(old)):  # what is read: today's end of it
+            with io.open(path, "rb") as f:
+                head = f.read(len(old))
+            with io.open(path, "wb") as f:
+                f.write(b"{torn" + head * 50 + json.dumps({"time": core.wiki.stamp(), "cost": 0.5}).encode() + b"\n")
+            self.assertAlmostEqual(learn.cost_today(), 0.5)
+
     def test_the_extractors_cost_is_recorded_and_summed_for_today(self):
         self.add_identity("backend", "the API")
         self.append(line("user", "run the tests"), line("assistant", "ok"))
@@ -1491,6 +1507,17 @@ class TestSharedLearning(LearnBase):
         text = self.prompt("s3")
         self.assertIn("- learned after s3 was bound", text)
         self.assertNotIn("old fact", text)
+
+    def test_binding_clears_the_seen_markers_of_long_gone_sessions(self):
+        self.add_identity("backend", "the API")
+        basic.write_seen("gone", 5)
+        basic.write_seen("recent", 5)
+        long_ago = time.time() - (basic.SEEN_DAYS + 1) * 86400
+        os.utime(basic.seen_path("gone"), (long_ago, long_ago))
+        self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0, self.err)
+        self.assertIsNone(basic.read_seen("gone"))
+        self.assertEqual(basic.read_seen("recent"), 5)
+        self.assertIsNotNone(basic.read_seen("s1"))
 
     def test_prompt_shows_a_removal_apart_from_the_facts(self):
         self.add_identity("backend", "the API")
