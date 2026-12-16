@@ -11,8 +11,8 @@ An identity is a name with its own soul (what it is for) and memory (what it has
 Do what `$ARGUMENTS` asks, in the user's language:
 
 - `list`: run `$CLAUDENTITY identity list` and show each identity in one line: name, soul, memory size, its newest learned line.
-- `rename <old> <new>`: `$CLAUDENTITY identity rename <old> <new>`. Sessions bound to it and its learned lines follow it. Say what changed.
-- `remove <name>`: confirm first in one `AskUserQuestion` (its soul and memory size in the question; "Keep it" first). On yes: `$CLAUDENTITY identity remove <name>`. Its wiki is kept aside, not deleted: say where (`wiki_kept_at`).
+- `rename <old> <new>`: `$CLAUDENTITY identity rename <old> <new>`. Only its wiki folder is renamed: its sessions, learned lines, journal and `undo` stay its own. Say what changed.
+- `remove <name>`: confirm first in one `AskUserQuestion` (its soul and memory size in the question; "Keep it" first). On yes: `$CLAUDENTITY identity remove <name>`. Its wiki is kept aside, not deleted: say where (`wiki_kept_at`), and that moving that folder back to its name brings the identity back whole, while a new identity of the name starts empty.
 - `about <name> <soul>`: `$CLAUDENTITY identity soul <name> --about "<soul>"` (at most 200 characters, the user's words).
 - Anything else is what the identity is for (none given: ask in one line):
   1. Run `$CLAUDENTITY identity list`. An identity that looks like it (by name, soul, memory or learned lines): ask in one `AskUserQuestion` popup, with the identity's soul and memory size in the question. Options: "Use <identity> as it is" (recommended), "Rename it to <suggested name> and update its soul", "Create a new identity". Rename: `$CLAUDENTITY identity rename <old> <new>`, then `$CLAUDENTITY identity soul <new> --about "<soul>"`.
