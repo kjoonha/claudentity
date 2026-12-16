@@ -32,8 +32,6 @@ USER_ENTRIES = [
     "Ask before deleting files or branches",
     "The user reads diffs, not summaries: show the diff for non-trivial changes",
 ]
-CAP_MEMORY = 2200
-CAP_PAGE = 6000
 
 
 def _w(path, text):

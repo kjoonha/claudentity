@@ -3,8 +3,6 @@
 run_model (claude -p, cost to learn/cost.log) -> apply_entry; the wiki diff is what was kept, the answer what was proposed."""
 import copy
 import glob
-import io
-import json
 import os
 
 import common

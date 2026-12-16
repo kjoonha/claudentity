@@ -462,7 +462,6 @@ class TestSidecarReads(Base):
 
     def test_a_read_error_is_not_a_missing_file_and_nothing_is_written_over(self):
         self.add("- a fact worth keeping here")
-        wiki.pin(self.wiki, "x.md", True) if False else None
         before = wiki._read(self.meta())
         for code in (errno.EACCES, errno.EIO, errno.ESTALE if hasattr(errno, "ESTALE") else errno.EIO):
             with self.failing(code):

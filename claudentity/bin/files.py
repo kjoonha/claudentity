@@ -18,7 +18,7 @@ def replace_file(src, dst):
 def write_text_atomic(path, text, fsync=False, private=False):
     """Write `text` (str, or bytes as they are) to `path` whole or not at all: through a temporary file beside it
     (named with the pid: two processes may write the same file), its folder made when missing. `fsync`: on disk
-    before the swap. `private`: owner-only (write_private)."""
+    before the swap. `private`: owner-only."""
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder)
@@ -36,13 +36,6 @@ def write_text_atomic(path, text, fsync=False, private=False):
             f.flush()
             os.fsync(f.fileno())
     replace_file(tmp, path)
-
-
-def write_private(path, text):
-    """Write a file only its owner can read: it may hold the user's env tokens. Whole or not at all, like every
-    other write: claude reads these settings as it starts, and must never find one empty.
-    Windows ignores the mode; the user's profile folder already guards it there."""
-    write_text_atomic(path, text, private=True)
 
 
 READ_TRIES = 4

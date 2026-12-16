@@ -148,7 +148,6 @@ class Model(object):
     def __init__(self, folder):
         import onnxruntime as ort
         from tokenizers import Tokenizer
-        t0 = time.time()
         self.tok = Tokenizer.from_file(os.path.join(folder, "tokenizer.json"))
         self.tok.enable_truncation(max_length=MAX_TOKENS)
         pad = self.tok.token_to_id("<pad>")
@@ -160,7 +159,6 @@ class Model(object):
         self.session = ort.InferenceSession(os.path.join(folder, "model.onnx"), sess_options=opts,
                                             providers=["CPUExecutionProvider"])
         self.inputs = [i.name for i in self.session.get_inputs()]
-        self.load_seconds = time.time() - t0
 
     def encode(self, texts):
         import numpy as np

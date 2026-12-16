@@ -65,77 +65,6 @@ def plain_repo(dest):
     return copy_template("plain_repo", build, dest)
 
 
-def _objects(repo):
-    root = os.path.join(repo, ".git", "objects")
-    found = set()
-    for d, _, names in os.walk(root):
-        for n in names:
-            found.add(os.path.relpath(os.path.join(d, n), root))
-    return found
-
-
-def _head_commit(repo):
-    """The commit HEAD points at, read from the files (no git process); None when unsure."""
-    git = os.path.join(repo, ".git")
-    try:
-        with open(os.path.join(git, "HEAD")) as f:
-            head = f.read().strip()
-        if not head.startswith("ref: "):
-            return head
-        with open(os.path.join(git, head[5:])) as f:
-            return f.read().strip()
-    except (IOError, OSError):
-        return None
-
-
-_branch_commits = {}
-
-
-def add_branch_commit(test, repo, branch, files, msg):
-    """New branch `branch` in `repo` (a Base.git_repo copy, HEAD on its first commit): one
-    commit with `files` ({name: text}) on top of HEAD, the checkout left as it was. Does
-    what `checkout -b`, write, `add -A`, `commit`, `checkout -` does, but builds the commit
-    once per process and copies its objects in."""
-    key = (branch, tuple(sorted(files.items())), msg)
-    made = _branch_commits.get(key)
-    if made is None:
-        tpl = plain_repo(os.path.join(_template_root(), "b%d" % len(_branch_commits)))
-        before = _objects(tpl)
-        _git(tpl, "checkout", "-q", "-b", branch)
-        for name, text in files.items():
-            with io.open(os.path.join(tpl, name), "w", encoding="utf-8", newline="\n") as f:
-                f.write(text)
-        _git(tpl, "add", "-A")
-        _git(tpl, "commit", "-q", "-m", msg)
-        made = {"commit": _git(tpl, "rev-parse", "HEAD"), "dir": tpl, "objects": sorted(_objects(tpl) - before)}
-        _git(tpl, "checkout", "-q", "-")
-        made["base"] = _head_commit(tpl)
-        _branch_commits[key] = made
-    plain = (_head_commit(repo) == made["base"] and os.listdir(repo) == [".git"]
-             and not os.path.exists(os.path.join(repo, ".git", "refs", "heads", branch)))
-    if not plain:  # not an untouched copy (a file `add -A` would take, another first commit): the long way
-        test.git(repo, "checkout", "-q", "-b", branch)
-        for name, text in files.items():
-            with io.open(os.path.join(repo, name), "w", encoding="utf-8", newline="\n") as f:
-                f.write(text)
-        test.git(repo, "add", "-A")
-        test.git(repo, "commit", "-q", "-m", msg)
-        test.git(repo, "checkout", "-q", "-")
-        return
-    src, dst = os.path.join(made["dir"], ".git", "objects"), os.path.join(repo, ".git", "objects")
-    for rel in made["objects"]:
-        target = os.path.join(dst, rel)
-        if not os.path.exists(target):
-            if not os.path.isdir(os.path.dirname(target)):
-                os.makedirs(os.path.dirname(target))
-            shutil.copy2(os.path.join(src, rel), target)
-    ref = os.path.join(repo, ".git", "refs", "heads", *branch.split("/"))
-    if not os.path.isdir(os.path.dirname(ref)):
-        os.makedirs(os.path.dirname(ref))
-    with open(ref, "w") as f:
-        f.write(made["commit"] + "\n")
-
-
 def read_text(path):
     """A file's text as UTF-8, closed at once (a bare open() leaks it and reads in the locale's encoding)."""
     with io.open(path, encoding="utf-8") as f:
@@ -224,15 +153,6 @@ class Base(unittest.TestCase):
         subprocess.check_call(
             ["git", "-c", "user.name=t", "-c", "user.email=t@t"] + list(args),
             cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    def git_repo(self, name):
-        """A repository with one empty commit (built once per process, copied per test)."""
-        return plain_repo(self.path(name))
-
-    def git_worktree(self, repo, name):
-        p = self.path(name)
-        self.git(repo, "worktree", "add", "-q", p, "-b", "wt")
-        return p
 
     def cli(self, *args):
         import core

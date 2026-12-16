@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """1b: does the session open the right page? Model metric (one `claude -p --tools ""` per arm and prompt, through
 learn.run_model) and the lexical reference (no model)."""
-import json
 import os
 import re
 import threading
