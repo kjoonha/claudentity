@@ -900,6 +900,11 @@ class TestTrust(LearnBase):
         self.assertEqual(self.cli("undo", "--identity", "backend"), 1)
         self.assertIn("Old fact kept", self.memory("backend"))
 
+    def learned_now(self):
+        self.assertEqual(self.cli("learned", "--session", "s1", "--json"), 0, self.err)
+        out = json.loads(self.out)
+        return [(r["text"], r.get("action")) for r in out["lines"]], out["today"]
+
     def journal_text(self, identity):
         folder = learn.journal_dir(identity)
         return "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder)))
@@ -940,6 +945,15 @@ class TestTrust(LearnBase):
         self.assertIn("- Started the dev server with use uvicorn app:main", text)
         self.assertIn("- Use uv for venvs", text)
         self.assertNotIn("- use uv\n", text)
+
+    def test_a_curator_removal_takes_the_fact_out_of_the_learned_lists(self):
+        self.soul_page()
+        self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"},
+                      {"target": "memory", "text": "Kept fact"})
+        self.apply()
+        self.queue_up("s1", None, {"target": "memory", "remove": "Deploys go through staging"})
+        self.apply()
+        self.assertEqual(self.learned_now(), ([("Kept fact", None), ("removed: Deploys go through staging", "remove")], 1))
 
     def test_a_damaged_undo_record_stops_the_undo(self):
         # undoing an older extraction in place of the damaged newest one would keep the newest change
@@ -1195,11 +1209,6 @@ class TestTrustFixes(TestTrust):
         self.assertIn("First", self.memory("backend"))
         self.assertNotIn("Second", self.memory("backend"))
 
-    def learned_now(self):
-        self.assertEqual(self.cli("learned", "--session", "s1", "--json"), 0, self.err)
-        out = json.loads(self.out)
-        return [(r["text"], r.get("action")) for r in out["lines"]], out["today"]
-
     def test_a_forgotten_fact_leaves_the_learned_lists_and_the_count(self):
         # seen: the open line still listed a forgotten fact with its X, and clicking it said "could not forget that"
         self.soul_page()
@@ -1286,8 +1295,7 @@ class TestHooks(LearnBase):
         self.assertIn("ruff", mem)
         last = self.learned()[-1]
         self.assertEqual((last["action"], last["text"]), ("remove", "removed: Run the tests with make test"))
-        self.assertEqual(learn.newest_learned(3)["backend"],
-                         ["Run the tests with make test", "Lint with ruff before a commit"])
+        self.assertEqual(learn.newest_learned(3)["backend"], ["Lint with ruff before a commit"])  # the removed one is gone
 
     def test_removals_are_capped_and_a_page_without_lines_is_archived(self):
         self.add_identity("backend", "the API")

@@ -1138,7 +1138,7 @@ def apply_entry(entry):
                     if newer:
                         raise core.wiki.WikiError("it was said before the line it would remove (%s, said %s)"
                                                   % (newer[0][:80], newer[1]))
-                    gone = remove_item(folder, item)
+                    gone = remove_item(folder, item, extra)
                     done = item["target"]
                 else:
                     done = apply_item(identity, item, extra, item_info(entry, item, repo))
@@ -1163,7 +1163,7 @@ def apply_entry(entry):
                         row["forget"] = extra["_line"]
                     if extra.get("_key"):  # the line's record in the wiki's .meta.json (`claudentity why`)
                         row["key"] = extra["_key"]
-                    if extra.get("_gone") and not removing:  # the lines it replaced leave the learned lists
+                    if extra.get("_gone"):  # the lines it replaced or removed leave the learned lists
                         row["replaces"] = extra["_gone"]
                     if removing:  # the text says it, for the learned line and the sessions that show only text
                         row.update(action="remove", text="removed: " + " ".join(gone.split()))
