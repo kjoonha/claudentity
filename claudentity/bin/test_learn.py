@@ -530,7 +530,7 @@ class TestCurator(LearnBase):
         self.assertIn("SHOP_ENV=test", mem)
 
     def test_a_replaced_entry_leaves_the_learned_lists(self):
-        # seen in a drill: the board listed the old and the new text of one fact, and today counted two
+        # seen in a drill: `claudentity learned` listed the old and the new text of one fact, and today counted two
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
         self.queue_up("s1", None, {"target": "memory", "text": "Tests run with pytest -q in api/"})
@@ -543,7 +543,6 @@ class TestCurator(LearnBase):
         self.assertEqual(rows[1]["replaces"], [rows[0]["key"]])
         new = "Tests run with SHOP_ENV=test pytest -q in api/"
         self.assertEqual(learn.newest_learned(3)["backend"], [new])
-        self.assertEqual(learn.learned_today("backend"), 1)
         self.assertEqual(self.cli("learned", "--identity", "backend", "--json"), 0, self.err)
         out = json.loads(self.out)
         self.assertEqual(([r["text"] for r in out["lines"]], out["today"]), ([new], 1))
@@ -1553,7 +1552,6 @@ class TestSharedLearning(LearnBase):
         self.assertEqual(out["memory"]["chars"], len(core.wiki._read(core.wiki.memory_path(
             core.identity_wiki_path("backend"), "memory")) or ""))
         self.assertIs(out["statusline"], True)
-        self.assertEqual(learn.learned_today("backend"), 2)
         self.assertEqual([r["text"] for r in out["lines"]], ["old", "one", "two"])
         self.assertEqual(self.cli("learned", "--identity", "backend", "--since", "2021-01-01", "--limit", "1", "--json"), 0)
         self.assertEqual([r["text"] for r in json.loads(self.out)["lines"]], ["two"])

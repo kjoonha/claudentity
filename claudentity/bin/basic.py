@@ -429,7 +429,6 @@ def cmd_hook(args):
                 spawn_extract(session)
             return 0
         set_transcript(session, data.get("transcript_path"))
-        import learn  # imports this module: not at the top
         text = start_context(session, str(data.get("source") or ""), state)
         if text:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",

@@ -439,28 +439,6 @@ def memory_add(wiki, target, text, label, dup_ok=False, now=None):
     return _save_memory(wiki, target, lines, lines + ["- " + entry], label, "added: " + entry, now)
 
 
-def memory_move(wiki, src, dst, entries, label, now=None):
-    """Move `entries` (each one entry's whole text) from `src` to the end of `dst`: dst is written first and src
-    after, so a failure between them leaves an entry in both files, never in neither. Refused over dst's cap."""
-    want = set(" ".join(e.split()) for e in entries)
-    old_src, old_dst = _lines(wiki, src), _lines(wiki, dst)
-    have = set(" ".join(e.split()) for _, e in _rows(old_dst))
-    add = []
-    for e in entries:
-        flat = " ".join(e.split())
-        if flat not in have:
-            have.add(flat)
-            add.append("- " + flat)
-    new_src = [l for l in old_src if not (l.startswith("- ") and " ".join(l[2:].split()) in want)]
-    text = "".join(l + "\n" for l in old_dst + add)
-    cap = CAPS.get(dst)
-    if cap and len(text) > cap:
-        raise over_memory(dst, len(text), [e for _, e in _rows(old_dst)])
-    _write(memory_path(wiki, dst), text)
-    _write(memory_path(wiki, src), "".join(l + "\n" for l in new_src))
-    log(wiki, label, "%s.md -> %s.md: %s" % (src, dst, "; ".join(sorted(want))), now)
-
-
 def memory_patch(wiki, target, old, text, label, dup_ok=False, now=None):
     lines = _lines(wiki, target)
     rows = _rows(lines)
@@ -730,10 +708,7 @@ def _marked(folder, rel, text, marks):
     return "\n".join(out)
 
 
-IDENTITY_INDEX_LINES = 40  # of each identity's index.md identity_wikis_block shows by default
-
-
-def identity_wikis_block(identities, limit=IDENTITY_INDEX_LINES):
+def identity_wikis_block(identities, limit):
     """A view of other identities' wikis: per identity its soul line and its page index, so a session knows
     which identity knows what and opens a page only when it needs it. `identities`: (name, wiki folder) pairs; `limit`:
     the index lines shown per identity."""
@@ -864,15 +839,3 @@ def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, ru
             size += len(l) + 1
         parts.append(_block("Verify first (their files changed since claudentity learned them)", "\n".join(lines)))
     return "\n".join(parts)
-
-
-def seal(path, text):
-    """Put `text` (a snapshot) at the end of the file at `path`, in place of the snapshot it holds."""
-    old = _read(path)
-    if old is None:
-        return False
-    lines = old.split("\n")
-    cut = next((i for i, l in enumerate(lines) if l.rstrip() == SNAPSHOT_HEAD), None)
-    body = "\n".join(lines[:cut]) if cut is not None else old
-    _write(path, body.rstrip("\n") + "\n\n" + text.rstrip("\n") + "\n")
-    return True

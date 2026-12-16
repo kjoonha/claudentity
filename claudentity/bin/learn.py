@@ -1843,13 +1843,6 @@ def memory_use(identity):
     return {"chars": len(text), "cap": core.wiki.RULES_CHARS}
 
 
-def learned_today(identity):
-    """How many facts identity `identity` learned today (local day), removals left out."""
-    today = time.strftime("%Y-%m-%d")
-    return len([r for r in live_learned(read_learned()[0]) if r.get("identity") == identity and r.get("action") != "remove"
-                and same_local_day(r.get("time"), today)])
-
-
 def cmd_learned(args):
     identity = args.identity
     unbound = False
