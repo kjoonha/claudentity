@@ -415,7 +415,7 @@ def cmd_hook(args):
         session = data.get("session_id")
         if not isinstance(session, str) or not session:
             return 0
-        core.migrate_once()
+        core.migrate_once(0)
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else None
         if args.event == "prompt":  # every prompt of every session: the cheap checks first, in there
             prompt_context(session)

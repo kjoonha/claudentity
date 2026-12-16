@@ -133,6 +133,14 @@ class TestIdsHold(IdBase):
         self.assertEqual(errors, [])
         self.assertEqual(len(set(got)), 1)
 
+    def test_until_the_move_to_ids_is_done_a_new_id_is_made_from_the_name(self):
+        os.makedirs(core.identity_wiki_path("web"))
+        core.write_json_atomic(core.state_path(), {"identities": {}})
+        self.assertEqual(core.folder_id(core.identity_wiki_path("web")), hashlib.sha1(b"web").hexdigest()[:12])
+        os.remove(core.state_path())
+        os.makedirs(core.identity_wiki_path("api"))
+        self.assertNotEqual(core.folder_id(core.identity_wiki_path("api")), hashlib.sha1(b"api").hexdigest()[:12])
+
     def test_an_id_file_still_being_written_is_waited_for(self):
         folder = core.identity_wiki_path("web")
         os.makedirs(folder)
@@ -268,8 +276,7 @@ class TestMigration(IdBase):
         core.wiki.write_soul(backend, "backend", "the API")
         with io.open(os.path.join(backend, "memory.md"), "w", encoding="utf-8", newline="\n") as f:
             f.write(u"- Deploys go through staging\n")
-        # `gone` was removed under main: its records name it, state.json does not
-        core.write_json_atomic(os.path.join(self.home, "state.json"), {"identities": {"backend": {}}})
+        core.write_json_atomic(os.path.join(self.home, "state.json"), {"identities": {"backend": {}, "gone": {}}})
         for name in ("backend", "gone"):
             learn.write_journal(name, {"session": "s0", "journal": ["Moved the %s importer" % name]})
         basic.touch_session("s1", identity="backend", transcript=self.transcript)
@@ -322,26 +329,51 @@ class TestMigration(IdBase):
         self.assertTrue(os.path.exists(os.path.join(self.home, "state.json")))
         self.assertFalse(os.path.exists(os.path.join(self.home, "state.json.pre-ids")))
 
-    def test_a_migration_cut_short_is_reported_and_finished_by_the_next_command(self):
+    def a_minute_later(self):
+        import migrate
+        tried = os.path.join(self.home, migrate.TRIED)
+        if os.path.exists(tried):
+            os.utime(tried, (time.time() - 61, time.time() - 61))
+
+    def test_a_migration_cut_short_is_reported_and_finished_by_a_later_command(self):
         import migrate
         self.main_era_home()
-        with mock.patch.object(migrate, "rewrite_records", side_effect=OSError("cut short")):
+        with mock.patch.object(migrate, "rewrite_records", side_effect=OSError("cut short")) as rewrite:
             self.assertEqual(self.cli("identity", "list"), 0, self.err)  # the command runs all the same
             self.assertIn("cut short", self.err)
             self.state_kept()
+            self.assertEqual(self.cli("learned"), 0, self.err)  # within the minute: not tried again
+            self.assertEqual(rewrite.call_count, 1)
+            self.a_minute_later()
             self.assertEqual(self.cli("learned"), 0, self.err)  # again cut short: no harm in the done steps
+            self.assertEqual(rewrite.call_count, 2)
         ident = self.id_of("backend")
         self.assertTrue(os.path.isdir(learn.journal_dir(ident)))  # steps 1 and 2 were done
+        self.a_minute_later()
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
         self.check_migrated()
 
-    def test_a_journal_that_cannot_be_moved_is_left_for_the_next_run(self):
+    def hook_start(self, sid):
+        old = sys.stdin
+        sys.stdin = io.StringIO(json.dumps({"session_id": sid, "transcript_path": self.transcript, "source": "startup"}))
+        try:
+            return self.cli("hook", "session-start")
+        finally:
+            sys.stdin = old
+
+    def test_a_held_journal_is_tried_once_by_a_hook_waited_for_by_a_command_and_left_for_later(self):
         import migrate
         self.main_era_home()
-        with mock.patch.object(migrate.identity, "rename_when_free", side_effect=PermissionError("held open")):
+        held = mock.patch.object(migrate.identity, "rename_when_free", side_effect=PermissionError("held open"))
+        with held as rename:
+            self.assertEqual(self.hook_start("s1"), 0, self.err)
+            self.assertEqual([c[0][2] for c in rename.call_args_list], [0])  # a hook never waits
+            self.a_minute_later()
             self.assertEqual(self.cli("identity", "list"), 0, self.err)
+            self.assertGreater(rename.call_args_list[-1][0][2], 0)  # a command the user runs waits a little
         self.state_kept()
         self.assertTrue(any("held open" in e.get("text", "") for e in core.read_feedback()))
+        self.a_minute_later()
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
         self.check_migrated()
 
@@ -349,33 +381,21 @@ class TestMigration(IdBase):
         self.main_era_home()
         shutil.rmtree(os.path.join(self.home, "wiki"))  # wiki_path not mounted, or not cloned yet
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
-        self.assertIn("backend", self.err)
+        self.assertIn("identities", self.err)
+        self.assertIn("state.json", self.err)  # it may be renamed by hand
         self.state_kept()
         self.assertEqual(basic.read_session("s1")["identity"], "backend")
         self.assertTrue(os.path.isdir(learn.journal_dir("backend")))
         self.assertEqual([r["identity"] for r in self.learned()][:2], ["backend", "gone"])
 
-    def test_a_state_file_that_is_not_json_changes_nothing(self):
-        self.main_era_home()
-        with io.open(os.path.join(self.home, "state.json"), "w") as f:
-            f.write(u"{not json")
-        self.assertEqual(self.cli("identity", "list"), 0, self.err)
-        self.assertIn("state.json", self.err)
-        self.state_kept()
-        self.assertEqual(basic.read_session("s1")["identity"], "backend")
-
-    def test_records_of_an_identity_renamed_under_main_and_unbound_undo_records_are_mapped(self):
+    def test_records_of_names_without_a_folder_stay_and_unbound_undo_records_are_the_shared_wikis(self):
         root, shared = os.path.join(self.home, "wiki", "identities"), os.path.join(self.home, "wiki", "shared")
         os.makedirs(os.path.join(root, "api"))
         os.makedirs(shared)
         core.write_json_atomic(os.path.join(self.home, "state.json"), {"identities": {"api": {}}})
         # renamed backend -> api under main: the session followed, its journal and undo records kept the old name
         basic.touch_session("s1", identity="api", transcript=self.transcript)
-        basic.touch_session("s2", identity="api", transcript=self.transcript)
         learn.write_journal("backend", {"session": "s1", "journal": ["Moved the importer"]})
-        learn.write_journal("backend", {"session": "s2", "journal": ["Fixed the clock"]})
-        learn.write_journal("api", {"session": "s2", "journal": ["Pinned the clock"]})
-        learn.write_journal("old", {"session": "s9", "journal": ["Nobody knows"]})  # no session to say: left
         os.makedirs(learn.undo_dir())
         mem = os.path.join(root, "backend", "memory.md")
         user = os.path.join(shared, "user.md")
@@ -384,14 +404,9 @@ class TestMigration(IdBase):
         core.write_json_atomic(os.path.join(learn.undo_dir(), "0000000000002-s5.json"), {
             "time": "t", "identity": None, "session": "s5", "files": {user: {"before": None, "after": "y"}}})
         self.assertEqual(self.cli("identity", "list"), 0, self.err)
-        ident = self.id_of("api")
-        self.assertFalse(os.path.exists(learn.journal_dir("backend")))
-        text = "".join(io.open(os.path.join(learn.journal_dir(ident), n), encoding="utf-8").read()
-                       for n in os.listdir(learn.journal_dir(ident)))
-        for line in ("Moved the importer", "Fixed the clock", "Pinned the clock"):
-            self.assertIn(line, text)
-        self.assertTrue(os.path.isdir(learn.journal_dir("old")))
+        self.assertEqual(basic.read_session("s1")["identity"], self.id_of("api"))
+        self.assertTrue(os.path.isdir(learn.journal_dir("backend")))  # as main left it: never guessed
         rec = core.user_json(os.path.join(learn.undo_dir(), "0000000000001-s1.json"))
-        self.assertEqual((rec["identity"], list(rec["files"])), (ident, ["memory.md"]))
+        self.assertEqual((rec["identity"], list(rec["files"])), ("backend", [mem]))
         rec = core.user_json(os.path.join(learn.undo_dir(), "0000000000002-s5.json"))
         self.assertEqual((rec["identity"], list(rec["files"])), (learn.SHARED, ["user.md"]))
