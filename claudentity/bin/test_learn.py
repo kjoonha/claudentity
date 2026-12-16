@@ -955,6 +955,20 @@ class TestTrust(LearnBase):
         self.apply()
         self.assertEqual(self.learned_now(), ([("Kept fact", None), ("removed: Deploys go through staging", "remove")], 1))
 
+    def test_an_undone_removal_shows_the_fact_again(self):
+        self.soul_page()
+        self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"},
+                      {"target": "memory", "text": "Kept fact"})
+        self.apply()
+        self.queue_up("s1", None, {"target": "memory", "remove": "Deploys go through staging"})
+        self.apply()
+        self.assertEqual(self.learned_now()[1], 1)
+        self.assertEqual(self.cli("undo"), 0, self.err)
+        self.assertIn("Deploys go through staging", self.memory("backend"))
+        lines, today = self.learned_now()
+        self.assertEqual(([t for t, a in lines if a is None], today), (["Deploys go through staging", "Kept fact"], 2))
+        self.assertEqual(learn.newest_learned(3)["backend"], ["Deploys go through staging", "Kept fact"])
+
     def test_a_damaged_undo_record_stops_the_undo(self):
         # undoing an older extraction in place of the damaged newest one would keep the newest change
         self.soul_page()

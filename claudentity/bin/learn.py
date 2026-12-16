@@ -1823,16 +1823,24 @@ def live_learned(lines):
     """learned.log lines without those a later line took back: one fact the wiki changed shows once, as it is now,
     and a forgotten or undone one not at all. A later line's `replaces` (a fact it replaced, or a forget's: the keys
     in the wiki `wiki` names, else in its identity's) hides the lines of those keys; an undo's `undoes` ([wiki, key]
-    pairs) hides the lines it took back, and what those had replaced shows again (the undo put it back)."""
-    replaced, undone, out = set(), set(), []
+    pairs) hides the lines it took back, and what those had replaced shows again (the undo put it back); its
+    `restores` (the pairs of the lines it put back) cancels the older `replaces` that had taken them out (an undone
+    removal: the removal row has no key of its own to undo)."""
+    replaced, undone, restored, out = set(), set(), set(), []
     for r in reversed(lines):
         mine = (r.get("identity"), r.get("key"))
         if r.get("key") and mine in undone:
             continue
         if not (r.get("key") and mine in replaced):
             out.append(r)
-        replaced.update((r.get("wiki") or r.get("identity"), k) for k in (r.get("replaces") or []))
+        for k in r.get("replaces") or []:
+            pair = (r.get("wiki") or r.get("identity"), k)
+            if pair in restored:
+                restored.discard(pair)  # this removal was undone
+            else:
+                replaced.add(pair)
         undone.update(tuple(p) for p in (r.get("undoes") or []) if isinstance(p, list) and len(p) == 2)
+        restored.update(tuple(p) for p in (r.get("restores") or []) if isinstance(p, list) and len(p) == 2)
     return out[::-1]
 
 
@@ -1985,7 +1993,9 @@ def cmd_undo(args):
         core.wiki.log(wiki_folder(identity, "memory"), "undo", "undid what was learned at %s (%d files)" % (rec["time"], len(rec["files"])))
         log_removed(identity, rec.get("session"), "; ".join(rec.get("facts") or []) or "what was learned at " + rec["time"],
                     undoes=[[wiki_owner(identity, folder), k] for folder, d in sorted((rec.get("meta") or {}).items())
-                            for k in d.get("added") or []])
+                            for k in d.get("added") or []],
+                    restores=[[wiki_owner(identity, folder), k] for folder, d in sorted((rec.get("meta") or {}).items())
+                              for k in sorted(set(d.get("removed") or {}) - set(d.get("added") or []))])
     print(json.dumps({"identity": identity, "undone": rec["time"], "files": len(rec["files"])}))
     return 0
 
