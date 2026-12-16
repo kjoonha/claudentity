@@ -417,6 +417,19 @@ class TestExtract(LearnBase):
         self.assertIn("tool: Bash pytest -q -> error: 1 failed", text)
         self.assertIn("user: forget that we use uv", text)  # said in plain words: the extractor judges it
 
+    def test_only_the_claudentity_parts_of_a_compound_command_are_left_out(self):
+        def condensed(cmd):
+            return "\n".join(learn.condense([line("assistant", [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                                                 "input": {"command": cmd}}])]))
+        self.assertEqual(condensed('pytest -q && sh "/p/bin/claudentity" recall x'), "tool: Bash pytest -q")
+        self.assertEqual(condensed("cd /p/bin && ./claudentity forget 'Use uv'"), "tool: Bash cd /p/bin")
+        self.assertEqual(condensed('claudentity forget "Use uv"; make test'), "tool: Bash make test")
+        self.assertEqual(condensed("claudentity forget x || true"), "tool: Bash true")
+        self.assertEqual(condensed('& "C:\\Py\\python.exe" "C:\\p\\bin\\claudentity.py" undo'), "")
+        self.assertEqual(condensed("claudentity undo"), "")
+        for kept in ("cat /p/bin/claudentity.py", "grep -n forget /p/bin/claudentity", "git log -- claudentity"):
+            self.assertEqual(condensed(kept), "tool: Bash " + kept)
+
 
 class TestCurator(LearnBase):
     def queue_up(self, sid, identity, *items):

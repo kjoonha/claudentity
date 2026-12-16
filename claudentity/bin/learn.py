@@ -208,21 +208,64 @@ def private_spans(raw_lines):
     return spans
 
 
-# a tool call that runs claudentity itself: `sh <plugin>/bin/claudentity ...` or `<python> <plugin>/bin/claudentity.py ...`
-OWN_COMMAND = re.compile(r"""(?:^|[\s"'])\S*bin/claudentity(?:\.py)?["']?(?:\s|$)""")
+SHELLS = ("sh", "bash", "zsh", "dash", "py", "python", "python3")  # run a script: the program is the next word
 
 
-def own_command(block):
-    """Whether tool call `block` runs claudentity (forget, undo, rules, be, ...): the extractor never sees it or its
-    output, so a fact the user had claudentity forget is not read back from the command that forgot it."""
-    args = block.get("input") if isinstance(block.get("input"), dict) else {}
-    return isinstance(args.get("command"), str) and bool(OWN_COMMAND.search(args["command"].replace("\\", "/")))
+def command_parts(command):
+    """[(separator before it, part)] of a shell command split at the `&&`, `||` and `;` outside quotes."""
+    parts, sep, cur, quote, i = [], "", "", None, 0
+    while i < len(command):
+        c = command[i]
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif command.startswith(("&&", "||"), i) or c == ";":
+            parts.append((sep, cur))
+            sep = command[i:i + (1 if c == ";" else 2)]
+            cur, i = "", i + len(sep)
+            continue
+        cur += c
+        i += 1
+    return parts + [(sep, cur)]
+
+
+def runs_claudentity(part):
+    """Whether one simple command runs claudentity: `claudentity ...`, `./claudentity ...`, `<path>/bin/claudentity`,
+    or a shell or python running `.../claudentity` or `.../claudentity.py` (PowerShell's `&` first is allowed).
+    Reading the files (`cat .../claudentity.py`) is not running them."""
+    import shlex
+    flat = part.replace("\\", "/")
+    try:
+        words = shlex.split(flat)
+    except ValueError:
+        words = flat.split()
+    words = [w for w in words if w != "&" and not re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)][:2]
+
+    def name(word):
+        return word.rstrip("/").rsplit("/", 1)[-1].lower()
+    if not words:
+        return False
+    program = re.sub(r"\.exe$", "", name(words[0]))
+    if program == "claudentity":
+        return True
+    return (program in SHELLS or re.match(r"^python3(\.\d+)?$", program)) and len(words) > 1 \
+        and name(words[1]) in ("claudentity", "claudentity.py")
+
+
+def without_claudentity(command):
+    """`command` without its parts that run claudentity (forget, undo, rules, be, ...), so the extractor never reads a
+    fact back from the command that forgot it; None when nothing else is left."""
+    kept = [(sep, part.strip()) for sep, part in command_parts(command) if part.strip() and not runs_claudentity(part)]
+    if not kept:
+        return None
+    return " ".join([kept[0][1]] + ["%s %s" % (sep, part) for sep, part in kept[1:]])
 
 
 def condense(raw_lines, hidden=()):
     """The transcript's JSONL lines as short text: user and assistant text, one line per tool
-    call (with the first line of its error), no tool output, and nothing of the calls that run claudentity itself
-    (own_command). What the user wrapped in <private> is blanked wherever it comes back (the assistant repeating
+    call (with the first line of its error), no tool output, and nothing of the commands that run claudentity itself
+    (without_claudentity: a call that only runs it is left out with its error). What the user wrapped in <private> is blanked wherever it comes back (the assistant repeating
     it, a command quoting it), as is every text in `hidden` (the private texts of the transcript's earlier part)."""
     spans = sorted(set(hidden) | private_spans(raw_lines), key=len, reverse=True)
     out, calls = [], {}
@@ -244,7 +287,13 @@ def condense(raw_lines, hidden=()):
                 text = unshared(b["text"]).strip()
                 if text and not text.startswith("<system-reminder"):
                     out.append("%s: %s" % (kind, text[:LINE_CHARS]))
-            elif b.get("type") == "tool_use" and not own_command(b):
+            elif b.get("type") == "tool_use":
+                args = b.get("input") if isinstance(b.get("input"), dict) else {}
+                if isinstance(args.get("command"), str):
+                    rest = without_claudentity(args["command"])
+                    if rest is None:
+                        continue
+                    b = dict(b, input=dict(args, command=rest))
                 calls[b.get("id")] = len(out)
                 out.append(tool_line(b))
             elif b.get("type") == "tool_result" and b.get("is_error") and b.get("tool_use_id") in calls:
