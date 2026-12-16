@@ -112,18 +112,27 @@ a journal line says which facts it rests on, and forget follows those links, nev
   written, or a tag that is not 8 hex characters, is dropped. Tags are kept in the journal file and never shown to a
   session: recall prints journal lines without them.
 - **forget** (the command, the mod's ✕ and an extractor's removal) removes the line as before, then every journal line
-  tagged with its tag, in the identity's, the shared and the unbound journals. Exact tag match only; the old matching
-  of equal text is gone.
+  tagged with its tag, in the identity's, the shared and the unbound journals; a user.md fact, which every identity
+  is shown, in every journal. The tags of the wordings it replaced (learned.log's `replaces`, as far back as it
+  goes) count too. An untagged line (written before tags) goes only when it is the fact whole (bullet, spaces, case
+  and a closing full stop aside); no piece of a line is ever enough.
+- **What carries no tag.** Only memory.md and user.md entries are shown with tags. Page lines and rules are left
+  untagged: a page line is a step or a detail, a rule is the user's own; forgetting one still takes the journal
+  lines tagged with it (a page written in the same answer can be labelled) and the untagged lines equal to it.
+- **A label on a fact already held** (the wiki has that line) gets the held line's tag.
 - **Older, untagged journal lines.** The command then prints the journal lines recall finds for the removed text as
   candidates, each with a ref (`j:` and 10 hex characters of the line, its file and its entry). The forget command's
   text tells the calling Claude to remove the ones that state the forgotten fact with `forget --journal <ref> ...` and
   to tell the user what it removed.
 - **Forgotten list.** Per identity (by id, and `shared` for user.md lines): text, tag and time of each forgotten line,
-  in `learn/forgotten.json`. The extractor prompt gets the bound identity's and the shared list: "the user asked to
-  forget these; never write them, or the same fact in other words, to memory or the journal". recall leaves out
-  journal lines tagged with a forgotten tag.
+  in `learn/forgotten.json`. The extractor prompt gets the bound identity's and the shared list, newest first, at
+  most 50 with the identity's own newest 25 always among them: "the user asked to forget these; never write them,
+  or the same fact in other words, to memory or the journal". recall leaves out journal lines tagged with a
+  forgotten tag. A line written to a wiki again (the curator, `wiki memory add`, `rules add`, an import) comes off
+  the list: the user taught it again.
 - **Undo.** A forget writes an undo record like an extraction's: the wiki file before and after, the journal lines it
-  removed (file, entry stamp, place) and the tags it put on the forgotten list. `undo` puts the line and the journal
+  removed (file; the entry's heading, stamp, and place among entries alike; the line's place) and the tags it put on
+  the forgotten list. Journal stamps are kept to the millisecond. `undo` puts the line and the journal
   lines back and takes the tags off the list. `forget --journal` adds its lines to the identity's newest undo record
   when that is the forget's, so one undo takes back both. An extraction's removals go into that extraction's record.
 - recall and learned print one warning line when two identity folders share an id.
