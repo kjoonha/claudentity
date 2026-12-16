@@ -187,8 +187,16 @@ def cmd_be(args):
 
 
 def start_context(session, source, ids=None):
-    """The text a session starts with, or None. A session bound to a removed identity starts as an unbound one."""
+    """The text a session starts with, or None. A session bound to a removed identity starts as an unbound one. Folders
+    that share an id are said in one line at the end."""
     ids = core.identities() if ids is None else ids
+    problems = core.id_problems()
+    text = start_text(session, source, ids)
+    return text + "\n\nclaudentity: %s." % "; ".join(problems) if problems else text
+
+
+def start_text(session, source, ids):
+    """start_context's text, without the id problems."""
     rec = read_session(session) or {}
     bound = core.identity_name(rec.get("identity"), ids)
     rows = roster(ids)

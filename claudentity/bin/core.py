@@ -329,29 +329,41 @@ def folder_id(folder, new=None):
 def identities(strict=False):
     """{name: id} of the identities: the folders under `<wiki_path>/identities/` named by the name rule (a removed
     one, `<name>.removed-<time>`, is not). A folder without an id gets one. Two folders with one id (one was copied):
-    which one is the identity is not guessed. `strict` (the `identity` commands) raises a StateError naming both;
-    otherwise both are left out and the feedback log says so, and the other identities keep working."""
+    which one is the identity is not guessed. `strict` (the `identity` commands and the curator) raises a StateError
+    naming both; otherwise both are left out and the feedback log says so, and the other identities keep working."""
+    out, problems = scan_identities()
+    if problems and strict:
+        raise StateError(problems[0])
+    for problem in problems:
+        log_feedback("cli", problem + "; until then they are left out")
+    return out
+
+
+def id_problems():
+    """What is wrong with the identities' ids (folders that share one), for a session to say."""
+    return scan_identities()[1]
+
+
+def scan_identities():
+    """({name: id} of the identities, [the folders that share an id, said]): see identities."""
     root = identities_root()
     try:
         names = sorted(os.listdir(root))
     except OSError:
-        return {}
+        return {}, []
     by_id = {}
     for name in names:
         folder = os.path.join(root, name)
         if not identity_name_problem(name) and os.path.isdir(folder):
             by_id.setdefault(folder_id(folder), []).append(name)
-    out = {}
+    out, problems = {}, []
     for ident, found in sorted(by_id.items()):
         if len(found) == 1:
             out[found[0]] = ident
-            continue
-        problem = ("identity folders %s hold the same id (in %s; one was copied): delete the copy's %s and it gets an id "
-                   "of its own" % (" and ".join(found), ID_FILE, ID_FILE))
-        if strict:
-            raise StateError(problem)
-        log_feedback("cli", problem + "; until then they are left out")
-    return out
+        else:
+            problems.append("identity folders %s hold the same id (in %s; one was copied): delete the copy's %s and "
+                            "it gets an id of its own" % (" and ".join(found), ID_FILE, ID_FILE))
+    return out, problems
 
 
 def identity_name(ident, ids=None):

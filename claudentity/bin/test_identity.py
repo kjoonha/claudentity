@@ -95,7 +95,7 @@ class TestIds(IdBase):
 
 
 class TestIdsHold(IdBase):
-    def test_a_duplicated_id_stops_identity_commands_but_hooks_and_the_curator_skip_only_its_folders(self):
+    def test_a_duplicated_id_stops_identity_commands_and_holds_the_curator_while_sessions_go_on(self):
         self.add_identity("backend", "the API")
         self.add_identity("design", "the web UI")
         shutil.copytree(core.identity_wiki_path("backend"), core.identity_wiki_path("backend-copy"))
@@ -103,10 +103,17 @@ class TestIdsHold(IdBase):
         self.assertIn("backend-copy", self.err)
         self.assertEqual(sorted(core.identities()), ["design"])  # the rest keeps working
         self.bind("s1", identity="design")
-        self.assertIn("working as the identity design", self.start_text("s1"))
+        text = self.start_text("s1")
+        self.assertIn("working as the identity design", text)
+        said = [l for l in text.splitlines() if "backend-copy" in l]
+        self.assertEqual(len(said), 1)
+        self.assertIn("backend", said[0])
         self.learn_into("s1", {"target": "memory", "text": "Buttons are 44px high"})
+        self.assertNotIn("Buttons are 44px high", self.memory("design"))  # held, not dropped
+        self.assertEqual(len(os.listdir(learn.queue_dir())), 1)
+        os.remove(os.path.join(core.identity_wiki_path("backend-copy"), ".id"))
+        self.assertEqual(self.cli("learn", "apply"), 0, self.err)
         self.assertIn("Buttons are 44px high", self.memory("design"))
-        self.assertTrue(any("backend-copy" in e.get("text", "") for e in core.read_feedback()))
 
     def test_two_processes_reading_a_new_folder_agree_on_its_id(self):
         folder = core.identity_wiki_path("web")

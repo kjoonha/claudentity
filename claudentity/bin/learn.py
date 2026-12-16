@@ -1180,7 +1180,7 @@ def lines_now(folders):
 def apply_entry(entry):
     use_lock()
     with core.locked():
-        ids = core.identities()
+        ids = core.identities(strict=True)  # two folders with one id: the queue file waits until one is fixed
         known = set(ids)
         identity = choose_identity(ids, entry)  # its name: the folder cannot move while the records lock is held
         ident = ids[identity] if identity else None
