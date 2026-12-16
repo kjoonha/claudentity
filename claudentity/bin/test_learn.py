@@ -1,6 +1,7 @@
 """Learning: the extractor (with a fake claude), the curator, and the hooks that start them."""
 import io
 import json
+import re
 import shutil
 import subprocess
 import os
@@ -924,43 +925,6 @@ class TestTrust(LearnBase):
         folder = learn.journal_dir(core.identities().get(identity, identity))  # an identity's name: its id
         return "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder)))
 
-    def test_forget_also_drops_the_fact_from_the_journal(self):
-        self.soul_page()
-        self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"})
-        self.apply()
-        learn.write_journal(self.id("backend"), {"session": "s0", "journal": ["Deploys go through staging", "Fixed the importer"]},
-                            now=time.time() - 86400 * 40)
-        learn.write_journal(self.id("backend"), {"session": "s9", "journal": ["deploys  go through Staging."]})
-        learn.write_journal(self.id("backend"), {"session": "s7", "journal": ["Learned that Deploys go through staging first"]})
-        learn.write_journal("other", {"session": "s8", "journal": ["Deploys go through staging"]})
-        learn.write_journal(None, {"session": "s6", "journal": ["Deploys go through staging", "Read the logs"]})
-        learn.write_journal(learn.SHARED, {"session": "s5", "journal": ["Deploys go through staging"]})
-        self.assertEqual(self.cli("forget", "Deploys go through staging", "--identity", "backend"), 0, self.err)
-        text = self.journal_text("backend")
-        self.assertIn("- Fixed the importer", text)
-        self.assertNotIn("session s9", text)  # an entry left with no line goes whole
-        self.assertNotIn("- Deploys go through staging\n", text)
-        self.assertIn("- Learned that Deploys go through staging first", text)  # a line that only holds it is another line
-        self.assertIn("Deploys go through staging", self.journal_text("other"))  # another identity's journal is its own
-        self.assertNotIn("Deploys", self.journal_text(None))  # the unbound and shared journals: recall reads them too
-        self.assertIn("- Read the logs", self.journal_text(None))
-        self.assertNotIn("Deploys", self.journal_text(learn.SHARED))
-        self.assertEqual(self.cli("recall", "deploys", "staging", "--identity", "backend", "--json"), 0, self.err)
-        self.assertEqual([h["text"] for h in json.loads(self.out)["hits"]], ["- Learned that Deploys go through staging first"])
-
-    def test_forget_with_a_short_piece_drops_only_journal_lines_that_are_the_fact(self):
-        # seen: forget "Use uv" took "Started the dev server with use uvicorn app:main" and its whole entry
-        self.soul_page()
-        self.queue_up("s1", None, {"target": "memory", "text": "Use uv"}, {"target": "memory", "text": "Use uv for venvs"})
-        self.apply()
-        learn.write_journal(self.id("backend"), {"session": "s0", "journal": ["Started the dev server with use uvicorn app:main"]})
-        learn.write_journal(self.id("backend"), {"session": "s2", "journal": ["Use uv for venvs", "use uv"]})
-        self.assertEqual(self.cli("forget", "Use uv"), 0, self.err)
-        text = self.journal_text("backend")
-        self.assertIn("- Started the dev server with use uvicorn app:main", text)
-        self.assertIn("- Use uv for venvs", text)
-        self.assertNotIn("- use uv\n", text)
-
     def test_a_curator_removal_takes_the_fact_out_of_the_learned_lists(self):
         self.soul_page()
         self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"},
@@ -1134,6 +1098,139 @@ class TestTrust(LearnBase):
         self.apply()
         self.cli("learned", "--session", "s1", "--json")
         self.assertNotIn("notice", json.loads(self.out))
+
+
+class TestForgetLinks(LearnBase):
+    """forget follows the tags journal lines carry to the facts they rest on (see the spec's Forget section)."""
+
+    apply = TestTrust.apply
+    soul_page = TestTrust.soul_page
+    journal_text = TestTrust.journal_text
+
+    def learn(self, journal, *items, **kw):
+        os.makedirs(learn.queue_dir(), exist_ok=True)
+        name = "%s-%s.json" % (time.strftime("%Y%m%dT%H%M%S"), kw.get("sid", "s1"))
+        while os.path.exists(os.path.join(learn.queue_dir(), name)):
+            name = "0" + name
+        with io.open(os.path.join(learn.queue_dir(), name), "w", encoding="utf-8") as f:
+            json.dump({"session": kw.get("sid", "s1"), "identity": None, "items": list(items), "journal": journal}, f)
+        self.apply()
+
+    def tag(self, text, rel="memory.md"):
+        return learn.fact_tag(rel, text)
+
+    def recall_texts(self, *words):
+        self.assertEqual(self.cli("recall", *(list(words) + ["--json"])), 0, self.err)
+        return [h["text"] for h in json.loads(self.out)["hits"]]
+
+    def forget(self, *args):
+        self.assertEqual(self.cli("forget", *args), 0, self.err)
+        return json.loads(self.out)
+
+    def test_a_journal_line_resting_on_a_fact_goes_with_it(self):
+        # the e2e: the journal said the host in other words, and a later session found it there
+        self.soul_page()
+        host = "The deploy host is box-quartz-17"
+        self.learn(["User gave the deploy host, box-quartz-17 [f:n1]", "Fixed the importer"],
+                   {"target": "memory", "text": host, "tag": "n1"})
+        self.assertIn("box-quartz-17 [f:%s]" % self.tag(host), self.journal_text("backend"))
+        learn.write_journal(None, {"session": "s6", "journal": ["Pinged box-quartz-17 [f:%s]" % self.tag(host)]})
+        learn.write_journal(learn.SHARED, {"session": "s5", "journal": ["Read about box-quartz-17 [f:%s]" % self.tag(host)]})
+        got = self.forget("box-quartz-17")
+        self.assertEqual(got["journal_removed"], 3)
+        text = self.journal_text("backend")
+        self.assertNotIn("box-quartz-17", text)
+        self.assertIn("- Fixed the importer", text)
+        self.assertNotIn("box-quartz", self.journal_text(None) + self.journal_text(learn.SHARED))
+        self.assertEqual(self.recall_texts("box-quartz-17"), [])
+
+    def test_a_journal_line_may_rest_on_a_fact_already_known(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The DB listens on port 6612"})
+        port = self.tag("The DB listens on port 6612")
+        self.learn(["Connected on 6612 [f:%s]" % port, "Tuned the pool [f:n7] [f:zz]"])
+        text = self.journal_text("backend")
+        self.assertIn("- Connected on 6612 [f:%s]" % port, text)
+        self.assertIn("- Tuned the pool\n", text)  # a label of no written item and a tag that is not one: dropped
+        self.forget("port 6612")
+        self.assertNotIn("6612", self.journal_text("backend"))
+        self.assertIn("Tuned the pool", self.journal_text("backend"))
+
+    def test_text_alone_never_takes_a_journal_line(self):
+        self.soul_page()
+        self.learn(["Use uv", "Started the dev server with use uvicorn app:main"], {"target": "memory", "text": "Use uv"})
+        got = self.forget("Use uv")
+        self.assertEqual(got["journal_removed"], 0)
+        self.assertIn("- Use uv\n", self.journal_text("backend"))  # untagged: a candidate, not taken
+
+    def test_recall_shows_journal_lines_without_their_tags(self):
+        self.soul_page()
+        self.learn(["Moved the importer to rq [f:n1]"], {"target": "memory", "text": "The importer runs on rq", "tag": "n1"})
+        hits = [h for h in self.recall_texts("importer", "rq") if "Moved" in h]
+        self.assertEqual(hits, ["- Moved the importer to rq"])
+
+    def test_an_extractor_removal_takes_the_tagged_journal_lines_and_lists_the_fact_as_forgotten(self):
+        self.soul_page()
+        self.learn(["Staging coupon is MANGO-42 [f:n1]"], {"target": "memory", "text": "The staging coupon is MANGO-42", "tag": "n1"})
+        self.learn([], {"target": "memory", "remove": "MANGO-42"})
+        self.assertNotIn("MANGO-42", self.journal_text("backend"))
+        self.assertEqual([f["text"] for f in learn.forgotten(self.id("backend"))], ["The staging coupon is MANGO-42"])
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)  # the extraction's record holds both
+        self.assertIn("MANGO-42", self.memory("backend"))
+        self.assertIn("Staging coupon is MANGO-42 [f:", self.journal_text("backend"))
+        self.assertEqual(learn.forgotten(self.id("backend")), [])
+
+    def test_undo_of_a_forget_puts_the_line_and_its_journal_lines_back(self):
+        self.soul_page()
+        self.learn(["Set the coupon MANGO-42 [f:n1]", "Fixed the clock"],
+                   {"target": "memory", "text": "The staging coupon is MANGO-42", "tag": "n1"})
+        before = self.journal_text("backend")
+        self.forget("MANGO-42")
+        self.assertEqual(len(learn.forgotten(self.id("backend"))), 1)
+        self.learn(["Later work"])  # the journal grew since: undo still puts the line back in its entry
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
+        self.assertIn("MANGO-42", self.memory("backend"))
+        self.assertTrue(self.journal_text("backend").startswith(before))
+        self.assertEqual(learn.forgotten(self.id("backend")), [])
+
+    def test_forget_offers_untagged_journal_lines_and_removes_the_ones_named(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        learn.write_journal(self.id("backend"), {"session": "s0", "journal": [
+            "User gave the coupon MANGO-42 and port 6612", "Fixed the clock"]})
+        got = self.forget("MANGO-42")
+        texts = [c["text"] for c in got["candidates"]]
+        self.assertIn("User gave the coupon MANGO-42 and port 6612", texts)
+        ref = [c["ref"] for c in got["candidates"] if "MANGO" in c["text"]][0]
+        self.assertTrue(re.match(r"^j:[0-9a-f]{10}$", ref), ref)
+        done = self.forget("--journal", ref, "--identity", "backend")
+        self.assertEqual(done["journal_removed"], 1)
+        self.assertNotIn("MANGO", self.journal_text("backend"))
+        self.assertIn("Fixed the clock", self.journal_text("backend"))
+        self.assertEqual(self.cli("forget", "--journal", "j:0000000000"), 1)
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)  # one undo: the forget and its lines
+        self.assertIn("MANGO-42", self.memory("backend"))
+        self.assertIn("User gave the coupon MANGO-42", self.journal_text("backend"))
+
+    def test_the_extractor_sees_the_tags_and_the_forgotten_list(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"}, {"target": "memory", "text": "Kept fact"},
+                   {"target": "user", "text": "Answers short"})
+        self.forget("MANGO-42")
+        prompt = learn.build_prompt(basic.read_session("s1"), "user: hi")
+        self.assertIn("- Kept fact [f:%s]" % self.tag("Kept fact"), prompt)
+        self.assertIn("- Answers short [f:%s]" % self.tag("Answers short", "user.md"), prompt)
+        self.assertIn("never write them, or the same fact in other words", prompt)
+        self.assertIn("- The staging coupon is MANGO-42", prompt.rsplit("\n## Forgotten\n", 1)[1])
+
+    def test_recall_leaves_out_journal_lines_tagged_with_a_forgotten_fact(self):
+        self.soul_page()
+        self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
+        gone = self.tag("The staging coupon is MANGO-42")
+        self.forget("MANGO-42")
+        # another machine's journal, or one written before: it still names the forgotten fact
+        learn.write_journal(self.id("backend"), {"session": "s4", "journal": ["Applied MANGO-42 [f:%s]" % gone, "Checked out MANGO"]})
+        self.assertEqual(self.recall_texts("MANGO"), ["- Checked out MANGO"])
 
 
 class TestTrustFixes(TestTrust):
@@ -1710,7 +1807,7 @@ class TestProvenance(LearnBase):
         self.assertNotIn("files", rec)
         self.assertFalse(os.path.exists(os.path.join(self.folder, ".meta.json")))
 
-    def test_undo_removes_the_records_by_key_after_an_unrelated_forget_and_a_usage_write(self):
+    def test_undo_after_a_forget_and_a_usage_write_puts_the_line_back_and_stops_there(self):
         self.queue_up({"target": "memory", "text": "Keep this older fact here"}, cwd=self.repo)
         self.queue_up({"target": "memory", "text": "Second fact about tests/conftest.py"},
                       {"target": "page", "page": "t.md", "text": "when: tests\n- run make check"}, cwd=self.repo)
@@ -1719,9 +1816,10 @@ class TestProvenance(LearnBase):
         os.makedirs(os.path.join(core.shared_wiki()), exist_ok=True)
         self.assertEqual(self.cli("forget", "a page line to forget", "--identity", "shop"), 0, self.err)
         core.wiki.pin(self.folder, "t.md", True)  # a usage write
-        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
-        left = self.lines()
-        self.assertEqual([r["text"] for r in left.values()], ["Keep this older fact here"])
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)  # the forget first: the line is back
+        self.assertIn("a page line to forget soon", core.wiki._read(os.path.join(self.folder, "pages", "other.md")))
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 1)  # once; the older learning is not reached
+        self.assertEqual(len(self.lines()), 3)  # the extraction's records stand
 
     def test_a_sidecar_failure_in_tracked_is_logged_and_never_replaces_the_result(self):
         with mock.patch.object(learn.prov, "sync_all", side_effect=OSError("disk says no")):

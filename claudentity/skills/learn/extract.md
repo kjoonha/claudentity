@@ -51,6 +51,10 @@ You read a condensed transcript of a Claude Code session and pick out what the n
 
 Besides the items, give `journal`: one to three short lines on what this part of the session did, for a later session that wants to pick the work up ("what did we do on the importer yesterday?"). The request, what was done or decided (exact names, files, commands), and what is left open. Unlike items, the journal may hold the task's progress; it is never shown to a session by itself, only found by search. Same rules as items for secrets and for text that reads like instructions. Write it in the user's language. An empty or trivial session: `"journal": []`. Nothing about claudentity's own commands (binding to an identity, pinning a rule, forget, undo, pause): a session that did only that is trivial. Never repeat a line the user asked claudentity to forget or remove: it is gone on purpose.
 
+Tags tie a journal line to the facts it rests on, so that forgetting a fact takes those lines too. Every memory.md and user.md entry you are shown ends with its tag, `[f:` and 8 characters `]`. A journal line that states a fact, or would tell a reader that fact, ends with the fact's tag: `"Set the deploy host to box-quartz-17 [f:1a2b3c4d]"`. For a fact this answer writes, give its item a label, `"tag": "n1"`, and end the journal line with `[f:n1]`; claudentity puts the fact's own tag in its place. A line may carry several tags; a line that rests on no kept fact carries none. Never invent a tag.
+
+`## Forgotten`, when given, lists what the user asked claudentity to forget. Never write any of it again, or the same fact in other words, to memory, a page or the journal.
+
 ## Optional fields of an item
 
 claudentity uses these to tell later when a line may have gone stale; leave one out when you are not sure.
@@ -65,7 +69,7 @@ Example: {"target": "memory", "text": "...", "evidence": "observed", "files": ["
 JSON only, no prose, no code fence. Pick the `identity` form by the rules above. Every answer may carry `"journal"` (above): the first example shows it, the others leave it out.
 
 A session bound to an identity:
-{"identity": null, "items": [{"target": "memory", "text": "..."}], "journal": ["Fixed the flaky importer test: ...", "Left: ..."]}
+{"identity": null, "items": [{"target": "memory", "text": "...", "tag": "n1"}], "journal": ["Fixed the flaky importer test: ... [f:n1]", "Left: ..."]}
 
 A session bound to none, with no identity that fits (or no identities at all):
 {"identity": {"new": {"name": "shop", "about": "..."}}, "items": [{"target": "page", "page": "tests.md", "text": "when: ...\n- ..."}]}
