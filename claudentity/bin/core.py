@@ -97,6 +97,11 @@ def read_json(path, default):
         return default
 
 
+def state_path():
+    """state.json: where claudentity kept the identities' names before they had ids (migrate.py moves it away)."""
+    return os.path.join(claudentity_home(), "state.json")
+
+
 class StateError(Exception):
     pass
 
@@ -507,6 +512,13 @@ def kill_tree(p):
 
 # ---------------------------------------------------------------- the command line
 
+def migrate_once():
+    """A home from before identity ids (it has state.json) is moved over to ids, once (migrate.py)."""
+    if os.path.exists(state_path()):
+        import migrate
+        migrate.run()
+
+
 def build_parser():
     import argparse
     import basic
@@ -530,6 +542,8 @@ def main(argv):
     cmd = " ".join(["claudentity"] + [a for a in argv if not a.startswith("-")][:2])
     CURRENT_COMMAND[:] = [cmd]
     try:
+        if args.command != "hook":  # a hook does it in its own guard: a hook never breaks a session
+            migrate_once()
         return args.func(args)
     except StateError as e:
         return fail(str(e))

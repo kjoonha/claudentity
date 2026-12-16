@@ -1,5 +1,5 @@
 """Identity ids: an identity is a folder under identities/ holding its id in `.id`; everything else is keyed by the id,
-so a rename or a remove is one folder move."""
+so a rename or a remove is one folder move. The migration from a home of state.json and names."""
 import io
 import json
 import os
@@ -163,3 +163,78 @@ class TestRemove(IdBase):
         self.assertIn("working as the identity backend", self.start_text("s1"))
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
         self.assertNotIn("Deploys", self.memory("backend"))
+
+
+class TestMigration(IdBase):
+    def main_era_home(self):
+        """A home as claudentity before ids left it: state.json names the identities, and the journal, sessions,
+        learned.log and undo records name them too. `gone` was removed under it: no folder."""
+        root = os.path.join(self.home, "wiki", "identities")
+        backend, shared = os.path.join(root, "backend"), os.path.join(self.home, "wiki", "shared")
+        os.makedirs(backend)
+        os.makedirs(shared)
+        core.wiki.write_soul(backend, "backend", "the API")
+        with io.open(os.path.join(backend, "memory.md"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(u"- Deploys go through staging\n")
+        core.write_json_atomic(os.path.join(self.home, "state.json"), {"identities": {"backend": {}, "gone": {}}})
+        for name in ("backend", "gone"):
+            learn.write_journal(name, {"session": "s0", "journal": ["Moved the %s importer" % name]})
+        basic.touch_session("s1", identity="backend", transcript=self.transcript)
+        basic.touch_session("s2", identity="gone", transcript=self.transcript)
+        os.makedirs(learn.learn_dir(), exist_ok=True)
+        rows = [{"time": "2026-12-01T00:00:00Z", "identity": "backend", "text": "Deploys go through staging", "key": "k1"},
+                {"time": "2026-12-01T00:00:01Z", "identity": "gone", "text": "Old fact", "key": "k2"},
+                {"time": "2026-12-01T00:00:02Z", "identity": "shared", "text": "User likes tabs", "key": "k3"},
+                {"time": "2026-12-01T00:00:03Z", "identity": "backend", "action": "remove", "text": "removed: x",
+                 "replaces": ["k9"], "wiki": "shared", "undoes": [["backend", "k8"], ["shared", "k7"]]}]
+        with io.open(learn.learned_path(), "w", encoding="utf-8", newline="\n") as f:
+            f.writelines(json.dumps(r) + u"\n" for r in rows)
+        os.makedirs(learn.undo_dir())
+        mem = os.path.join(backend, "memory.md")
+        core.write_json_atomic(os.path.join(learn.undo_dir(), "0000000000001-s1.json"), {
+            "time": "2026-12-01T00:00:00Z", "identity": "backend", "session": "s1", "facts": ["Deploys go through staging"],
+            "files": {mem: {"before": None, "after": u"- Deploys go through staging\n"}},
+            "meta": {backend: {"added": [], "removed": {}}}})
+
+    def check_migrated(self):
+        ident = self.id_of("backend")
+        self.assertFalse(os.path.exists(os.path.join(self.home, "state.json")))
+        self.assertTrue(os.path.isdir(learn.journal_dir(ident)))
+        self.assertFalse(os.path.exists(learn.journal_dir("backend")))
+        self.assertTrue(os.path.isdir(learn.journal_dir("gone")))  # no folder: it keeps its name
+        self.assertEqual(basic.read_session("s1")["identity"], ident)
+        self.assertEqual(basic.read_session("s2")["identity"], "gone")
+        rows = self.learned()
+        self.assertEqual([r["identity"] for r in rows], [ident, "gone", "shared", ident])
+        self.assertEqual(rows[3]["undoes"], [[ident, "k8"], ["shared", "k7"]])
+        self.assertEqual(rows[3]["wiki"], "shared")
+        rec = core.user_json(os.path.join(learn.undo_dir(), "0000000000001-s1.json"))
+        self.assertEqual(rec["identity"], ident)
+        self.assertEqual(list(rec["files"]), ["memory.md"])
+        self.assertEqual(list(rec["meta"]), ["."])
+        self.assertEqual(self.learned_texts("backend"), ["Deploys go through staging"])
+        self.assertIn("backend journal", self.recalled("importer", identity="backend"))
+        self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
+        self.assertNotIn("Deploys", self.memory("backend"))
+
+    def test_a_main_era_home_is_migrated_on_the_first_command(self):
+        self.main_era_home()
+        self.assertEqual(self.cli("identity", "list"), 0, self.err)
+        self.assertEqual([r["name"] for r in json.loads(self.out)], ["backend"])
+        self.check_migrated()
+
+    def test_a_migration_cut_short_is_finished_by_the_next_command(self):
+        import migrate
+        self.main_era_home()
+        with mock.patch.object(migrate, "rewrite_records", side_effect=OSError("cut short")):
+            with self.assertRaises(OSError):
+                self.cli("identity", "list")
+        self.assertTrue(os.path.exists(os.path.join(self.home, "state.json")))
+        ident = self.id_of("backend")
+        self.assertTrue(os.path.isdir(learn.journal_dir(ident)))  # steps 1 and 2 were done
+        with mock.patch.object(migrate, "rewrite_records", side_effect=OSError("cut short")):
+            with self.assertRaises(OSError):
+                self.cli("identity", "list")  # again cut short: the done steps are no harm run again
+        self.assertEqual(self.cli("identity", "list"), 0, self.err)
+        self.assertEqual(self.id_of("backend"), ident)
+        self.check_migrated()
