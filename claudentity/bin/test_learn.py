@@ -400,6 +400,22 @@ class TestExtract(LearnBase):
     def test_no_transcript_is_an_error(self):
         self.assertEqual(self.extract("nobody"), 1)
 
+    def test_the_extractor_input_has_no_claudentity_command_lines(self):
+        calls = [("t1", 'sh "C:/Users/u/.claude/plugins/claudentity/bin/claudentity" forget "Use uv for venvs"'),
+                 ("t2", '"C:/Python/python.exe" "C:/p/claudentity/bin/claudentity.py" undo --identity backend'),
+                 ("t3", "python3 /home/u/c/bin/claudentity.py rules add 'no force push'"),
+                 ("t4", "pytest -q")]
+        lines = [line("user", "forget that we use uv; then run the tests")]
+        for tid, cmd in calls:
+            lines.append(line("assistant", [{"type": "tool_use", "id": tid, "name": "Bash", "input": {"command": cmd}}]))
+            lines.append(line("user", [{"type": "tool_result", "tool_use_id": tid, "is_error": True,
+                                        "content": "1 failed" if tid == "t4" else "removed: Use uv for venvs"}]))
+        text = "\n".join(learn.condense(lines))
+        self.assertNotIn("claudentity", text)
+        self.assertNotIn("removed: Use uv", text)
+        self.assertIn("tool: Bash pytest -q -> error: 1 failed", text)
+        self.assertIn("user: forget that we use uv", text)  # said in plain words: the extractor judges it
+
 
 class TestCurator(LearnBase):
     def queue_up(self, sid, identity, *items):

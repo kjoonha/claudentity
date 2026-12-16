@@ -208,11 +208,22 @@ def private_spans(raw_lines):
     return spans
 
 
+# a tool call that runs claudentity itself: `sh <plugin>/bin/claudentity ...` or `<python> <plugin>/bin/claudentity.py ...`
+OWN_COMMAND = re.compile(r"""(?:^|[\s"'])\S*bin/claudentity(?:\.py)?["']?(?:\s|$)""")
+
+
+def own_command(block):
+    """Whether tool call `block` runs claudentity (forget, undo, rules, be, ...): the extractor never sees it or its
+    output, so a fact the user had claudentity forget is not read back from the command that forgot it."""
+    args = block.get("input") if isinstance(block.get("input"), dict) else {}
+    return isinstance(args.get("command"), str) and bool(OWN_COMMAND.search(args["command"].replace("\\", "/")))
+
+
 def condense(raw_lines, hidden=()):
     """The transcript's JSONL lines as short text: user and assistant text, one line per tool
-    call (with the first line of its error), no tool output. What the user wrapped in <private> is blanked
-    wherever it comes back (the assistant repeating it, a command quoting it), as is every text in `hidden`
-    (the private texts of the transcript's earlier part)."""
+    call (with the first line of its error), no tool output, and nothing of the calls that run claudentity itself
+    (own_command). What the user wrapped in <private> is blanked wherever it comes back (the assistant repeating
+    it, a command quoting it), as is every text in `hidden` (the private texts of the transcript's earlier part)."""
     spans = sorted(set(hidden) | private_spans(raw_lines), key=len, reverse=True)
     out, calls = [], {}
     for raw in raw_lines:
@@ -233,7 +244,7 @@ def condense(raw_lines, hidden=()):
                 text = unshared(b["text"]).strip()
                 if text and not text.startswith("<system-reminder"):
                     out.append("%s: %s" % (kind, text[:LINE_CHARS]))
-            elif b.get("type") == "tool_use":
+            elif b.get("type") == "tool_use" and not own_command(b):
                 calls[b.get("id")] = len(out)
                 out.append(tool_line(b))
             elif b.get("type") == "tool_result" and b.get("is_error") and b.get("tool_use_id") in calls:
