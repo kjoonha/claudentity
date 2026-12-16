@@ -96,3 +96,38 @@ a merge to main.
 - migration from a main-era home, including a cut-short migration run again
 - copied folder with a duplicate id is reported
 - the extractor input has no claudentity command lines
+
+## Forget (added after the e2e)
+
+The e2e showed forget leaving the fact in the journal. The extractor writes each fact into the journal in its own
+words when it learns it, and forget only dropped journal lines equal to the memory line. Later sessions found the
+fact by recall, answered with it, and wrote it into new journal lines. The fix follows Hindsight's provenance links:
+a journal line says which facts it rests on, and forget follows those links, never matching text.
+
+- **Tags.** Every memory, user and page line has a short tag, `f:` and the first 8 hex characters of its
+  provenance key (`prov.key(rel, line)`, the key learned.log rows already carry). The extractor sees the tag beside
+  every memory.md and user.md entry it is shown. A journal line that states or rests on a fact ends with that fact's
+  tag, `… [f:1a2b3c4d]`. A fact written in the same answer gets a label in its item (`"tag": "n1"`); the journal
+  line writes `[f:n1]`, and the curator replaces the label with the written line's tag. A label whose item was not
+  written, or a tag that is not 8 hex characters, is dropped. Tags are kept in the journal file and never shown to a
+  session: recall prints journal lines without them.
+- **forget** (the command, the mod's ✕ and an extractor's removal) removes the line as before, then every journal line
+  tagged with its tag, in the identity's, the shared and the unbound journals. Exact tag match only; the old matching
+  of equal text is gone.
+- **Older, untagged journal lines.** The command then prints the journal lines recall finds for the removed text as
+  candidates, each with a ref (`j:` and 10 hex characters of the line, its file and its entry). The forget command's
+  text tells the calling Claude to remove the ones that state the forgotten fact with `forget --journal <ref> ...` and
+  to tell the user what it removed.
+- **Forgotten list.** Per identity (by id, and `shared` for user.md lines): text, tag and time of each forgotten line,
+  in `learn/forgotten.json`. The extractor prompt gets the bound identity's and the shared list: "the user asked to
+  forget these; never write them, or the same fact in other words, to memory or the journal". recall leaves out
+  journal lines tagged with a forgotten tag.
+- **Undo.** A forget writes an undo record like an extraction's: the wiki file before and after, the journal lines it
+  removed (file, entry stamp, place) and the tags it put on the forgotten list. `undo` puts the line and the journal
+  lines back and takes the tags off the list. `forget --journal` adds its lines to the identity's newest undo record
+  when that is the forget's, so one undo takes back both. An extraction's removals go into that extraction's record.
+- recall and learned print one warning line when two identity folders share an id.
+
+Tests: the e2e case (a paraphrased journal line tagged with the fact is gone after forget, recall finds nothing), a
+label for a fact written in the same answer, an extractor removal, undo of a forget, candidates and
+`forget --journal`, the forgotten list in the prompt and in recall, the duplicate-id warning.
