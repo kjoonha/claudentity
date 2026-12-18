@@ -482,15 +482,23 @@ def build_prompt(rec, text):
     return out
 
 
+# the user's settings that log claude in: without them a learner of a user who logs in through a helper or a
+# gateway starts logged out and every extraction fails (issue #1)
+CREDENTIAL_KEYS = ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh", "customHeadersHelper",
+                   "forceLoginMethod", "forceLoginOrgUUID", "forceLoginGatewayUrl")
+
+
 def learner_settings():
-    """The learner's own settings file: the user's env (a proxy, a key) and no hooks, so no
+    """The learner's own settings file: the user's env (a proxy, a key) and how they log in, and no hooks, so no
     hook or plugin runs in it. Returns the path, or None if unwritable."""
     user = core.user_json(os.path.join(core.claude_config_dir(), "settings.json"))
     env = dict(user.get("env") or {}, CLAUDE_CODE_DISABLE_AUTO_MEMORY="1", CLAUDENTITY_LEARNER="1")
     env.pop("CLAUDE_CODE_PLUGIN_DIRS", None)
+    lean = dict((k, user[k]) for k in CREDENTIAL_KEYS if k in user)
+    lean["env"] = env
     path = os.path.join(learn_dir(), "learner-settings.json")
     try:  # the file may hold the user's keys, so owner-only
-        files.write_text_atomic(path, json.dumps({"env": env}, ensure_ascii=False, indent=2, sort_keys=True) + NL,
+        files.write_text_atomic(path, json.dumps(lean, ensure_ascii=False, indent=2, sort_keys=True) + NL,
                                 private=True)
     except (IOError, OSError):
         return None
@@ -529,7 +537,10 @@ def run_model(prompt, session=None):
                               ": it printed: %s" % said if said else ", printing nothing"))
     out = p.stdout.decode("utf-8", "replace")
     if p.returncode != 0:
-        raise RuntimeError("claude -p exited %d: %s" % (p.returncode, first_line(p.stderr.decode("utf-8", "replace") or out)))
+        # claude's own answer names the cause ("Not logged in"); stderr may hold only a warning a gateway build
+        # prints on every call (`unrecognized_model`), so it comes second (issue #1)
+        raise RuntimeError("claude -p exited %d: %s" % (p.returncode, failed_answer(out)
+                                                        or first_line(p.stderr.decode("utf-8", "replace") or out)))
     try:
         env_json = json.loads(out)
     except ValueError:
@@ -542,6 +553,19 @@ def run_model(prompt, session=None):
     if not isinstance(env_json, dict) or env_json.get("is_error"):
         raise RuntimeError("claude -p failed: %s" % first_line(out))
     return parse_answer(env_json.get("result"))
+
+
+def failed_answer(out):
+    """What a failed `claude -p --output-format json` says went wrong ("Not logged in · ..."), or ""."""
+    try:
+        got = json.loads(out)
+    except ValueError:
+        return ""
+    if not isinstance(got, dict):
+        return ""
+    said = first_line(str(got.get("result") or ""))
+    why = got.get("api_error")
+    return ("%s (%s)" % (said, why) if said and why else said or (str(why) if why else ""))
 
 
 def parse_answer(text):

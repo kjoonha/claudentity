@@ -761,6 +761,34 @@ class TestCurator(LearnBase):
         with io.open(argv[argv.index("--settings") + 1], encoding="utf-8") as f:
             self.assertEqual(list(json.load(f)), ["env"])
 
+    def test_the_learner_keeps_the_users_credentials_and_nothing_else(self):
+        # issue #1: with only `env`, a user who logs in through apiKeyHelper had a learner that was never logged in
+        folder = self.path("claudeconf")
+        self.write("claudeconf/settings.json", json.dumps({
+            "env": {"HTTPS_PROXY": "http://p"}, "apiKeyHelper": "/bin/key.sh", "awsAuthRefresh": "aws sso login",
+            "awsCredentialExport": "/bin/aws-creds.sh", "forceLoginMethod": "console",
+            "hooks": {"Stop": []}, "enabledPlugins": {"x@y": True}, "statusLine": {"type": "command"}}))
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": folder}):
+            with io.open(learn.learner_settings(), encoding="utf-8") as f:
+                got = json.load(f)
+        self.assertEqual(sorted(got), ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "env", "forceLoginMethod"])
+        self.assertEqual((got["apiKeyHelper"], got["env"]["HTTPS_PROXY"]), ("/bin/key.sh", "http://p"))
+
+    def test_a_failed_call_names_claudes_own_answer_not_a_stderr_warning(self):
+        # issue #1: a gateway build warns `unrecognized_model` on stderr on every call; the cause is in the answer
+        self.say(exit=1, stderr='[claude-code:unrecognized_model] {"model":"m","query_source":"sdk"}\n',
+                 stdout=json.dumps({"type": "result", "is_error": True, "api_error": "no_credential",
+                                    "result": "Not logged in · Please run /login"}))
+        with self.assertRaises(RuntimeError) as got:
+            learn.run_model("hi")
+        self.assertIn("Not logged in", str(got.exception))
+        self.assertNotIn("unrecognized_model", str(got.exception))
+        # with no answer on stdout, stderr is still what it says
+        self.say(exit=2, stderr="bad flag --x\n", stdout="")
+        with self.assertRaises(RuntimeError) as got:
+            learn.run_model("hi")
+        self.assertIn("bad flag", str(got.exception))
+
     @unittest.skipIf(os.name == "nt", "file modes are POSIX")
     def test_the_learner_settings_are_owner_only(self):
         path = learn.learner_settings()
