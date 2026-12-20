@@ -360,15 +360,14 @@ def opened_pages(identity, text, cap=OPENED_CHARS):
             calls.append(l.replace("\\", "/"))
     if not calls:
         return ""
-    out, used, read = [], 0, set()
+    out, used = [], 0
     # `wiki read` of another wiki (`--wiki`) opens that one's page, not this identity's
     calls_own = [c for c in calls if all(w == identity for w in re.findall(r"--wiki[ =](\S+)", c))]
     for folder, mark, name in [(f, m, n) for f, m in wikis_marked(identity) for n in core.wiki.pages(f)]:
         marker = "/".join(folder.replace("\\", "/").split("/")[-2:]) + "/pages/"  # identities/<name>, <id>/wiki
         hit = any(marker + name in c for c in calls)
-        if not hit and name not in read:  # `claudentity wiki read <name>` opens the own page, else the team's
+        if not hit:  # `claudentity wiki read <name>` opens the own page and the team's
             hit = any(re.search(r"wiki read\s+(?:\S*/)?%s(?:\s|$)" % re.escape(name), c) for c in calls_own)
-        read.add(name)
         body = core.wiki.read_text(core.wiki.page_path(folder, name)) if hit else None
         if not body:
             continue
@@ -2039,17 +2038,20 @@ def live_learned(lines):
     in the wiki `wiki` names, else in its identity's) hides the lines of those keys; an undo's `undoes` ([wiki, key]
     pairs) hides the lines it took back, and what those had replaced shows again (the undo put it back); its
     `restores` (the pairs of the lines it put back) cancels the older `replaces` that had taken them out (an undone
-    removal: the removal row has no key of its own to undo)."""
+    removal: the removal row has no key of its own to undo). A line of the identity's team has `wiki` "team"."""
     replaced, undone, restored, out = set(), set(), set(), []
+
+    def where(r):
+        return team_owner(r.get("identity")) if r.get("wiki") == TEAM else r.get("wiki") or r.get("identity")
     for r in reversed(lines):
-        mine = (r.get("identity"), r.get("key"))
+        mine = (where(r), r.get("key"))
         if r.get("key") and mine in undone:  # its own `replaces` is what the undo restored: used up here
-            restored.difference_update((r.get("wiki") or r.get("identity"), k) for k in r.get("replaces") or [])
+            restored.difference_update((where(r), k) for k in r.get("replaces") or [])
             continue
         if not (r.get("key") and mine in replaced):
             out.append(r)
         for k in r.get("replaces") or []:
-            pair = (r.get("wiki") or r.get("identity"), k)
+            pair = (where(r), k)
             if pair in restored:
                 restored.discard(pair)  # this removal was undone
             else:
@@ -2057,6 +2059,23 @@ def live_learned(lines):
         undone.update(tuple(p) for p in (r.get("undoes") or []) if isinstance(p, list) and len(p) == 2)
         restored.update(tuple(p) for p in (r.get("restores") or []) if isinstance(p, list) and len(p) == 2)
     return out[::-1]
+
+
+def received(row):
+    """Whether learned.log row `row` is a team fact somebody else learned, which a sync brought here."""
+    return row.get("wiki") == TEAM and not row.get("session")
+
+
+def shared_count(rows):
+    """How many of `rows` (learned.log's) are facts of this machine's sessions that their team's repository holds: what
+    the last sync left there (base.json)."""
+    there = {}
+    for ident in set(r.get("identity") for r in rows if r.get("wiki") == TEAM):
+        facts = core.user_json(os.path.join(core.team_dir(str(ident)), "base.json")).get("facts") or {}
+        files_there = [("memory.md", NL.join("- " + e for e in facts.get("memory") or []))]
+        files_there += [("pages/" + n, text) for n, text in (facts.get("pages") or {}).items()]
+        there[ident] = set(k for rel, text in files_there for k in prov.lines_of(rel, text))
+    return len([r for r in rows if r.get("wiki") == TEAM and not received(r) and r.get("key") in there[r.get("identity")]])
 
 
 def newest_learned(count):
@@ -2102,17 +2121,19 @@ def cmd_learned(args):
         want = SHARED if identity == SHARED else ids.get(identity, False)
         lines = [r for r in lines if r.get("identity") == want]
     today = time.strftime("%Y-%m-%d")
-    count = len([r for r in lines if r.get("action") != "remove" and same_local_day(r.get("time"), today)])
+    mine = [r for r in lines if r.get("action") != "remove" and not received(r) and same_local_day(r.get("time"), today)]
     if args.since:  # UTC, like the log's times
         lines = [r for r in lines if str(r.get("time") or "") >= args.since]
     if args.limit:
         lines = lines[-args.limit:]
     if args.json:
         config = core.load_config()
-        out = {"identity": identity or None, "today": count, "cost": cost_today(), "lines": lines,
+        out = {"identity": identity or None, "today": len(mine), "cost": cost_today(), "lines": lines,
                "memory": memory_use(identity) if identity else None,
                "statusline": config.get("statusline") is not False,
                "icons": config.get("icons") if config.get("icons") in core.ICON_SETS else "emoji"}
+        if any(core.team_link(n) for n in ([identity] if identity in ids else [] if identity else ids)):
+            out["shared"] = shared_count(mine)  # only with a team: without one the output is as it was
         notice = (take_notice(args.session) or failure_notice(args.session)) if args.session else ""
         if notice:  # shown once: the next call finds it gone
             out["notice"] = notice
@@ -2136,10 +2157,21 @@ def pick_identity(name):
     return None
 
 
+TEAM = "team"  # what a learned.log row names the wiki of its identity's team by
+
+
+def team_owner(ident):
+    """The owner (see forgotten) that stands for the team's wiki of the identity with id `ident`."""
+    return "%s:%s" % (TEAM, ident)
+
+
 def wiki_owner(ident, folder):
-    """What learned.log rows name the wiki `folder` by: "shared" for the shared wiki, else `ident`, its identity's id."""
+    """Whose the wiki `folder` is in the records of the identity with id `ident`: SHARED, its team's (team_owner), else
+    `ident`."""
     def same(path):
         return os.path.normcase(os.path.normpath(path))
+    if core.wiki.is_team(folder):
+        return team_owner(ident)
     return SHARED if same(folder) == same(core.shared_wiki()) else ident
 
 
@@ -2184,6 +2216,9 @@ def cmd_undo(args):
         if not found:
             return core.fail("nothing to undo for identity %s" % identity)
         n, rec = found
+        if rec.get("team"):
+            return core.fail("the newest change, at %s, is to the team's facts: claudentity cannot undo that yet. "
+                             "Nothing changed" % rec.get("time"))
         if rec.get("undone"):  # undo takes back the newest learning once: going on would reach an older one
             return core.fail("the newest learning (at %s) is already undone; nothing newer to undo" % rec.get("time"))
         rec["files"] = dict((undo_abs(p, base), c) for p, c in rec["files"].items())
@@ -2444,51 +2479,69 @@ def forgotten_path():
     return os.path.join(learn_dir(), "forgotten.json")
 
 
+def team_forgotten_path(owner):
+    """The file of the facts forgotten from a team's wiki, which its members share; None when `owner` is no team_owner."""
+    kind, _, ident = str(owner).partition(":")
+    return os.path.join(core.team_dir(ident), "wiki", "forgotten.json") if kind == TEAM and ident else None
+
+
 def forgotten(owner):
-    """[{"text", "tag", "time"}] of what was forgotten from the wiki of `owner` (an identity's id, or SHARED)."""
-    got = core.user_json(forgotten_path()).get(owner)
+    """[{"text", "tag", "rel", "time"}] of what was forgotten from the wiki of `owner` (an identity's id, SHARED, or a
+    team_owner: those have `by` too, and no text when it may hold a secret)."""
+    path = team_forgotten_path(owner)
+    got = core.read_json(path, None) if path else core.user_json(forgotten_path()).get(owner)
     return got if isinstance(got, list) else []
 
 
 def forgotten_shown(ident):
-    """The forgotten facts the extractor is shown: the identity's (id `ident`) and the shared wiki's, newest first,
-    at most FORGOTTEN_SHOWN, the identity's own newest FORGOTTEN_OWN always among them."""
+    """The forgotten facts the extractor is shown: the identity's (id `ident`; its team's too) and the shared wiki's,
+    newest first, at most FORGOTTEN_SHOWN, the identity's own newest FORGOTTEN_OWN always among them."""
     def newest(rows):
-        return sorted((f for f in rows if isinstance(f, dict)), key=lambda f: str(f.get("time")), reverse=True)
-    own, shared = newest(forgotten(ident)) if ident else [], newest(forgotten(SHARED))
+        return sorted((f for f in rows if isinstance(f, dict) and f.get("text")), key=lambda f: str(f.get("time")), reverse=True)
+    own = newest(forgotten(ident) + forgotten(team_owner(ident))) if ident else []
+    shared = newest(forgotten(SHARED))
     keep = own[:FORGOTTEN_OWN]
     keep += newest([f for f in own[FORGOTTEN_OWN:] + shared])[:FORGOTTEN_SHOWN - len(keep)]
     return newest(keep)
 
 
 def forgotten_tags():
-    return set(f.get("tag") for v in core.user_json(forgotten_path()).values() if isinstance(v, list)
-               for f in v if isinstance(f, dict))
+    teams = os.path.dirname(core.team_dir("x"))
+    lists = list(core.user_json(forgotten_path()).values())
+    lists += [forgotten(team_owner(n)) for n in (os.listdir(teams) if os.path.isdir(teams) else []) if core.ID.match(n)]
+    return set(f["tag"] for v in lists if isinstance(v, list) for f in v if isinstance(f, dict) and isinstance(f.get("tag"), str))
 
 
 def unforget(tags):
-    """Lines written to a wiki again (the user taught them again) leave the forgotten list. Returns [[owner, entry]]
-    of the entries taken off, whole, for an undo record to put back."""
-    tags = set(tags) & forgotten_tags()
-    if not tags:
-        return []
-    data = core.user_json(forgotten_path())
+    """Lines written to a wiki again (the user taught them again) leave the forgotten list (a team's: team.merge takes
+    them off it). Returns [[owner, entry]] of the entries taken off, whole, for an undo record to put back."""
+    tags, data = set(tags), core.user_json(forgotten_path())
     gone = [[owner, f] for owner, v in data.items() if isinstance(v, list)
             for f in v if isinstance(f, dict) and f.get("tag") in tags]
-    set_forgotten([(owner, f, False) for owner, f in gone])
+    if gone:
+        set_forgotten([(owner, f, False) for owner, f in gone])
     return gone
 
 
 def set_forgotten(changes):
-    """Add or take off forgotten facts: `changes` [(owner, {"text", "tag"}, True to add, False to take off)]."""
-    data = core.user_json(forgotten_path())
+    """Add or take off forgotten facts: `changes` [(owner, {"text", "tag", "rel", "by"}, True to add, False to take
+    off)]; `rel`, the file the line was in, and `by`, who forgot a team's, when they are known."""
+    data, own = core.user_json(forgotten_path()), False
     for owner, fact, add in changes:
-        mine = [f for f in data.get(owner) or [] if isinstance(f, dict) and f.get("tag") != fact["tag"]]
+        path = team_forgotten_path(owner)
+        mine = forgotten(owner) if path else data.get(owner) or []
+        mine = [f for f in mine if isinstance(f, dict) and f.get("tag") != fact["tag"]]
         if add:
-            mine.append({"text": fact["text"], "tag": fact["tag"], "time": fact.get("time") or core.wiki.stamp()})
-        data[owner] = mine[-FORGOTTEN_KEEP:]
-    os.makedirs(learn_dir(), exist_ok=True)
-    core.write_json_atomic(forgotten_path(), dict((k, v) for k, v in data.items() if v))
+            entry = {"text": fact["text"], "tag": fact["tag"], "time": fact.get("time") or core.wiki.stamp()}
+            mine.append(dict(entry, **dict((k, fact[k]) for k in ("rel", "by") if fact.get(k))))
+        mine = mine[-FORGOTTEN_KEEP:]
+        if path:
+            core.write_json_atomic(path, mine)
+        else:
+            data[owner], own = mine, True
+    if own:
+        os.makedirs(learn_dir(), exist_ok=True)
+        core.write_json_atomic(forgotten_path(), dict((k, v) for k, v in data.items() if v))
 
 
 FORGOTTEN_KEEP = 200  # forgotten facts kept per wiki
@@ -2496,16 +2549,22 @@ FORGOTTEN_SHOWN = 50  # the newest of them the extractor is shown
 FORGOTTEN_OWN = 25  # of which the identity's own, when it has them
 
 
-def forget_links(ident, owner, rel, gone, keys=()):
+def forget_links(ident, owner, rel, gone, keys=(), tags=None):
     """After the line `gone` of file `rel` left the wiki of `owner`: the journal lines tagged with it go, and it goes
-    on the forgotten list. {"journal": [the journal lines taken], "forgot": [[owner, {"text", "tag"}]]}, what an undo
-    record keeps to put them back."""
+    on the forgotten list. {"journal": [the journal lines taken], "forgot": [[owner, {"text", "tag", "rel"}]]}, what an
+    undo record keeps to put them back. With `tags`, those of facts a teammate forgot, only the lines of the identity's
+    own journal that carry one go: what others write names no text to look for, and the team's list has the facts."""
+    if tags is not None:
+        mine = os.path.normcase(journal_dir(ident))
+        return {"journal": drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & set(tags)) and
+                                              os.path.normcase(os.path.dirname(path)) == mine), "forgot": []}
     tags = set(key_tag(k) for k in older_keys(set([prov.key(rel, gone)]) | set(keys or ())))
     same = journal_fact(gone)
     taken = drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & tags) if line_tags(l)
                                else journal_fact(l) == same, everyone=owner == SHARED)
-    fact = {"text": " ".join(gone.split()), "tag": fact_tag(rel, gone)}
-    set_forgotten([(owner, fact, True)])
+    fact = {"text": " ".join(gone.split()), "tag": fact_tag(rel, gone), "rel": rel}
+    if not team_forgotten_path(owner):  # forget_team_line has listed it already
+        set_forgotten([(owner, fact, True)])
     return {"journal": taken, "forgot": [[owner, fact]]}
 
 
@@ -2570,7 +2629,10 @@ def cmd_forget(args):
     piece = " ".join((args.text or "").split())
     if not piece:
         return core.fail("forget what?")
-    w = core.wiki
+    w, by = core.wiki, None
+    if identity != SHARED and core.team_wiki(identity):
+        import team  # only for a linked identity
+        by = team.user_name(".")  # before the lock: it runs git
     use_lock()
     with core.locked():
         ident = record_id(identity)
@@ -2580,9 +2642,8 @@ def cmd_forget(args):
         if problem:
             return core.fail(problem)
         item, folder = hit
-        if identity != SHARED and folder == core.team_wiki(identity):  # before anything is written
-            return core.fail("that line is the team's, not identity %s's own: claudentity cannot forget a team's line "
-                             "yet. Nothing changed" % identity)
+        if w.is_team(folder):
+            return forget_team_line(identity, ident, item, folder, piece, by)
         item, taken = dict(item, remove=piece), {}
         before, lines_before = snapshot(identity), prov.lines(folder)
         try:
@@ -2598,6 +2659,32 @@ def cmd_forget(args):
         candidates = journal_candidates(ident, gone, everyone=owner == SHARED)
     print(json.dumps({"identity": identity, "removed": gone, "journal_removed": len(links["journal"]),
                       "candidates": candidates}, ensure_ascii=False))
+    return 0
+
+
+def forget_team_line(identity, ident, item, folder, piece, by):
+    """cmd_forget's work on a line of the team's wiki `folder`, under the records lock. The next sync shares it. The
+    entry on the team's forgotten list comes first: stopped after it, team.merge takes the line out at the next sync."""
+    if item["target"] == "rules":
+        return core.fail("that is a rule of the team: it changes through a pull request to its repository. Nothing changed")
+    got, problem = why_line(identity, piece)
+    if problem:
+        return core.fail(problem)
+    owner, rel, gone = team_owner(ident), got["where"], got["text"]
+    fact = {"text": gone, "tag": key_tag(got["key"]), "rel": rel, "by": by}
+    old = [f for f in forgotten(owner) if isinstance(f, dict) and f.get("tag") == fact["tag"]]
+    set_forgotten([(owner, fact, True)])
+    try:
+        remove_item(folder, dict(item, remove=piece))
+    except (core.wiki.WikiError, OSError) as e:
+        set_forgotten([(owner, fact, False)] + [(owner, f, True) for f in old])
+        return core.fail(first_line(e))
+    links = forget_links(ident, owner, rel, gone, [got["key"]])
+    log_removed(ident, None, gone, replaces=[got["key"]], wiki=TEAM)
+    write_undo(ident, dict(links, time=core.wiki.stamp(), identity=ident, session=None, files={}, facts=[], forget=True,
+                           forgot=[[owner, fact]], team={"added": [], "removed": [[rel, gone, got["record"]]]}))
+    print(json.dumps({"identity": identity, "team": True, "removed": gone, "journal_removed": len(links["journal"]),
+                      "candidates": journal_candidates(ident, gone)}, ensure_ascii=False))
     return 0
 
 

@@ -147,13 +147,16 @@ def wiki_locked(args):
     try:
         if args.action == "read":
             out = wiki.read(where, args.page)
-            team = None if shared or out["text"] is not None or args.page in wiki.TOP else core.team_wiki(name)
-            if team and wiki.read(team, args.page)["text"] is not None:
-                out = dict(wiki.read(team, args.page), team=True)
-            text = out.pop("text")
-            print(json.dumps(out))
-            if text:
-                sys.stdout.write(text if text.endswith("\n") else text + "\n")
+            team = None if shared or args.page in wiki.TOP else core.team_wiki(name)
+            theirs = dict(wiki.read(team, args.page), team=True) if team else {}
+            found = [out]
+            if theirs.get("text") is not None:  # a page both have: the own one first, each saying whose it is
+                found = [theirs] if out["text"] is None else [dict(out, team=False), theirs]
+            for out in found:
+                text = out.pop("text")
+                print(json.dumps(out))
+                if text:
+                    sys.stdout.write(text if text.endswith("\n") else text + "\n")
             return 0
         if args.action == "write":
             with io.open(args.source, encoding="utf-8-sig") as f:

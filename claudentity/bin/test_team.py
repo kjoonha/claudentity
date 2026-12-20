@@ -181,12 +181,17 @@ class TestReading(LinkedBase):
         self.cli("recall", "port", "--identity", "shop")
         self.assertIn("shop memory.md: My db port is 5433", self.out)
 
-    def test_an_own_page_is_read_before_the_teams(self):
-        wiki.write(core.identity_wiki_path("shop"), "release.md", "when: my releases\n- My release key is in the drawer\n",
-                   "new", "test", "new")
+    def test_an_own_page_is_read_before_the_teams_and_each_says_whose(self):
+        own_wiki = core.identity_wiki_path("shop")
+        wiki.write(own_wiki, "release.md", "when: my releases\n- My release key is in the drawer\n", "new", "test", "new")
         self.cli("wiki", "read", "release.md", "--wiki", "shop")
-        self.assertIn("in the drawer", self.out)
-        self.assertNotIn("team", json.loads(self.out.splitlines()[0]))
+        own, _, mine, team, _, theirs = self.out.splitlines()
+        self.assertEqual((json.loads(own)["team"], mine), (False, "- My release key is in the drawer"))
+        self.assertEqual((json.loads(team)["team"], theirs), (True, "- Tag the commit with the version"))
+        self.assertEqual(json.loads(own)["base"], wiki.read(own_wiki, "release.md")["base"])
+        opened = learn.opened_pages("shop", "tool: Bash claudentity wiki read release.md --wiki shop")
+        self.assertIn("in the drawer", opened)
+        self.assertIn("### release.md (team)", opened)
 
     def test_identity_list_counts_both(self):
         wiki._write(os.path.join(core.identity_wiki_path("shop"), "memory.md"), "")
@@ -246,11 +251,10 @@ class TestReading(LinkedBase):
         self.assertIn(here, core.memory_snapshot("shop", cwd=self.path("shop")))
         self.assertNotIn(here, core.memory_snapshot("shop", cwd=self.path("elsewhere")))
 
-    def test_forget_refuses_a_team_line_and_changes_nothing(self):
+    def test_forget_refuses_a_team_rule_and_changes_nothing(self):  # the default branch holds the rules
         before = self.team_tree()
-        for piece in ("Start the database", "Tag the commit", "Never push"):
-            self.assertEqual(self.cli("forget", piece, "--identity", "shop"), 1)
-            self.assertIn("team", self.err)
+        self.assertEqual(self.cli("forget", "Never push", "--identity", "shop"), 1)
+        self.assertIn("team", self.err)
         self.assertEqual(self.team_tree(), before)
 
     def test_forget_of_a_line_both_hold_takes_the_own_one(self):
@@ -556,6 +560,9 @@ class GitBase(Base):
 
     def setUp(self):
         Base.setUp(self)
+        self.git_setup()
+
+    def git_setup(self):
         for k in [k for k in os.environ if k.startswith("GIT_") or k in ("XDG_CONFIG_HOME", "SSH_ASKPASS")]:
             del os.environ[k]
         os.makedirs(self.path("user"))

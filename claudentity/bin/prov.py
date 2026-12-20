@@ -431,7 +431,7 @@ def lines(folder):
 
 
 # what a team's record may say, and how long each may be
-TEAM_FIELDS = {"source": 20, "evidence": 20, "learned": 40, "said": 40, "by": 80}
+TEAM_FIELDS = {"source": 20, "evidence": 20, "learned": 40, "said": 40, "by": 80, "was": 80}
 TEAM_REPO = {"slug": 200, "name": 80, "branch": 80, "commit": 80}
 TEAM_PATH = 300
 TEAM_SYMBOL = 100
@@ -624,6 +624,25 @@ def exported(rec):
              if isinstance(f, dict) and isinstance(f.get("path"), str)]
     if files:
         out["files"] = files
+    return out
+
+
+def team_record(rec, by, slug):
+    """A record as a teammate gets it: what a bundle carries (exported: no machine paths, no session id, no commands)
+    and when it was said, `by` whom, the key of the line it replaced (`was`), the repository's `slug` and the files'
+    hashes, so each checkout can tell whether they changed."""
+    out = exported(rec)
+    out.update((k, rec[k]) for k in ("said", "was") if rec.get(k))
+    if not out.get("was") and rec.get("supersedes"):
+        out["was"] = rec["supersedes"]
+    if by:
+        out["by"] = by
+    if "repo" in out:
+        out["repo"] = dict((k, v) for k, v in dict(out["repo"], slug=slug).items() if v)
+    sums = dict((f["path"], f.get("sha1")) for f in rec.get("files") or [] if isinstance(f, dict) and isinstance(f.get("path"), str))
+    for f in out.get("files") or []:
+        if sums[f["path"]]:
+            f["sha1"] = sums[f["path"]]
     return out
 
 
