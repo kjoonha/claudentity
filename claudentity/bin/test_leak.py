@@ -18,6 +18,8 @@ import learn
 import prov
 import share
 import team
+import teamcmd
+import teamnotes
 import wiki
 
 
@@ -306,7 +308,13 @@ class LeakBase(TwoHomes):
         self.plant("check", *["when: " + l for l in lines[::4]])
         self.plant("held", *CALL + [l for rows in BLOCKS.values() for l in rows if l])
         self.plant("name", *["pages/%s.md" % value for _, value in NAMES])
-        roots = [self.code] + [self.checkout("code%d" % i, origin) for i, origin in enumerate((
+        self.dirty_records(self.wiki, facts)
+        self.sync()
+        self.plant("origin", *[self.run_git(root, "config", "remote.origin.url") for root in self.roots])
+
+    def dirty_records(self, folder, facts):
+        """The memory lines `facts` of the wiki `folder` get records with secrets in every field."""
+        self.roots = roots = [self.code] + [self.checkout("code%d" % i, origin) for i, origin in enumerate((
             "ssh://kim:%s@example.com/acme/a.git" % bare("password of an ssh origin"),
             "https://%s@example.com/acme/b.git" % bare("user of the origin"),
             "https://example.com/acme/c.git?private_token=%s" % bare("query of the origin"),
@@ -330,9 +338,7 @@ class LeakBase(TwoHomes):
                         (prov.TEAM_REPO["name"], "name", text if i % 2 else worded), (prov.TEAM_SYMBOL, "symbols", text),
                         (prov.TEAM_PATH, "path", "conf/%s.txt" % text)]:
                     self.plant("cap" if len(what) > size else "record", (field, what))
-        wiki.meta_update(self.wiki, records)
-        self.sync()
-        self.plant("origin", *[self.run_git(root, "config", "remote.origin.url") for root in roots])
+        wiki.meta_update(folder, records)
 
     def forgotten(self):
         lines = list(dict.fromkeys(l for _, l, _ in LINES[::16] + WORDS[::4]))
@@ -364,6 +370,121 @@ class LeakBase(TwoHomes):
         self.plant("check", *["- " + l for l in lines])
         self.plant("held", *["- " + l for l in lines])
 
+    def refused(self, *command):
+        """The command names a secret: it refuses, and says no secret itself."""
+        self.assertEqual(self.cli(*command), 1, self.out)
+        self.assertEqual(self.found([("the output", (self.out + self.err).encode("utf-8"))], with_a_form()), [])
+
+    def own_notes(self):
+        """Secrets in all places of the own notes, as the user's own hand may leave them: [the lines in a known form]."""
+        lines = [l for _, l, _ in LINES]
+        wiki._write(os.path.join(self.own, "memory.md"), "".join("- %s\n" % l for l in lines + [GOOD, "A plain fact"]))
+        for i, l in enumerate(lines[::8]):
+            wiki._write(wiki.page_path(self.own, "own-%d.md" % i), "when: %s\n- Plain line %d\n```\ncd build\n%s\n```\n" % (l, i, l))
+        for i, (_, rows) in enumerate(sorted(BLOCKS.items())):
+            wiki._write(wiki.page_path(self.own, "key-%d.md" % i), "\n".join(["when: x"] + rows) + "\n")
+        for _, value in NAMES:
+            wiki._write(wiki.page_path(self.own, value + ".md"), "when: x\n- A plain line\n")
+        return [l for l in lines if share.check("- " + l)[0] == "secret"]
+
+    def clean_own_notes(self):
+        """The user takes the secrets out again: what is searched is what a command copied elsewhere."""
+        for name in wiki.pages(self.own):
+            os.remove(wiki.page_path(self.own, name))
+        for name in ("memory.md", "log.md"):
+            wiki._write(os.path.join(self.own, name), "")
+        wiki.rebuild_index(self.own)
+
+    def shared(self):
+        forms = self.own_notes()
+        self.assertGreater(len(forms), 50)
+        for l in forms:
+            self.refused("share", "--tags", teamnotes.tag_of("memory.md", l))
+            self.plant("check", "- " + l)
+        for i, l in enumerate([l for _, l, _ in LINES][::8]):  # the rest of a page goes only when it is named, a secret never
+            rel = "pages/own-%d.md" % i
+            self.refused("share", "--tags", teamnotes.tag_of(rel, "cd build"))
+            if l in forms:
+                self.refused("share", "--tags", *[teamnotes.tag_of(rel, x) for x in ("own-%d.md" % i, "```", "cd build", l)])
+        for i, (_, rows) in enumerate(sorted(BLOCKS.items())):
+            self.refused("share", "--tags", *[teamnotes.tag_of("pages/key-%d.md" % i, x) for x in ["key-%d.md" % i, "when: x"] + rows])
+        for value in [v for _, v in NAMES if share.check_name(v)[0] == "secret"]:  # naming one of the others lets it pass
+            self.refused("share", "--tags", *[teamnotes.tag_of("pages/%s.md" % value, x) for x in (value + ".md", "when: x", "- A plain line")])
+        self.assertEqual(self.cli("share", GOOD), 0, self.out + self.err)
+        # a page whose `when:` line is a secret: words that repeat the page's name stand for it
+        at = next(i for i, (_, l, _) in enumerate(LINES[::8]) if l in forms)
+        self.assertEqual(self.cli("share", "--tags", *[teamnotes.tag_of("pages/own-%d.md" % at, x)
+                                                      for x in ("own-%d.md" % at, "- Plain line %d" % at)]), 0, self.out + self.err)
+        self.assertEqual(self.there("pages/own-%d.md" % at), "when: notes on own %d\n- Plain line %d" % (at, at))
+        self.clean_own_notes()
+
+    def created(self):
+        # as before any team: without the link, the copy here, the branch and the pointer file
+        os.remove(os.path.join(self.own, core.TEAM_FILE))
+        teamnotes.drop_folder(self.dir)
+        self.bare("update-ref", "-d", "refs/heads/claudentity")
+        os.remove(os.path.join(self.code, ".claudentity", "team.json"))
+        forms = self.own_notes()
+        facts = ["Plain fact number %d" % i for i in range(len(LINES))]
+        with open(os.path.join(self.own, "memory.md"), "a", encoding="utf-8", newline="\n") as f:
+            f.write("".join("- %s\n" % l for l in facts))
+        self.dirty_records(self.own, facts)
+        wiki._write(os.path.join(self.own, "rules.md"), "- %s\n- %s\n- A plain rule\n" % (WORDS[1][1], forms[0]))
+        command = ["team", "create", "shop", "--repo", self.url, "--cwd", self.code]
+        self.assertEqual(self.cli(*command + ["--plan"]), 0, self.out + self.err)
+        self.assertEqual(self.found([("the plan", self.out.encode("utf-8"))], with_a_form()), [])
+        plan = json.loads(self.out)
+        good = [r["tag"] for r in plan["share"] if r["text"] == GOOD or str(r["text"]).startswith("Plain fact")]
+        for l in forms[::16]:
+            self.refused(*command + ["--private", "--tags", teamnotes.tag_of("memory.md", l)] + good)
+        self.refused(*command + ["--private", "--rules", teamnotes.tag_of("rules.md", forms[0]), "--tags"] + good)
+        self.assertIsNone(self.there())
+        self.assertEqual(self.cli(*command + ["--private", "--rules", teamnotes.tag_of("rules.md", "A plain rule"), "--tags"] + good),
+                         0, self.out + self.err)
+        self.assertEqual(json.loads(self.out)["shared"], len(good))
+        self.assertFalse(json.loads(self.out)["soul"])  # it holds a word, and nobody named it
+        self.plant("check", *["- " + l for _, l, _ in LINES] + [WORDS[0][1]])
+        self.sync()
+        self.clean_own_notes()
+        os.remove(os.path.join(self.own, "rules.md"))
+
+    def proposed(self):
+        for at in range(0, len(LINES), 16):  # rules.md is small: some at a time
+            self.learn([item(l, target="rules") for _, l, _ in LINES[at:at + 16]])
+            wiki._write(os.path.join(self.own, "rules.md"), "")
+        env = share.machine()
+        for _, l, _ in LINES:
+            with self.assertRaises(teamcmd.Stop):
+                teamcmd.checked({}, {teamcmd.RULES: ("- %s\n" % l).encode("utf-8")}, (), env)
+            self.plant("check", "- " + l)
+        for rows in BLOCKS.values():
+            with self.assertRaises(teamcmd.Stop):
+                teamcmd.checked({}, {teamcmd.SOUL: "\n".join(rows).encode("utf-8")}, (), env)
+        for l in [l for _, l, _ in LINES if share.check(l)[0] == "secret"]:
+            self.refused("rules", "add", l, "--team")
+            if len(l) <= wiki.SOUL_CHARS:
+                self.refused("identity", "soul", "shop", "--about", l)
+        self.learn([item(GOOD, target="rules")])
+        self.assertEqual(len(self.bare("for-each-ref", "refs/heads/claudentity-rules").splitlines()), 1)
+
+    def restored(self):
+        self.teach(GOOD)
+        self.sync()
+        self.assertEqual(self.cli("forget", GOOD, "--identity", "shop"), 0, self.err)
+        self.sync()
+        lines = [l for _, l, _ in LINES]
+        owner, ident = learn.team_owner(self.id("shop")), self.id("shop")
+        with core.locked():
+            learn.set_forgotten([(o, {"text": l, "tag": teamnotes.tag_of("memory.md", l), "rel": "memory.md"}, True)
+                                 for l in lines for o in (owner, ident)])
+        for l in lines:
+            if share.check("- " + l)[0] == "secret":  # one with a telling word the user may restore
+                self.refused("restore", l, "--identity", "shop")
+                self.plant("check", "- " + l)
+        self.assertEqual(self.cli("restore", GOOD, "--identity", "shop"), 0, self.out + self.err)
+        self.assertIn(GOOD, self.there())
+        self.plant("forgotten", *lines)
+
     def no_sync(self):
         return mock.patch.object(learn, "sync_teams", lambda: None)
 
@@ -380,7 +501,8 @@ class LeakBase(TwoHomes):
 
 # What sends something to the remote. A new command gets an entry: what it is called, and a method of LeakBase that plants
 # secrets where the command finds them, runs it and syncs.
-COMMANDS = [("extraction", "extraction"), ("sync", "synced"), ("forget", "forgotten"), ("undo", "undone")]
+COMMANDS = [("extraction", "extraction"), ("sync", "synced"), ("forget", "forgotten"), ("undo", "undone"),
+            ("share", "shared"), ("team_create", "created"), ("a_rule_proposal", "proposed"), ("restore", "restored")]
 
 
 class TestLeak(LeakBase):

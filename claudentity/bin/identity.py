@@ -56,6 +56,9 @@ def cmd_identity(args):
     if args.action in ("export", "import"):
         import learn  # only some commands need it: not loaded at the top
         return (learn.cmd_export if args.action == "export" else learn.cmd_import)(args)
+    if args.action == "soul" and core.team_link(args.name):  # the team's: it changes through a pull request
+        import teamcmd
+        return teamcmd.cmd_team_soul(args)
     with core.locked():
         ids = core.identities(strict=True)
         if args.action == "add":

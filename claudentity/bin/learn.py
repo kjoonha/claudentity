@@ -1050,6 +1050,23 @@ def route(identity, item, cwd):
     return (own, dict(item, text=left), why) if left or not text else (None, dict(item, text=text), None)
 
 
+def offer_rule(identity, ident, item, cwd, session):
+    """A rule the user spoke in a session holds for them at once, in their own rules.md; when it is the team's too and
+    may be shared, it waits here for the next sync to propose it. Whether it does. `cwd`: as in route."""
+    link, text = core.team_link(identity), " ".join(str(item.get("text") or "").split())
+    if not link or item.get("scope") != "team" or text in core.wiki.memory_entries(core.team_wiki(identity), "rules"):
+        return False
+    import share
+    import team  # only for a linked identity
+    import teamcmd
+    found = share.check(text)
+    why = "folder" if not team.eligible(link, cwd) else found[0] if found else None if link.get("auto") is True else "review"
+    if why:
+        hold_item(ident, dict(item, text=text), why)
+        return False
+    return teamcmd.want(ident, "add", text, session)
+
+
 HELD = "the list of lines held back from the team"
 
 
@@ -1329,6 +1346,21 @@ def write_undo(ident, rec, session=None):
             pass
 
 
+def undone_record(ident, key):
+    """The provenance record of the line with `key` that the newest undo record of the identity with id `ident` kept, or None."""
+    folder = undo_dir()
+    for n in sorted(os.listdir(folder), reverse=True) if os.path.isdir(folder) else ():
+        rec = core.user_json(os.path.join(folder, n))
+        if rec.get("identity") != ident:
+            continue
+        rows = [d.get("removed") or {} for d in (rec.get("meta") or {}).values()]
+        rows += [{key: r} for rel, line, r in (rec.get("team") or {}).get("removed") or () if prov.key(rel, line) == key]
+        for r in rows:
+            if isinstance(r.get(key), dict):
+                return r[key]
+    return None
+
+
 def safe_name(text):
     return re.sub(r"[^A-Za-z0-9._-]", "_", str(text))[:64]
 
@@ -1554,6 +1586,9 @@ def apply_entry(entry):
                     done = apply_item(identity, item, extra, item_info(entry, item, repo), folder)
                     if done and why:
                         hold_item(ident, item, why)
+                    if there and who != SHARED and item.get("target") == "rules" and not extra.get("_rules_full"):
+                        if aside("proposing a rule to the team", offer_rule, identity, ident, item, cwd, entry.get("session")):
+                            _changed[identity] = cwd
             except core.wiki.WikiError as e:
                 if why == "secret":  # no wiki takes it: the list says so, without the text
                     hold_item(ident, item, why)
@@ -1762,7 +1797,10 @@ def journal_entries(ident):
 
 def cmd_rules(args):
     """`claudentity rules [add <text> | remove <piece>] [--identity <identity>]`: the rules every session of the identity is shown whole
-    (`--identity shared`: the shared wiki's, for every identity)."""
+    (`--identity shared`: the shared wiki's, for every identity). `--team`: teamcmd.cmd_team_rule."""
+    if args.team:
+        import teamcmd
+        return teamcmd.cmd_team_rule(args)
     identity = pick_identity(args.identity)
     if not identity:
         return 1
@@ -1783,12 +1821,19 @@ def cmd_rules(args):
                 else:
                     done = tracked(folder, None, lambda: w.memory_remove(folder, "rules", text, "user"))
         except w.WikiError as e:
+            theirs = core.team_wiki(identity) if identity != SHARED else None
+            if args.action == "remove" and e.kind == "no_match" and theirs and any(text in r for r in w.memory_entries(theirs, "rules")):
+                return core.fail("that is a rule of the team: `claudentity rules remove \"<text>\" --team` proposes to take it "
+                                 "out, and it holds until that is merged. Nothing changed")
             return core.fail(str(e))
         if args.action == "add" and done.get("duplicate"):
             print("that rule is there already")
     entries = w.memory_entries(folder, "rules")
     size = len(w.read_text(w.memory_path(folder, "rules")) or "")
-    print(json.dumps({"identity": identity, "rules": entries, "chars": size, "cap": w.RULES_CHARS}, ensure_ascii=False))
+    out = {"identity": identity, "rules": entries, "chars": size, "cap": w.RULES_CHARS}
+    if identity != SHARED and core.team_wiki(identity):  # `rules` are then the user's own
+        out["team_rules"] = w.memory_entries(core.team_wiki(identity), "rules")
+    print(json.dumps(out, ensure_ascii=False))
     return 0
 
 
@@ -3275,6 +3320,7 @@ def add_parser(sub):
     ru.add_argument("action", nargs="?", choices=["list", "add", "remove"], default="list")
     ru.add_argument("text", nargs="*")
     ru.add_argument("--identity", help="the identity (`shared`: the rules for every identity); the only one when there is just one")
+    ru.add_argument("--team", action="store_true", help="add, remove: propose it to the identity's team, as a pull request")
     ru.set_defaults(func=lambda args: cmd_rules(args))
     ls.add_parser("status", help="whether learning is on, the excluded folders and today's cost") \
         .set_defaults(func=lambda args: cmd_learn_set("status", None))

@@ -342,6 +342,28 @@ class Remote(object):
 
     # ---- reading
 
+    def empty(self):
+        """Whether the remote has no branch and no tag at all."""
+        return not self._out(["ls-remote", NAME])
+
+    def has_branch(self, branch):
+        """Whether the remote has `branch` now."""
+        return bool(self._out(["ls-remote", NAME, "refs/heads/" + branch]))
+
+    def first_branch(self):
+        """The name an empty repository has for its default branch, "main" when it does not say. Only a clone tells."""
+        self._prepare()
+        tmp = tempfile.mkdtemp(prefix="claudentity-team-")
+        try:
+            args = ["clone", "-q", "--bare", "--template=", self.url, tmp]
+            p = _run(self._options[3:] + ["-c", "init.defaultBranch=main"] + args, self._environ, tmp)  # [3:]: not this repository's
+            if p.returncode:
+                raise _failed(args, p.stderr.decode("utf-8", "replace"))
+            name = (core.read_text(os.path.join(tmp, "HEAD")).strip() + " ").partition("refs/heads/")[2].strip()
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        return name if name and name != BRANCH else "main"
+
     def heads(self):
         """(the commit of the facts branch, that of the default branch) at the remote now, None for one it has not."""
         head = target = facts = None
@@ -471,6 +493,21 @@ class Remote(object):
                     raise _failed(args, p.stderr.decode("utf-8", "replace"))
                 out[rel] = p.stdout
         return out
+
+    def record_of(self, key):
+        """The record that the facts branch has, or had last, of the line with `key`, or None. Reads what is here: nothing is
+        fetched."""
+        now = self.facts_commit()
+        changed = self._out(["log", "-20", "--format=%H", "-S" + key, now, "--", ".meta.json"]).split() if now else []
+        for commit in [now] * bool(now) + [c + "^" for c in changed]:
+            try:
+                meta = _json((self.read(commit, ".meta.json") or b"").decode("utf-8", "replace"))
+            except TeamError:  # the first commit has none before it
+                continue
+            rec = meta["lines"].get(key) if isinstance(meta, dict) and isinstance(meta.get("lines"), dict) else None
+            if isinstance(rec, dict):
+                return _clean_record(rec, "")
+        return None
 
     def names(self, commit, folder):
         """The names of the regular files directly in `folder` ("" is the top), sorted."""
@@ -1643,6 +1680,8 @@ def _apply_default(name, own, folder, default):
         text = "".join(_bullet(e) + "\n" for e in default["rules"])
         if (wiki.read_text(os.path.join(folder, "rules.md")) or "") != text:
             wiki._write(os.path.join(folder, "rules.md"), text)
+        import teamcmd
+        teamcmd.rules_came(name, default["rules"])
 
 
 def _receive(name, ident, link, base, unsure, author, roots, came, default, done):
@@ -1853,6 +1892,8 @@ def sync(name, cwd=None):
         with core.locked("team-" + ident, LOCK_WAIT):
             try:
                 _sync(name, ident, link, cwd, done)
+                import teamcmd
+                teamcmd.send_waiting(name, ident, link, cwd)
             except (TeamError, core.StateError) as e:
                 done["error"] = str(e)
             except OSError as e:
