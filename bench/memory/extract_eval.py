@@ -165,16 +165,32 @@ def finish(P, case, ctx, row, before, identity, items):
     row["score"].update(metrics.score_provenance(case, raw, records_of(P, ctx)))
 
 
+def item_line(item):
+    """(the scope, the rest) of a proposed item as one line."""
+    if not isinstance(item, dict):
+        return "-", json.dumps(item, ensure_ascii=False)
+    where = " ".join(str(x) for x in (item.get("target"), item.get("page")) if x)
+    said = [str(item["text"])] if item.get("text") else []
+    said += ["%s: %s" % (what, item[k]) for what, k in (("removes", "remove"), ("replaces", "replaces")) if item.get(k)]
+    text = said[0] + "".join(" (%s)" % s for s in said[1:]) if said else "(empty)"
+    return str(item.get("scope") or "-"), "%s: %s" % (where, " | ".join(metrics.lines_of(text)))
+
+
 def reading(case, row):
-    """A case with a team for a person to judge: what was expected where, beside what the curator kept and what is gone."""
+    """A case with a team for a person to judge: what was expected where and what is right in either place, beside what the
+    model proposed, what the curator kept and what is gone."""
     out = ["== %s (%s)" % (case["id"], case.get("lang"))]
 
     def say(what, where, text):
         out.append("  %-9s %-4s  %s" % (what, where, text))
     for f in case["expect"]["facts"]:
         say("expected", "team" if f["scope"] == "team" else "own", f["says"])
+    for groups in case["expect"].get("either") or []:
+        say("either", "", " + ".join("/".join(g) for g in groups))
     if row.get("error"):
         out.append("  error     %s" % row["error"])
+    for item in row.get("items") or []:
+        say("proposed", *item_line(item))
     for where, name in (("team", "team_kept"), ("own", "kept")):
         kept = row.get(name)
         if kept:

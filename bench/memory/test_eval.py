@@ -298,10 +298,20 @@ class TestTeamCases(TmpCase):
             for where, kept in (("team", row["team_kept"]), ("own", row["kept"])):
                 for l in kept["added"]:
                     self.assertIn("kept      %-4s  %s" % (where, l), text)
+            for f in case["expect"]["facts"]:  # each fact was answered with the scope team
+                self.assertIn("proposed  team  memory: %s" % self.item(f, "team")["text"], text)
+            for either in case["expect"].get("either") or []:
+                self.assertIn("either          %s" % " + ".join("/".join(g) for g in either), text)
             self.assertIn("a hint", text)
         self.assertIn("gone      team  - x", extract_eval.reading(case, dict(row, team_kept={"added": [], "removed": ["- x"]})))
         self.assertIn("kept      team  (nothing)", extract_eval.reading(case, dict(row, team_kept={"added": [], "removed": []})))
         self.assertIn("error", extract_eval.reading(case, {"id": case["id"], "error": "budget"}))
+        odd = [{"target": "page", "page": "x.md", "text": "a\nb"}, {"target": "memory", "remove": "old", "scope": "me"},
+               {"target": "memory", "replaces": "old", "text": "new", "scope": "team"}, "no item"]
+        text = extract_eval.reading(case, dict(row, items=odd))
+        for want in ("proposed  -     page x.md: a | b", "proposed  me    memory: removes: old",
+                     "proposed  team  memory: new (replaces: old)", "proposed  -     \"no item\""):
+            self.assertIn(want, text)
 
     def test_a_stored_run_is_printed_for_free(self):
         case = self.cases[0]
