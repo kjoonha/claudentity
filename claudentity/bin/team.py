@@ -1676,8 +1676,9 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
         learn.forget_links(ident, learn.team_owner(ident), None, None, tags=tags)
 
     kept, held, names = _screen(merged, theirs, shown, _approved(ident), share.machine())
-    # before base.json says that it came
-    learn.aside("noting what a teammate learned too", _note_both, ident, facts, mine, shown, kept)
+    # before base.json says that it came; not written, the sync stops here and the next one looks again: without the note
+    # an undo would take the teammate's fact out for everybody
+    _note_both(ident, facts, mine, shown, kept)
     held = overlap + held
     done["held"] += len(held) + len(names)
     for rel in sorted(set(rel for rel, _, why in held if why != "secret")):

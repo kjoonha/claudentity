@@ -717,6 +717,16 @@ class TestSideStepsFail(Curated):
             self.assertEqual(self.facts(), ([self.DB], []))
         self.assertIn("My db port is 5433", self.memory("shop"))
 
+    def test_without_curator_log(self):
+        os.makedirs(os.path.join(self.home, "learn", "curator.log"))
+        self.curate(fact("Run make lint before a push"), {"target": "memory", "remove": self.DB, "scope": "me"},
+                    fact("The key is " + GITHUB), journal=["Did the thing"])
+        self.assertEqual(self.facts(), ([self.DB, "Run make lint before a push"], []))
+        self.assertIn("Did the thing", self.journal())
+        self.assertEqual(learn.teams_changed(), [("shop", self.repo)])
+        self.undo()
+        self.gone_for_good(([self.DB], []))
+
     def test_a_merged_root_that_cannot_be_dropped(self):
         self.relink(roots=[self.repo])
         with self.failing(".team"):
@@ -906,8 +916,30 @@ class TestUndoBetweenTwo(TwoHomes):
         self.learn("a", fact(self.LINT))
         self.learn("b", fact(self.LINT), said="2026-12-19T11:00:00Z")
         self.sync("a")
-        self.use("b")
-        os.makedirs(os.path.join(self.dir, "both.json"))  # what cannot be replaced by a file
+        self.sync("b")
+        self.learn("a", fact("Only Kim's"))
+        note, base, head = os.path.join(self.dir, "both.json"), self.state("base.json"), self.bare("rev-parse", "claudentity")
+        os.makedirs(note)  # what no file can take the place of
+        self.sync("a", error="both.json")
+        self.assertEqual((self.state("base.json"), self.bare("rev-parse", "claudentity")), (base, head))
+        os.rmdir(note)
+        self.sync("a", pushed=1)
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)  # of "Only Kim's"
+        self.assertEqual(team.both(self.id("shop")), {key(self.LINT)})
+        self.settle("Deploys run on box-a", self.LINT)
+
+    def test_what_both_learned_is_named_after_a_sync_that_failed(self):
+        self.learn("a", fact(self.LINT), fact("Only Kim's"))
+        self.learn("b", fact(self.LINT), said="2026-12-19T11:00:00Z")
+        self.sync("a")
+        self.sync("b")
+        self.use("a")
+        note = os.path.join(self.dir, "both.json")
+        os.makedirs(note)
+        team.sync("shop")
+        os.rmdir(note)
+        self.sync("a")
+        self.assertEqual(self.undo()["left"], [self.LINT])
         self.settle("Deploys run on box-a", self.LINT)
 
     def test_an_undo_before_the_teammates_word_came(self):

@@ -91,10 +91,13 @@ def over_budget():
 
 
 def note(text):
-    """A line in learn/curator.log: what the curator dropped or could not do."""
-    os.makedirs(learn_dir(), exist_ok=True)
-    with io.open(os.path.join(learn_dir(), "curator.log"), "a", encoding="utf-8", newline="\n") as f:
-        f.write(u"%s %s\n" % (core.wiki.stamp(), " ".join(str(text).split())))
+    """A line in learn/curator.log: what the curator dropped or could not do. One that cannot be written stops nothing."""
+    try:
+        os.makedirs(learn_dir(), exist_ok=True)
+        with io.open(os.path.join(learn_dir(), "curator.log"), "a", encoding="utf-8", newline="\n") as f:
+            f.write(u"%s %s\n" % (core.wiki.stamp(), " ".join(str(text).split())))
+    except OSError:
+        pass
 
 
 def aside(what, fn, *args):
@@ -103,10 +106,7 @@ def aside(what, fn, *args):
     try:
         return fn(*args)
     except Exception as e:  # noqa: BLE001 - whatever it is, the change is made
-        try:
-            note("%s failed: %s: %s" % (what, type(e).__name__, e))
-        except OSError:
-            pass
+        note("%s failed: %s: %s" % (what, type(e).__name__, e))
         return None
 
 
