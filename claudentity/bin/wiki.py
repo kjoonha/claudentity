@@ -119,25 +119,50 @@ INJECTION = [
 ]
 # A secret's value, never its name: a wiki goes into every later session of the identity, in other folders too,
 # and into `claudentity identity export` bundles. "the token is in $GITHUB_TOKEN" passes; the token itself does not.
+# Python's \b treats Korean letters as word characters, so "토큰은ghp_..." has no boundary before the token:
+# the secret patterns use ASCII boundaries instead.
+LB = r"(?<![A-Za-z0-9_])"
+RB = r"(?![A-Za-z0-9_])"
+# a value in an assignment (`DB_PASSWORD=...`): 8 or more characters with a letter among them, not a placeholder
+# ($VAR, ${VAR}, <password>, *** or %s), not a call (`getToken()`, `os.getenv(...)`), not a dotted name
+# (`settings.PASSWORD`), not a type (`Optional[str]`)
+VALUE = (r"[\"']?(?![$<*%{(]|[A-Za-z_][\w.]*\()(?![A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?:[\s\"'`,;)\]}>]|\Z))"
+         r"(?=[^\s\"'`,;()\[\]{}<>]*[A-Za-z])[^\s\"'`,;()\[\]{}<>]{8,}(?![^\s\"'`,;)\]}>])")
 SECRET_VALUES = [
-    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "a GitHub token"),
-    (re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"), "an API key (sk-...)"),
-    (re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}"), "a Stripe key"),
-    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "an AWS access key"),
-    (re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), "a Google API key"),
-    (re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"), "a Slack token"),
-    (re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}"), "a GitLab token"),
-    (re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"), "an npm token"),
-    (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"), "a JSON web token"),
+    (re.compile(LB + r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "a GitHub token"),
+    (re.compile(LB + r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"), "an API key (sk-...)"),
+    (re.compile(LB + r"(?:sk|rk)_live_[A-Za-z0-9]{16,}"), "a Stripe key"),
+    (re.compile(LB + r"whsec_[A-Za-z0-9]{24,}"), "a Stripe webhook secret"),
+    (re.compile(LB + r"(?:AKIA|ASIA)[0-9A-Z]{16}" + RB), "an AWS access key"),
+    (re.compile(LB + r"AIza[0-9A-Za-z_-]{35}" + RB), "a Google API key"),
+    (re.compile(LB + r"ya29\.[A-Za-z0-9_-]{20,}"), "a Google OAuth token"),
+    (re.compile(LB + r"xox[abprs]-[A-Za-z0-9-]{10,}"), "a Slack token"),
+    (re.compile(r"https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{16,}"), "a Slack webhook"),
+    (re.compile(r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]{20,}"),
+     "a Discord webhook"),
+    (re.compile(LB + r"glpat-[A-Za-z0-9_-]{20,}"), "a GitLab token"),
+    (re.compile(LB + r"npm_[A-Za-z0-9]{36}" + RB), "an npm token"),
+    (re.compile(LB + r"hf_[A-Za-z0-9]{30,}"), "a Hugging Face token"),
+    (re.compile(LB + r"SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"), "a SendGrid key"),
+    (re.compile(LB + r"pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{40,}"), "a PyPI token"),
+    (re.compile(LB + r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"), "a JSON web token"),
     (re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"), "a private key"),
-    # user:password@ in a URL, unless the password is a placeholder ($VAR, ${VAR}, <password>, ***, %s)
-    (re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@]+:(?![$<*%{]|password@|pass@|secret@)[^\s/@]{3,}@", re.I),
+    # user:password@ in a URL (a scheme starts after no scheme character: linear on `a.b.a.b...`), unless the password is a placeholder ($VAR, ${VAR}, <password>, ***, %s)
+    (re.compile(r"(?<![A-Za-z0-9_+.-])[a-z][a-z0-9+.-]*://[^\s/:@]+:(?![$<*%{]|password@|pass@|secret@)[^\s/@]{3,}@", re.I),
      "a password in a URL"),
     # password = hunter2, api_key: 1a2b..., unless it names a variable or a placeholder
-    (re.compile(r"\b(?:password|passwd|pwd|api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)"
+    (re.compile(LB + r"(?:password|passwd|pwd|api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)"
                 r"\s*(?:=|:|\bis\b)\s*[\"']?(?![$<*%{(]|\w+\(|xxx|your|the\b|in\b|from\b|set\b|stored\b|kept\b|read\b)"
                 r"[^\s\"'`.\[\](){}]{6,}(?![^\s\"'`.\[\](){}])(?![.\[(]\w)", re.I),
      "a password or key"),
+    # DB_PASSWORD=..., STRIPE_TOKEN: ..., PGPASSWORD=...: the names environment variables have (upper case: in
+    # lower case this is code, `next_token = self.peek`)
+    (re.compile(r"(?:_PASSWORD|_PWD|_TOKEN|_SECRET|_API_KEY|" + LB + r"PGPASSWORD)[\"']?[ \t]*[=:][ \t]*" + VALUE),
+     "a password or token in an assignment"),
+    # "api key: 1a2b..." in words; a digit tells a key from prose ("the API key: required")
+    (re.compile(LB + r"api[ _-]?key[ \t]*[=:][ \t]*(?=[\"']?[^\s\"'`]*\d)" + VALUE, re.I), "an API key"),
+    (re.compile(LB + r"Authorization[ \t]*[=:][ \t]*[\"']?(?:Bearer|Basic)[ \t]+" + VALUE, re.I),
+     "an Authorization header's credential"),
 ]
 
 
