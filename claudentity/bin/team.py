@@ -22,14 +22,17 @@ import wiki
 
 class TeamError(Exception):
     """Something about the team's repository did not work. Its text never holds a credential."""
+    unsent = False  # of a push: whether it is certain that nothing arrived. Not after a time-out or a lost connection
 
 
 class Rejected(TeamError):
     """Somebody else pushed first: fetch, merge, try again."""
+    unsent = True
 
 
 class AuthError(TeamError):
     """The repository refuses this user, or there is none: it stays so until the user does something."""
+    unsent = True
 
 
 # ---------------------------------------------------------------- the repository's URL
@@ -212,6 +215,7 @@ CONFIG = ("commit.gpgSign=false", "push.gpgSign=false", "push.pushOption=", "gc.
           "core.protectNTFS=false")  # nothing is checked out: names Windows cannot have (aux.c) are no problem
 NO_OBJECT = re.compile(r"unadvertised object|not our ref")
 REFUSED = re.compile(r"^!\t[^\t]*\t\[([^\]]*)\](?: \((.*)\))?", re.M)  # of push --porcelain
+NO = ("rejected", "remote rejected")  # its answers that the branch was not changed; "remote failure" is none
 LOST_LOCK = re.compile(r"cannot lock ref|failed to update ref|failed to lock|incorrect old value|reference already exists")
 NOT_LOST = re.compile(r"; cannot create '|Permission denied|No space left")  # the ref cannot be written at all
 
@@ -507,7 +511,7 @@ class Remote(object):
 
     def push(self, commit, branch):
         """Make `commit` the remote's `branch` and return what the remote printed (its lines). Rejected when the
-        branch has moved on; never forced."""
+        branch has moved on; never forced. The error of a push that failed says in `unsent` whether git had an answer."""
         self._check_commit(commit)
         args = ["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no", NAME,
                 "%s:refs/heads/%s" % (commit, branch)]
@@ -516,15 +520,20 @@ class Remote(object):
         if p.returncode == 0:
             return "\n".join(_remote_said(text))
         refused = REFUSED.search(p.stdout.decode("utf-8", "replace"))
+        kind, why = (refused.group(1), refused.group(2) or "") if refused else (None, "")
         if not refused or NO_OBJECT.search(text):  # git here could not make what it sends: no refusal
-            raise _failed(args, text)
-        kind, why = refused.group(1), refused.group(2) or ""
+            e = _failed(args, text)
+            if refused:
+                e.unsent = kind in NO
+            raise e
         if kind == "rejected" and why in ("fetch first", "non-fast-forward"):
             raise Rejected("somebody else pushed first (%s)" % why)
         if kind == "remote rejected" and LOST_LOCK.search(why) and not NOT_LOST.search(why + text):
             raise Rejected("somebody else pushes at this moment")
         said = " | ".join(_remote_said(text))[:MAX_SAID]
-        raise TeamError("the remote refused the push (%s)%s" % (_clean(why or kind), ": " + said if said else ""))
+        e = TeamError("the remote refused the push (%s)%s" % (_clean(why or kind), ": " + said if said else ""))
+        e.unsent = kind in NO
+        raise e
 
 
 # ---------------------------------------------------------------- a team's facts
@@ -649,7 +658,11 @@ def _merge_list(base, mine, theirs):
 def _merge_rows(base, mine, theirs):
     """(the merged lines of three lists of lines, the lines of mine it leaves out), by `git merge-file`; where the
     changes overlap, by _merge_hunk."""
-    there, sides = set(theirs), {"mine": mine, "base": base, "theirs": theirs}
+    there, sides, fence = set(), {"mine": mine, "base": base, "theirs": theirs}, None
+    for l in theirs:  # its lines outside code blocks: there a line that stands twice says nothing new
+        fence = _fence(fence, l)
+        if not fence:
+            there.add(l)
     # longer than what any line starts with, so no line looks like one of git's marks
     size = 7 + max([len(re.match(r"[<|=>]*", l).group()) for rows in sides.values() for l in rows] or [0])
     tmp = tempfile.mkdtemp(prefix="claudentity-team-")
@@ -661,33 +674,72 @@ def _merge_rows(base, mine, theirs):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if not 0 <= p.returncode < 128:  # not a number of overlaps: git could not do it
-        return _merge_hunk(base, mine, theirs, there)
-    out, lost, hunk, part = [], [], None, None
+        return _merge_hunk(base, mine, theirs, there, None)
+    out, lost, hunk, part, fence = [], [], None, None, None
     marks = dict((c * size, c) for c in "<|=>")
     for l in p.stdout.decode("utf-8").split("\n")[:-1]:
         mark = marks.get(l[:size])
         if mark == "<":
             hunk = {"<": [], "|": [], "=": []}
         if mark == ">":
-            kept, left_out = _merge_hunk(hunk["|"], hunk["<"], hunk["="], there)
+            kept, left_out = _merge_hunk(hunk["|"], hunk["<"], hunk["="], there, fence)
+            for k in kept:
+                fence = _fence(fence, k)
             out += kept
             lost += left_out
             part = None
         elif mark:
             part = hunk[mark]
+        elif part is None:
+            fence = _fence(fence, l)
+            out.append(l)
         else:
-            (out if part is None else part).append(l)
+            part.append(l)
     return out, lost
 
 
-def _merge_hunk(base, mine, theirs, there):
+FENCE = re.compile(r"\s*(?:[-*+]\s+)?(?:(`{3,})[^`]*$|~{3,})")  # the line that starts or ends a code block
+
+
+def _fence(fence, line):
+    """The mark of the code block that is open after `line`, or None; `fence`: the one before it."""
+    m = FENCE.match(line)
+    if not m:
+        return fence
+    mark = "`" if m.group(1) else "~"
+    return mark if fence is None else None if fence == mark else fence
+
+
+def _edit(base, rows):
+    """(where, what went, what came) for the one stretch of `base` outside which `rows` is the same."""
+    most, at, end = min(len(base), len(rows)), 0, 0
+    while at < most and base[at] == rows[at]:
+        at += 1
+    while end < most - at and base[-1 - end] == rows[-1 - end]:
+        end += 1
+    return at, base[at:len(base) - end], rows[at:len(rows) - end]
+
+
+def _merge_hunk(base, mine, theirs, there, fence):
     """_merge_rows for a place both sides changed. A line of the base that both changed is a conflict: theirs stays and what
-    I put there is left out. Else theirs and then what I added, without what their text (`there`, a set) has already."""
+    I put there is left out. Else theirs and then what I added, without the lines their text has already (`there`, a set).
+    In a code block (`fence`: the hunk starts in one), or with one, no line may go or move by itself: both additions
+    stay whole, and where they cannot be told from changed lines it is a conflict."""
     was, have, left = set(base), set(mine), set(theirs)
-    added = [l for l in mine if l not in was and l not in there]
-    if any(l.strip() and l not in have and l not in left for l in base) and any(l.strip() for l in added):
-        return theirs, [l for l in added if l.strip()]
-    return [l for l in theirs if l not in was or l in have] + added, []
+    (at, went, added), (their_at, their_went, their_added) = _edit(base, mine), _edit(base, theirs)
+    if added == their_added:
+        added = []
+    elif added and (fence or any(FENCE.match(l) for l in base + mine + theirs)):
+        if not went and at in (0, len(base)):
+            return added + theirs if at < len(base) else theirs + added, []
+        if not their_went and their_at in (0, len(base)):
+            return their_added + mine if their_at < len(base) else mine + their_added, []
+        return theirs, [l for l in added if l.strip() and (l not in was or FENCE.match(l))]
+    added = [l for l in added if not l.strip() or l not in was and l not in there]
+    content = [l for l in added if l.strip()]
+    if content and any(l.strip() and l not in have and l not in left for l in base):
+        return theirs, content
+    return [l for l in theirs if l not in was or l in have] + (added if content else []), []
 
 
 def _merge_page(base, mine, theirs):
@@ -986,7 +1038,7 @@ def _screen(facts, theirs, shown, approved, env):
     visible here) does not hold, and each line and name passes or is `approved` by itself. A line taken out that had
     replaced one of the team's leaves that one in its place."""
     out, held, names = dict(facts, pages=dict(facts["pages"])), [], []
-    replaced, there = _keys(shown), _rows(theirs)
+    replaced, there, seen = _keys(shown), _rows(theirs), _rows(shown)
 
     def refused(rel, line, text=None):
         """Why `line` (a page's name: `text` is what it says) may not go, or None."""
@@ -1013,7 +1065,8 @@ def _screen(facts, theirs, shown, approved, env):
                 continue
             held.append((rel, l, why[i]))
             if i == 0 and rel != "memory.md" and wiki.WHEN.match(l.strip()):
-                left += [o for o in old[:1] if wiki.WHEN.match(o.strip())] if old else [_when(rel[6:])]
+                # the team's as it is shown here, never one that is hidden
+                left += [o for o in seen.get(rel, [])[:1] if wiki.WHEN.match(o.strip())] or [_when(rel[6:])]
                 continue
             was = replaced.get((facts["lines"].get(prov.key(rel, l)) or {}).get("was"))
             if was and was not in have:
@@ -1474,8 +1527,12 @@ def _sync(name, ident, link, cwd, done):
         _write_base(ident, commit, shown, pending={"commit": sent, "facts": kept})
         try:
             remote.push(sent, BRANCH)
-        except Rejected:
-            continue
+        except TeamError as e:
+            if e.unsent:  # an answer: nothing is left open
+                _write_base(ident, commit, shown)
+            if isinstance(e, Rejected):
+                continue
+            raise
         _write_base(ident, sent, kept)
         _write_level(ident, link, remote, sent, here, checkout)
         new, gone, _ = _changes(shown, kept)

@@ -107,6 +107,33 @@ class TestMerge(unittest.TestCase):
         got, lost = team.merge(f(pages={"x.md": "when: x\n"}), f(pages={"x.md": bare}), page("theirs"))
         self.assertEqual((got["pages"], lost), ({"x.md": "when: x\n- theirs\n" + "\n".join(marks) + "\n"}, []))
 
+    def test_blank_lines_and_code_blocks_both_sides_added_stay_whole(self):
+        def page(*lines):
+            return f(pages={"x.md": "when: x\n" + "".join(l + "\n" for l in lines)})
+        make, test = ("```sh", "cd app", "make", "```"), ("```sh", "cd app", "make test", "```")
+        block, tilde = ("```sh", "cd app", "```"), ("~~~", "```", "cd app", "~~~")
+        for base, mine, theirs, left in (
+                (("- a",), ("- a", "", "Mine"), ("- a", "", "Theirs"), ("- a", "", "Theirs", "", "Mine")),
+                (("- a",), ("- a",) + make, ("- a",) + test, ("- a",) + test + make),
+                (("- a",), ("- a", "- b") + make, ("- a", "- b") + test, ("- a", "- b") + test + ("- b",) + make),
+                (("- a",), ("- a", "cd app"), ("- a",) + make, ("- a",) + make + ("cd app",)),
+                (("- a",), ("- a",) + tilde, ("- a",) + make, ("- a",) + make + tilde),
+                (("- a",), ("- a",) + make, ("- b",), ("- b",) + make),  # beside a line only they changed
+                (("- a",), ("- b",), ("- a",) + make, ("- b",) + make),  # ... or only I did
+                (("- a",), make + ("- a",), ("- b",), make + ("- b",)),
+                (("- a",), ("- a", "- b", "", "```", "x", "```"), ("- a", "- b"), ("- a", "- b", "- b", "", "```", "x", "```")),
+                (block, block[:2] + ("run", "sleep 1", "```"), block[:2] + ("test", "sleep 1", "```"),
+                 block[:2] + ("test", "sleep 1", "run", "sleep 1", "```")),  # both inside one block
+                ((), make, test, test + make)):
+            got, lost = team.merge(page(*base), page(*mine), page(*theirs))
+            self.assertEqual((got["pages"], lost), (page(*left)["pages"], []))
+            self.assertEqual(team.merge(page(*theirs), got, got), (got, []))  # it settles
+            self.assertEqual(team.merge(page(*theirs), page(*theirs), got), (got, []))
+        # a line they took out between my two additions does not come back with my block
+        got, lost = team.merge(page("- a", "- gone"), page(*(("- a", "- b", "- gone") + make)), page("- c"))
+        self.assertEqual(got["pages"], page("- c")["pages"])
+        self.assertEqual(lost, [("x.md", ["- b"] + list(make))])
+
     def test_a_when_line_changed_on_both_sides(self):
         def page(when, *lines):
             return f(pages={"x.md": "when: %s\n" % when + "".join("- %s\n" % l for l in lines)})

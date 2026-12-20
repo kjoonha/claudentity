@@ -1035,6 +1035,31 @@ class TestRemoteErrors(GitBase):
         self.assertIn("ask the owners", str(e.exception))
         self.assertNotIn(TOKEN, str(e.exception))
 
+    def test_a_failed_push_says_whether_it_is_certain_that_nothing_was_sent(self):
+        commit, real = self.fact(), core.run_timed
+        self.assertTrue(team.Rejected("x").unsent)
+
+        def says(out, err, stopped=False):
+            def run(argv, *a, **kw):
+                if "push" not in argv:
+                    return real(argv, *a, **kw)
+                done = subprocess.CompletedProcess(argv, 1, out.encode(), err.encode())
+                done.timed_out = stopped
+                return done
+            with mock.patch.object(core, "run_timed", run), self.assertRaises(team.TeamError) as e:
+                self.remote.push(commit, "claudentity")
+            return e.exception.unsent
+        line = "!\t%s:refs/heads/claudentity\t[%%s] (%%s)\n" % commit
+        for out, err, want in ((line % ("rejected", "fetch first"), "", True),
+                               (line % ("remote rejected", "pre-receive hook declined"), "", True),
+                               (line % ("remote rejected", "cannot lock ref"), "", True),
+                               ("", "fatal: Authentication failed for 'https://example.com/x'", True),
+                               (line % ("remote failure", "remote failed to report status"), "", False),
+                               ("", "fatal: the remote end hung up unexpectedly", False),
+                               ("", "fatal: unable to access: Could not resolve host: example.com", False)):
+            self.assertIs(says(out, err), want, (out, err))
+        self.assertIs(says("", "", stopped=True), False)
+
     def test_a_push_returns_what_the_remote_said(self):
         self.server_hook("post-receive", "echo 'Create a pull request:' >&2\necho '  https://example.com/pull/new/x' >&2\n")
         self.assertEqual(self.remote.push(self.fact(), "claudentity").split("\n"),

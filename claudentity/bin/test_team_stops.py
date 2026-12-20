@@ -111,6 +111,76 @@ class TestPushedBack(TwoHomes):
         self.assertEqual(self.facts(), ["Fact one"])  # what I removed since does not come back from my own push
         self.assertEqual(self.there(), "- Fact one")
 
+    def race(self, between, stop=False):
+        """b syncs, and `between` runs before its push, which is so rejected; with `stop` the process ends right there."""
+        real, seen = team.Remote.push, []
+
+        def push(*a):
+            if not seen:
+                seen.append(1)
+                between()
+                self.use("b")
+                if stop:
+                    with self.assertRaises(team.Rejected):
+                        real(*a)
+                    raise Stop()
+            return real(*a)
+        with mock.patch.object(team.Remote, "push", push):
+            if not stop:
+                return self.sync("b", held=0)
+            self.use("b")
+            with self.assertRaises(Stop):
+                team.sync("shop")
+
+    def test_two_first_syncs_at_the_same_time_lose_nothing(self):
+        self.use("a")
+        self.teach("Kim's fact")
+        self.teach("when: x\n- Kim's step", page="x.md")
+        self.use("b")
+        self.teach("Lee's fact")
+        self.teach("when: x\n- Lee's step", page="x.md")
+        got = self.race(lambda: self.sync("a", pushed=2))
+        self.assertEqual((got["pushed"], got["pulled"]), (2, 2))
+        for who in "ab":
+            self.sync(who, held=0, pushed=0)
+            self.assertEqual((self.facts(), self.page("x.md")),
+                             (["Kim's fact", "Lee's fact"], "when: x\n- Kim's step\n- Lee's step\n"))
+
+    def test_a_stop_right_after_a_rejected_push_loses_nothing(self):
+        self.use("a")
+        self.teach("Kim's fact")
+        self.use("b")
+        self.teach("Lee's fact")
+        self.race(lambda: self.sync("a", pushed=1), stop=True)
+        self.sync()  # what git answered is not on disk: the user is asked
+        self.assertEqual((self.facts(), wiki.memory_entries(self.own)), (["Kim's fact"], ["Lee's fact"]))
+        self.assertEqual([h["why"] for h in self.state("held.json")], ["review"])
+
+    def test_a_first_push_the_server_refused(self):
+        self.use("b")
+        self.teach("Lee's fact")
+        self.server_hook("pre-receive", "exit 1\n")
+        self.sync(error="refused")
+        self.assertNotIn("pending", self.state("base.json"))
+        os.remove(self.path("srv.git/hooks/pre-receive"))
+        self.use("a")
+        self.teach("Kim's fact")
+        self.sync("a", pushed=1)
+        self.sync("b", pushed=1, held=0)
+        self.assertEqual(self.there(), "- Kim's fact\n- Lee's fact")
+
+    def test_a_rejected_push_on_a_branch_made_anew(self):
+        self.received_and_gone()
+        self.sync("b", pushed=1)
+        self.teach("New fact")
+        left = {"memory.md": b"- Kept fact\n- Lee's fact\n", "pages/x.md": b"when: x\n- Kept line\n"}
+        self.assertEqual(self.race(lambda: self.push_files(left, keep=False))["pushed"], 1)
+        for who in "bab":
+            self.sync(who, held=0, pushed=0)
+            self.assertEqual((self.facts(), wiki.pages(self.wiki)), (["Kept fact", "Lee's fact", "New fact"], ["x.md"]))
+            self.assertEqual(self.page("x.md"), "when: x\n- Kept line\n")
+        self.assertNotIn("Purged", self.everything())
+
     def test_a_push_that_did_not_arrive_goes_again(self):
         self.teach("Fact one")
         self.sync()
