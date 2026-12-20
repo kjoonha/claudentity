@@ -1189,7 +1189,7 @@ def _screen(facts, theirs, shown, approved, env):
 
     def refused(rel, line, text=None):
         """Why `line` (a page's name: `text` is what it says) may not go, or None."""
-        got = share.check(line if text is None else text, env)
+        got = share.check(line, env) if text is None else share.check_name(text, env)
         return got[0] if got and (got[0] == "secret" or prov.key(rel, line).split("#")[1][:8] not in approved) else None
 
     for rel, rows in _rows(facts).items():
@@ -1296,26 +1296,34 @@ def _screen_page(rows, added, why):
     for block in learn.PEM_KEY.finditer(text):  # a key's inner lines have no form of their own
         why.update((i, "secret") for at, i in starts if at + len(rows[i]) > block.start() and at < block.end())
     rest = [i for i in added if not why[i]]
-    if wiki.secret_problem("\n".join(rows[i] for i in rest)):  # split over lines: which of them it is cannot be told
-        why.update((i, "secret") for i in rest)
+    old = set(range(len(rows))) - set(added)  # a command may have begun on a line the team has already
+    if wiki.secret_problem("\n".join(rows[i] for i in rest)) or rest and old and wiki.secret_problem(
+            "\n".join(rows[i] for i in sorted(old | set(rest)))) and not wiki.secret_problem("\n".join(rows[i] for i in sorted(old))):
+        why.update((i, "secret") for i in rest)  # split over lines: which of them it is cannot be told
     return why
 
 
 _TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
-_HASH = re.compile(r"[0-9a-f]{7,64}")  # of a commit or a file
+_HASH = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")  # of a commit or a file, whole: a shorter one may be a key
 _SHAPES = {"source": re.compile("|".join(prov.SOURCES)), "evidence": re.compile("|".join(prov.EVIDENCE)),
            "learned": _TIME, "said": _TIME, "was": LINE_KEY}  # what these fields of a record may say
+
+
+def _slug_passes(slug):
+    """Whether a repository's slug may stand in a record: one may be called `acme/token-service`, so words are no reason."""
+    return len(slug) <= prov.TEAM_REPO["slug"] and not wiki.secret_problem(slug) and not share.KEY_NAME.search(slug)
 
 
 def _screen_record(record, env):
     """`record` without the paths, symbols and names in it that fail the check, and without the fields that are not what
     claudentity writes there (`by` is who shares it: not checked)."""
     def ok(text):
-        return not share.check(text, env)
+        return not share.check_name(text, env)
     out = dict((k, v) for k, v in record.items() if k not in _SHAPES or _SHAPES[k].fullmatch(v))
     if "repo" in out:
         out["repo"] = dict((k, v) for k, v in out["repo"].items() if (
-            _HASH.fullmatch(v) if k == "commit" else k == "slug" and not wiki.secret_problem(v) or ok(v)))
+            _HASH.fullmatch(v) if k == "commit" else
+            k == "slug" and _slug_passes(v) or ok(v)))
     if "files" in out:
         out["files"] = [dict(((k, v) for k, v in x.items() if k != "sha1" or _HASH.fullmatch(v)),
                              symbols=[s for s in x.get("symbols") or [] if ok(s)]) for x in out["files"]
@@ -1697,6 +1705,7 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     for rel, l, why in held + [(rel, rel[6:], why) for rel, why in names]:
         hold(ident, rel, l, why)
     path = os.path.join(folder, prov.ROOTS_FILE)
+    roots = dict((s, root) for s, root in roots.items() if _slug_passes(s))  # no record names another one
     if roots and dict(core.user_json(path), **roots) != core.user_json(path):  # before the records that said so go
         os.makedirs(folder, exist_ok=True)
         core.write_json_atomic(path, dict(core.user_json(path), **roots))

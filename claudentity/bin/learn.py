@@ -127,19 +127,13 @@ def block_text(content):
 
 # what the user wrapped in <private>...</private> never reaches the extractor (an unclosed tag hides the rest)
 PRIVATE = re.compile(r"<private>(.*?)(?:</private>|\Z)", re.S | re.I)
-# a private key whole, its body too (the secret pattern alone names only its first line)
-PEM_KEY = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----.*?"
-                     r"(?:-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----|\Z)", re.S)
+PEM_KEY = core.wiki.PEM_KEY
 PRIVATE_MIN = 3  # a wrapped text shorter than this is not looked for elsewhere: it would blank common words
 
 
 def unshared(text):
     """`text` with its <private> parts and the secret values claudentity knows (tokens, keys, passwords) blanked out."""
-    text = PRIVATE.sub("[private]", str(text or ""))
-    text = PEM_KEY.sub("[secret]", text)
-    for pattern, _ in core.wiki.SECRET_VALUES:
-        text = pattern.sub("[secret]", text)
-    return text
+    return core.wiki.blanked(PRIVATE.sub("[private]", str(text or "")))
 
 
 # a note an agent writes for its future self (Claude Code's auto memory, a memory/ folder): its text is kept
@@ -634,7 +628,7 @@ def parse_answer(text):
     answer.setdefault("items", [])
     journal = answer.get("journal")
     journal = [journal] if isinstance(journal, str) else journal if isinstance(journal, list) else []
-    answer["journal"] = [journal_line(j) for j in journal if isinstance(j, str) and j.strip()][:3]
+    answer["journal"] = [j for j in journal if isinstance(j, str) and j.strip()][:3]
     for item in answer["items"]:
         if isinstance(item, dict) and "unforgets" in item:
             got = unforget_tags(item.pop("unforgets"))
@@ -1043,7 +1037,7 @@ def route(identity, item, cwd):
         found = None if removing else share.check(text)
         if target == "page" and not removing and not found:
             if not there or not os.path.isfile(core.wiki.page_path(there, item["page"])):
-                found = share.check(item["page"][:-3])  # a new page's name goes out too
+                found = share.check_name(item["page"][:-3])  # a new page's name goes out too
         why = found[0] if found else None if link.get("auto") is True and there and team.whole(ident) else "review"
     if not why:
         return there, item, None
@@ -1700,7 +1694,7 @@ def write_journal(ident, entry, now=None, labels=None):
         return None
     body = NL.join("- " + journal_line(l, labels or {}) for l in lines)
     try:
-        core.wiki.scan(body)
+        core.wiki.scan(NL.join(lines))  # before a line is cut: a piece of a secret has no form
     except core.wiki.WikiError as e:
         note("journal of %s dropped: %s" % (entry.get("session"), first_line(e)))
         return None

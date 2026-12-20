@@ -290,6 +290,11 @@ def _safe_commands(commands):
     return out
 
 
+def _commands(value):
+    """The first five safe commands of `value`, cut after they were checked."""
+    return [c[:200] for c in _safe_commands(_strs(value, 50, 5000))][:5]
+
+
 def record(text, info):
     """The record of a new line from `info`: source, session, evidence, cwd, repo, paths, files, commands."""
     info = info or {}
@@ -314,7 +319,7 @@ def record(text, info):
             files = anchors(text, info)
             if files:
                 rec["files"] = files
-    commands = _safe_commands(_strs(info.get("commands"), 50, 200))[:5]
+    commands = _commands(info.get("commands"))
     if commands:
         rec["commands"] = commands
     return rec
@@ -438,13 +443,15 @@ TEAM_PATH = 300
 TEAM_SYMBOL = 100
 
 
-def _plain(text, size):
-    """`text` as one line of at most `size` characters, without control and invisible characters."""
-    return W.INVISIBLE.sub("", W.CONTROL.sub("", " ".join(text.split()))).strip()[:size]
+def _plain(text):
+    """`text` as one line, without control and invisible characters."""
+    return W.INVISIBLE.sub("", W.CONTROL.sub("", " ".join(text.split()))).strip()
 
 
 def _plain_fields(raw, sizes):
-    """The string fields of `raw` that `sizes` names, cleaned; TypeError when one is no string."""
+    """The string fields of `raw` that `sizes` names, cleaned; TypeError when one is no string. One that is longer than its
+    size is left out, never cut: the rest of a secret has no form that the check before sharing knows. Only the name of
+    who shares (`by`, not checked) is cut."""
     out = {}
     for name, size in sizes.items():
         value = raw.get(name)
@@ -452,7 +459,11 @@ def _plain_fields(raw, sizes):
             continue
         if not isinstance(value, str):
             raise TypeError(name)
-        out[name] = _plain(value, size)
+        value = _plain(value)
+        if name == "by":
+            value = value[:size]
+        if len(value) <= size:
+            out[name] = value
     return out
 
 
@@ -470,12 +481,12 @@ def _team_record(raw, text):
             return None
         rec["files"] = []
         for f in found[:MAX_FILES]:
-            got = _plain_fields(f, {"path": len(f["path"]), "sha1": 40})
+            got = _plain_fields(f, {"path": TEAM_PATH, "sha1": 40})
             symbols = f.get("symbols") or []
             if not isinstance(symbols, list) or not all(isinstance(s, str) for s in symbols):
                 return None
-            if got["path"] == f["path"][:TEAM_PATH]:
-                got["symbols"] = [s for s in symbols[:MAX_SYMBOLS] if s and s == _plain(s, TEAM_SYMBOL)]
+            if got.get("path") == f["path"]:
+                got["symbols"] = [s for s in symbols[:MAX_SYMBOLS] if s and s == _plain(s) and len(s) <= TEAM_SYMBOL]
                 rec["files"].append(got)
         return rec
     except (AttributeError, KeyError, TypeError):  # not the dicts and strings a record is made of
@@ -648,21 +659,26 @@ def team_record(rec, by, slug):
 
 
 def imported(raw):
-    """What a bundle's provenance says, as strings and short lists only; the rest is dropped."""
+    """What a bundle's provenance says, as strings and short lists only; the rest is dropped, and what is too long (never
+    cut: see _plain_fields)."""
     if not isinstance(raw, dict):
         return {}
-    out = dict((k, str(raw[k])[:80]) for k in ("source", "session", "learned") if isinstance(raw.get(k), str))
+
+    def short(value, size=80):
+        return isinstance(value, str) and len(value) <= size
+
+    out = dict((k, raw[k]) for k in ("source", "session", "learned") if short(raw.get(k)))
     if raw.get("evidence") in EVIDENCE:
         out["evidence"] = raw["evidence"]
     repo = raw.get("repo")
     if isinstance(repo, dict):
-        out["repo"] = dict((k, str(repo[k])[:80]) for k in ("name", "commit", "branch") if isinstance(repo.get(k), str))
-    files = [dict(path=f["path"][:200], symbols=_strs(f.get("symbols"), MAX_SYMBOLS, 60)) for f in
+        out["repo"] = dict((k, repo[k]) for k in ("name", "commit", "branch") if short(repo.get(k)))
+    files = [dict(path=f["path"], symbols=[s for s in _strs(f.get("symbols"), MAX_SYMBOLS, 1000) if short(s, 60)]) for f in
              (raw.get("files") if isinstance(raw.get("files"), list) else [])[:MAX_FILES]
-             if isinstance(f, dict) and isinstance(f.get("path"), str)]
+             if isinstance(f, dict) and short(f.get("path"), 200)]
     if files:
         out["files"] = files
-    commands = _safe_commands(_strs(raw.get("commands"), 50, 200))[:5]
+    commands = _commands(raw.get("commands"))
     if commands:
         out["commands"] = commands
     return out

@@ -4,6 +4,7 @@ line, an index.md claudentity builds from those lines, and a log.md line per cha
 also holds user.md (the user's preferences and corrections), an identity's also soul.md (who it is).
 Writes are capped, start from the current text, refuse near-duplicates and prompt-injection
 text, and nothing is deleted: `wiki prune --apply` moves a page nobody wrote for a long time to .archive/."""
+import base64
 import difflib
 import errno
 import hashlib
@@ -176,7 +177,7 @@ SERVICE_TOKENS = (
     r"dt0[a-z][0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{60,}", r"EZ[AT]K[A-Za-z0-9]{50,}", r"FLWSECK(?:_TEST)?-[A-Za-z0-9]{12,}",
     r"f(?:o1|m[12][ar]?)_[A-Za-z0-9_+/-]{40,}", r"fio-u-[A-Za-z0-9_=-]{40,}", r"GOCSPX-[A-Za-z0-9_-]{20,}",
     r"gl(?:sa|c)_[A-Za-z0-9+/_=]{32,}", r"pat\.[A-Za-z0-9_-]{22}\.[0-9a-f]{24}\.[A-Za-z0-9]{20}", r"HRKU-[A-Za-z0-9_-]{30,}",
-    r"ico-[A-Za-z0-9]{32}", r"lin_(?:api|oauth)_[A-Za-z0-9]{32,}", r"[0-9a-f]{32}-us[0-9]{1,2}", r"key-[0-9a-f]{32}",
+    r"ico-[A-Za-z0-9]{32}", r"lin_(?:api|oauth)_[A-Za-z0-9]{32,}", r"[0-9a-f]{32}-us[0-9]{1,2}",
     r"NR(?:AK|JS|II)-[A-Za-z0-9_-]{19,}", r"ntn_[A-Za-z0-9]{40,}", r"sha256~[A-Za-z0-9_-]{43}", r"p8e-[a-z0-9]{32}",
     r"pplx-[A-Za-z0-9]{40,}", r"pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_=.-]{32,}", r"PMAK-[0-9a-f]{24}-[0-9a-f]{34}",
     r"pnu_[a-z0-9]{36}", r"pul-[0-9a-f]{40}", r"rdme_[a-z0-9]{60,}", r"rubygems_[0-9a-f]{48}", r"tk-us-[A-Za-z0-9_-]{48}",
@@ -185,6 +186,88 @@ SERVICE_TOKENS = (
     r"[0-9]{8,10}:AA[A-Za-z0-9_-]{32,}", r"[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,}", r"SK[0-9a-fA-F]{32}",
     r"tfp_[A-Za-z0-9_=.-]{40,}", r"hv[sbr]\.[A-Za-z0-9_-]{24,}", r"ops_eyJ[A-Za-z0-9+/_=-]{50,}",
     r"[A-Za-z0-9_~.]{3}[0-9]Q~[A-Za-z0-9_~.-]{31,}", r"[MNO](?=[A-Za-z_-]{0,25}[0-9])[A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}")
+
+
+class _Finder(object):
+    """What SECRET_VALUES needs of a compiled pattern, for a value that one pattern cannot tell: `spans(text)` yields the
+    (start, end) of each."""
+
+    def __init__(self, spans):
+        self.spans = spans
+
+    def search(self, text):
+        return next(iter(self.spans(text)), None)
+
+    def sub(self, new, text):
+        out, at = [], 0
+        for start, end in self.spans(text):
+            out += [text[at:start], new]
+            at = end
+        return "".join(out) + text[at:]
+
+
+# what stands in an example where a password goes: a variable, `user:password`, DEPLOY_PASSWORD, ***
+_STAND_IN = re.compile(r"[$<%{*].*|[xX.]+|(?i:(?:your|the)?[-_ ]?(?:password|passwd|passphrase|pass|pwd|pw|secret|token|api[-_ ]?key|key))|"
+                       r"[A-Z][A-Z0-9_]*_(?:PASSWORD|PASS|PWD|PW|SECRET|TOKEN|KEY)", re.S)
+_PORTS = re.compile(r"(?:[0-9.]+:)?[0-9]+:[0-9]+(?:/[a-z]+)?")  # docker's -p3306:3306, beside a container called mysql
+# an argument, quoted (in JSON with \" too) or not: `v` or `w` is the password
+_PASSWORD = r"(?:(?P<q>\\?[\"'])(?P<v>(?:(?!(?P=q))[^\n]){3,})|(?P<w>[^\s\"'`]{3,}))"
+_USER_PASSWORD = (r"(?:(?P<q>\\?[\"'])(?P<n>[^\"':\n]{0,100}):(?P<v>(?:(?!(?P=q))[^\n]){3,})|"
+                  r"(?P<m>[^\s\"':`]{0,100}):(?P<w>[^\s\"'`]{3,}))")
+# the rest of one command: to the line's end or to `;`, `|` or `&` outside quotes, over `\` at a line's end
+_REST = (r"(?:[^\n;&|\"'\\]+|\\\r?\n|(?<=[\s=(@])(?:\"[^\"]{0,2000}\"|'[^']{0,2000}')|[0-9]?>&|&>|[\"'\\])*")
+
+
+def _logins(command, login):
+    """The spans of the passwords that `login` finds in the command lines of `command`."""
+    line, login = re.compile(r"(?<![\w.-])" + command + r"(?=[\s\\])" + _REST), re.compile(login)
+
+    def spans(text):
+        for m in line.finditer(text):
+            said = m.group(0)
+            if text.count("`", max(text.rfind("\n", 0, m.start()) + 1, m.start() - 300), m.start()) % 2:
+                said = said.split("`")[0]  # inline code ends there
+            for hit in login.finditer(said):
+                part = "v" if hit.group("v") else "w"
+                value, user = hit.group(part), hit.groupdict().get("n") or hit.groupdict().get("m") or ""
+                bare = value.rstrip(".,;:)")
+                if not (_STAND_IN.fullmatch(bare) or _PORTS.fullmatch(bare) or user.isdigit() and bare.isdigit()):
+                    yield m.start() + hit.start(part), m.start() + hit.end(part)
+    return spans
+
+
+_AUTH = re.compile(r"\\?\"auth\\?\"\s*:\s*\\?\"(?P<v>[A-Za-z0-9+/]{8,}={0,2})\\?\"")
+
+
+def _registry_logins(text):
+    """`"auth"` of a docker config: base64 of user:password, or what looks as random. Not a path or a name."""
+    for m in _AUTH.finditer(text):
+        value = m.group("v")
+        try:
+            said = base64.b64decode(value).decode("utf-8")
+        except ValueError:
+            said = ""
+        user, _, password = said.partition(":")
+        random = (len(value) >= 16 and "/" not in value and sum(c.isdigit() for c in value) >= 3
+                  and value.lower() != value != value.upper())
+        if random or said.isprintable() and user and password and not _STAND_IN.fullmatch(password):
+            yield m.span("v")
+
+
+_KEY_HEX = re.compile(r"(?<![A-Za-z0-9_-])key-[0-9a-f]{32}(?![A-Za-z0-9_-])")
+_MAILGUN = re.compile(u"mailgun|메일건|api[ _-]?key", re.I)
+
+
+def _mailgun_keys(text):
+    """`key-` and an md5, when the words beside it say that it is a service's key: caches name their entries so too."""
+    for m in _KEY_HEX.finditer(text):
+        if _MAILGUN.search(text[max(0, m.start() - 80):m.end() + 80]):
+            yield m.span()
+
+
+# a private key whole, its body too (the pattern below alone names only its first line)
+PEM_KEY = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----.*?"
+                     r"(?:-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----|\Z)", re.S)
 SECRET_VALUES = [
     (re.compile(LB + r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "a GitHub token"),
     (re.compile(LB + r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"), "an API key (sk-...)"),
@@ -206,16 +289,20 @@ SECRET_VALUES = [
     (re.compile(LB + "(?:" + "|".join(SERVICE_TOKENS) + ")"), "a service's token"),
     (re.compile(r"https://[a-z0-9-]{1,60}\.webhook\.office\.com/webhookb2/[A-Za-z0-9@/_-]{20,}"), "a Teams webhook"),
     (re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----"), "a private key"),
-    # user:password for curl, unless the password is a placeholder
-    (re.compile(r"\bcurl\s(?:[^\n]{0,200}?\s)?(?:-[a-zA-Z]{0,9}u\s*|--user[ =]\s*)[\"']?[^\s\"':$<{]{1,100}:(?![$<*%{])[^\s\"']{3,}"),
-     "a password for curl"),
+    (_Finder(_logins(r"curl", r"\s(?:-[a-zA-Z]{0,9}[uU]\s*|--(?:proxy-)?user(?:=|\s+))" + _USER_PASSWORD)), "a password for curl"),
+    (_Finder(_logins(r"https?", r"\s(?:-a\s*|--auth(?:=|\s+))" + _USER_PASSWORD)), "a password for httpie"),
+    (_Finder(_logins(r"(?:mysql|mariadb)(?:dump|admin|import|-dump|-admin|-import)?", r"\s-p" + _PASSWORD)), "a password for mysql"),
+    (_Finder(_logins(r"redis-cli", r"\s(?:-a\s*|--pass\s+)" + _PASSWORD)), "a password for redis"),
+    # its own -p, not one of the command it runs (`ssh -p 2222`)
+    (_Finder(_logins(r"sshpass", r"\Asshpass(?:[\s\\]+-(?:v|P[\s\\]*[^\s\\]+))*[\s\\]+-p\s*" + _PASSWORD)), "a password for sshpass"),
     (re.compile(LB + r"machine\s+\S{1,200}\s+login\s+\S{1,100}\s+password\s+(?![$<*%{])\S{3,}"), "a password of a .netrc"),
-    (re.compile(r"\"auth\"\s*:\s*\"[A-Za-z0-9+/]{16,}={0,2}\""), "a registry's credential"),
+    (_Finder(_registry_logins), "a registry's credential"),
+    (_Finder(_mailgun_keys), "a Mailgun key"),
     (re.compile(LB + r"AccountKey=[A-Za-z0-9+/]{40,}"), "an Azure storage key"),
     (re.compile(r"[?&]sig=[A-Za-z0-9%+/_-]{30,}"), "a signed URL"),
     # user:password@ in a URL, unless the password is a placeholder ($VAR, ${VAR}, <password>, ***, %s); a scheme
     # is 32 characters at most, which keeps a long `a.b.a.b...` linear and still finds `-postgres://` in a diff
-    (re.compile(LB + r"[a-z][a-z0-9+.-]{0,31}://[^\s/:@]+:(?![$<*%{]|password@|pass@|secret@)[^\s/@]{3,}@", re.I),
+    (re.compile(LB + r"[a-z][a-z0-9+.-]{0,31}://[^\s/:@]*:(?![$<*%{]|password@|pass@|secret@)[^\s/@]{3,}@", re.I),
      "a password in a URL"),
     # password = hunter2, api_key: 1a2b..., unless it names a variable or a placeholder; the name may be quoted (JSON)
     (re.compile(LB + r"(?:password|passwd|pwd|api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)"
@@ -229,6 +316,14 @@ SECRET_VALUES = [
     (re.compile(LB + r"Authorization(?:\\?[\"'])?[ \t]*[=:][ \t]*(?:\\?[\"'])?(?:Bearer|Basic)[ \t]+" + VALUE, re.I),
      "an Authorization header's credential"),
 ]
+
+
+def blanked(text):
+    """`text` with the secret values it holds replaced by `[secret]`."""
+    text = PEM_KEY.sub("[secret]", text)
+    for pattern, _ in SECRET_VALUES:
+        text = pattern.sub("[secret]", text)
+    return text
 
 
 def secret_problem(text):
@@ -327,9 +422,7 @@ def stamp(now=None):
 
 def log(wiki, label, note, now=None):
     """A line in the wiki's log.md. It quotes lines that go, also one a person wrote a secret into: that is blanked."""
-    for pattern, _ in SECRET_VALUES:
-        note = pattern.sub("[secret]", note)
-    line = "%s %s: %s\n" % (stamp(now), label, " ".join(note.split()))
+    line = "%s %s: %s\n" % (stamp(now), label, " ".join(blanked(note).split()))
     if not os.path.isdir(wiki):
         os.makedirs(wiki)
     with io.open(os.path.join(wiki, "log.md"), "a", encoding="utf-8", newline="\n") as f:

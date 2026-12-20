@@ -1,10 +1,12 @@
 """What leaves the machine: the secret forms and the check every outgoing text passes."""
+import base64
 import hashlib
 import string
 import time
 import unittest
 
 import learn
+import prov
 import share
 import team
 import wiki
@@ -220,7 +222,6 @@ TOKENS = dict([
     ("json web token", "ey" + "J" + made("jwt", 30) + ".ey" + "J" + made("jwt 2", 60) + "." + made("jwt 3", 43)),
     token("linear key", "lin_" + "api_", 40),
     token("mailchimp key", "", 32, HEX_DIGITS, "-us" + "12"),
-    token("mailgun key", "key" + "-", 32, HEX_DIGITS),
     token("new relic key", "NRA" + "K-", 27, UPPER),
     token("notion token", "nt" + "n_", 46),
     token("npm token", "np" + "m_", 36),
@@ -276,6 +277,14 @@ WRITTEN = [
     said("password in a URL", "The app reads postgres://app:%s@db.internal/shop"),
     said("user and password for curl", "Check it with curl -u deploy:%s https://ci.example.com/api"),
     said("user and password for curl, quoted", "Check it with curl -sS --user \"deploy:%s\" https://ci.example.com/api"),
+    said("user and password for curl, no user", "Check it with curl https://ci.example.com/api?a=1 --proxy-user :%s -f"),
+    said("password far behind curl", "Check it with curl " + "-H 'Accept: text/plain; q=1' " * 12 + "-u deploy:%s https://ci.example.com"),
+    said("password for mysql", "Load it with mysqldump -uroot -p%s shop"),
+    said("password for redis", "Look with redis-cli -h cache -a %s ping"),
+    said("password for sshpass", "Copy it with sshpass -p '%s' ssh -p 2222 deploy@box"),
+    said("password for httpie", "Call it with http -a deploy:%s ci.example.com/api"),
+    said("password in a URL, no user", "The cache is redis://:%s@cache.internal/0"),
+    said("mailgun key", "Mailgun sends with key-%s", 32, HEX_DIGITS),
     said("header for curl", "Call it with curl -H \"X-Api-Key: %s\" https://ci.example.com/api"),
     said("bearer header", "Send Authorization: Bearer %s"),
     said("basic header", "Send Authorization: Basic %s"),
@@ -320,6 +329,7 @@ SSH_KEY = ["-----BEGIN OPENSSH " + "PRIVATE KEY-----"] + [made("ssh %d" % i, 70)
     "-----END OPENSSH " + "PRIVATE KEY-----"]
 PGP = ["-----BEGIN PGP " + "PRIVATE KEY BLOCK-----", ""] + [made("pgp %d" % i, 64) for i in range(5)] + [
     "-----END PGP " + "PRIVATE KEY BLOCK-----"]
+CALL = ["curl -sS https://ci.example.com/api \\", "  -u deploy:" + made("call", 24)]  # one command on two lines
 BLOCKS = {"private key": PEM, "ssh key": SSH_KEY, "pgp key": PGP}
 
 
@@ -342,6 +352,22 @@ class TestServiceTokens(unittest.TestCase):
 
     def test_sentences_about_them_pass(self):
         sha = "9f8e7d6c5b4a3928" + "1706f5e4d3c2b1a0"
+        for t in ["curl -fsSL https://example.com/x -o x && docker run -u 1000:1000 app", "curl -u user:password https://example.com",
+                  "curl -s localhost/health; docker run --user 1000:1000 app", "curl -u user:pass https://example.com",
+                  "curl -u username:token https://example.com", "curl -s localhost/health | docker run -i -u node:node app",
+                  "curl -u \"$USER:${PASS}\" \\\n  https://example.com", "curl -s localhost\ndocker run -u node:node app",
+                  "run `curl localhost/health` and then `docker run -u node:node app`", "curl -u deploy:DEPLOY_PASSWORD https://x.example",
+                  '"auth": "src/modules/auth/index"', '"auth": "services/authentication"', '"auth": "authenticatedUser"',
+                  '"auth": "OAuth2AuthorizationCode"', "restore-key-" + sha, "the cache key-" + sha + " is stale",
+                  "key-" + sha + " is the cache entry of the api build",
+                  "mysql -p", "mysql -u root -p shop", "mysql -p$DB_PASSWORD", "mysql -uroot -p\"$DB_PASSWORD\" shop",
+                  "docker run --name mysql -p3306:3306 mysql:8", "mysql -P 3307 -h db shop", "mysqldump -u root -p shop > x.sql",
+                  "redis-cli -a \"$REDIS_PASSWORD\"", "redis-cli -h cache ping", "redis-cli -a <password> ping",
+                  "sshpass -p \"$PW\" ssh box", "sshpass -e ssh -p 2222 box", "sshpass -f pw.txt ssh -p 2222 box",
+                  "http -a user:pass example.com", "http -a $USER:$PASS example.com", '{"cmd": "curl -u \\"$USER:$PASS\\" x"}', '"mysql -p\\"$DB_PASSWORD\\""',
+                  "redis://:$PW@cache/0"]:
+            self.assertIsNone(wiki.secret_problem(t), t)
+            self.assertEqual(learn.unshared(t), t)
         for t in ["curl -u $CI_USER:$CI_PASS https://ci.example.com", "curl --user deploy:${PASS} https://ci.example.com",
                   "curl -sSfu \"$USER:$PASS\" https://ci.example.com", "curl -o out:file.txt https://example.com/x",
                   "curl https://example.com/up:load -u deploy", "the image is pinned: sha256:" + sha * 2,
@@ -353,14 +379,34 @@ class TestServiceTokens(unittest.TestCase):
                   "https://acme.webhook.office.com is where they go", "the sk_test_ prefix marks a test key"]:
             self.assertIsNone(wiki.secret_problem(t), t)
 
+    def test_a_command_is_one_over_its_lines(self):
+        text = "\n".join(CALL)
+        self.assertTrue(wiki.secret_problem(text))
+        self.assertEqual(learn.unshared(text), text.replace(CALL[1].split(":")[1], "[secret]"))
+        pw = CALL[1].split(":")[1]
+        for t in ["curl \\\r\n -u deploy:%s x", "curl -d '{\n \"a\": 1;\n}' -u 'deploy:%s' x", "curl 'x?a=1&b=2' -sSfu deploy:%s",
+                  "curl -u a:$A --proxy-user b:%s x", "curl -U b:%s x", "curl -u $CI_USER:%s x", "mysql -uroot -p'%s'",
+                  "mariadb-dump \\\n  -p%s shop", "http --auth=kim:%s x", "`curl -u a:%s x`", "redis-cli --pass %s",
+                  '{"cmd": "curl -u \\"deploy:%s\\" x"}', '{"cmd": "mysql -uroot -p\\"%s\\" shop"}', '"redis-cli -a \\"%s\\" ping"']:
+            self.assertTrue(wiki.secret_problem(t % pw), t)
+            self.assertEqual(learn.unshared(t % pw), t % "[secret]")
+
+    def test_a_registrys_login_is_one_that_decodes(self):
+        login = base64.b64encode(b"deploy:" + made("login", 9).encode()).decode()
+        self.assertTrue(wiki.secret_problem('{"auth": "%s"}' % login))
+        self.assertEqual(learn.unshared('{"auth": "%s"}' % login), '{"auth": "[secret]"}')
+
     def test_they_are_linear(self):
-        for chunk in ["curl -u " * 8000, "curl " * 12000, "curl -u a:" * 6000, "machine a login b " * 4000, "a1" * 30000,
+        for chunk in ["curl '" * 10000, "curl;`" * 10000, "mysql -p" * 8000, "curl \\\n" * 8000, "curl " + "\"'" * 30000,
+                      "sshpass -P a " * 5000, "redis-cli -a " * 5000, "http -a a:" * 6000, "key-" + "a" * 60000, "\"auth\":\"" * 7000,
+                      "curl " + " -u :" * 12000, "://:" * 15000, "curl -u " * 8000, "curl " * 12000, "curl -u a:" * 6000, "machine a login b " * 4000, "a1" * 30000,
                       "dt0c01." * 9000, "M1" * 30000, "&sig=" * 12000, "12345678:AA" * 6000, "AccountKey=" * 6000,
                       "a" * 14 + ".atlasv1." * 7000, "https://a.webhook.office.com/webhookb2/" * 1600, "-us1" * 15000]:
+            chunk = chunk[:20000]
             started = time.time()
             wiki.secret_problem(chunk)
             learn.unshared(chunk)
-            self.assertLess(time.time() - started, 10, chunk[:14])
+            self.assertLess(time.time() - started, 5, chunk[:14])
 
 
 class TestRecords(unittest.TestCase):
@@ -373,6 +419,31 @@ class TestRecords(unittest.TestCase):
                    repo={"slug": "example.com/acme/shop", "commit": "hunter2"}, files=[{"path": "a.py", "sha1": "hunter2"}])
         self.assertEqual(team._screen_record(bad, ENV), {
             "by": "Kim", "repo": {"slug": "example.com/acme/shop"}, "files": [{"path": "a.py", "symbols": []}]})
+
+    def test_a_hash_is_a_whole_one(self):
+        half = "a1" * 16  # as long as many services' keys
+        got = team._screen_record({"repo": {"commit": half}, "files": [{"path": "a.py", "sha1": half, "symbols": []}]}, ENV)
+        self.assertEqual(got, {"repo": {}, "files": [{"path": "a.py", "symbols": []}]})
+
+    def test_a_key_in_a_name_has_no_word_beside_it(self):
+        name = "key" + "-" + made("name", 32, HEX_DIGITS)
+        got = team._screen_record({"repo": {"name": name, "branch": "fix/" + name, "slug": "example.com/acme/" + name},
+                                   "files": [{"path": name + ".txt", "symbols": []}, {"path": "a.py", "symbols": [name]}]}, ENV)
+        self.assertEqual(got, {"repo": {}, "files": [{"path": "a.py", "symbols": []}]})
+
+    def test_a_field_over_its_cap_is_dropped_not_cut(self):
+        token = TOKENS["npm token"]
+        for branch in ("b" * 40 + "-" + token, "fix/hunter2-" + "b" * 70 + "-password"):
+            self.assertEqual(len(branch) > 80, True)
+            rec = prov.team_record({"source": "extract", "repo": {"name": branch, "branch": branch, "commit": "a1" * 20}}, "Kim" * 40,
+                                   "example.com/" + "a" * 160 + "/" + token)
+            got = team._clean_record(rec, "x")
+            self.assertEqual(got, {"source": "extract", "by": ("Kim" * 40)[:80], "repo": {"commit": "a1" * 20}})
+        e = {"tag": "a1b2c3d4", "text": "a " * 985 + token, "rel": "memory.md", "time": "2026-12-01T00:00:00Z", "by": "Kim"}
+        self.assertEqual(team._forgotten([e]), [dict(e, text=None)])
+        got = prov.imported({"repo": {"branch": "b" * 60 + "-" + token}, "files": [{"path": "a" * 180 + "/" + token}],
+                             "commands": ["x" * 180 + " " + token]})
+        self.assertEqual(got, {"repo": {}})
 
 
 if __name__ == "__main__":

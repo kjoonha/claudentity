@@ -93,6 +93,17 @@ class LearnBase(Base):
         return self.cli("learn", "extract", "--session", sid)
 
 
+class TestJournalCut(LearnBase):
+    def test_a_secret_at_the_end_of_a_long_journal_line_is_seen_whole(self):
+        self.add_identity("shop", "the shop code")
+        token = "ghp" + "_" + "a1B2" * 9
+        self.say(result=json.dumps({"items": [], "journal": ["x" * 280 + " " + token]}))
+        self.append(line("user", "hi"))
+        self.bind(identity="shop")
+        self.assertEqual(self.extract(), 0, self.err)
+        self.assertNotIn(token[:10], "".join(core.read_text(p) for p in learn.journal_files(self.id("shop"))))
+
+
 class TestExtract(LearnBase):
     def story(self):
         self.append(

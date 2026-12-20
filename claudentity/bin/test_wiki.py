@@ -331,6 +331,10 @@ class TestKeys(Base):
         wiki.memory_remove(d, "memory", "Use DB", "learn")
         self.assertNotIn("Tr0ub4dor", self.text(d, "log.md"))
         self.assertIn("removed: Use DB[secret] here", self.text(d, "log.md"))
+        key = ["-----BEGIN " + "PRIVATE KEY-----", "MIIEvQIBADANBgkq", "-----END " + "PRIVATE KEY-----"]
+        wiki._write(os.path.join(d, "memory.md"), "- The key %s is old\n- Other\n" % " ".join(key))
+        wiki.memory_remove(d, "memory", "The key", "learn")
+        self.assertIn("removed: The key [secret] is old", self.text(d, "log.md"))
 
     def tmp_dir(self, name):
         d = os.path.join(self.home, name)

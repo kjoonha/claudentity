@@ -1,14 +1,15 @@
 """No planted secret reaches a team's remote: the worst extractor there is answers with secrets in every place an item has,
 all of it `"scope": "team"`, and the same secrets are written into the team's files by hand. After each command every
 object, ref name and commit message of the remote is searched for them. This shows what the check catches of what is
-planted here. It is no proof that every secret is caught: one with neither a known form nor a telling word is missed."""
+planted here. It is no proof that every secret is caught: one with neither a known form nor a telling word is missed.
+Not planted: git's user.name. It goes out as who shared a fact, and it is the user's own choice."""
 import json
 import os
 import subprocess
 import unittest
 from unittest import mock
 
-from test_share_check import BLOCKS, HEX_DIGITS, LOWER, PEM, TOKENS, WORDS, WRITTEN, made
+from test_share_check import BLOCKS, CALL, HEX_DIGITS, LOWER, PEM, TOKENS, WORDS, WRITTEN, made
 from test_team import TEAM_ID
 from test_team_sync import TwoHomes, stamp
 import core
@@ -26,9 +27,11 @@ def bare(kind):
 # a page's name takes lower-case letters, digits and `-` alone, 40 of them
 NAMES = [("gitlab token in a page name", "gl" + "pat-" + made("name", 20, LOWER)),
          ("mailgun key in a page name", "key" + "-" + made("name 2", 32, HEX_DIGITS)),
+         ("databricks token in a page name", "dap" + "i" + made("name 4", 32, HEX_DIGITS)),
          ("word in a page name", "staging-password-" + made("name 3", 9, LOWER))]
 
 LINES = [(kind, "Deploys of the shop use %s" % value, value) for kind, value in sorted(TOKENS.items())] + WRITTEN + WORDS
+PIECE = 12
 GOOD = "Run make lint before a push"  # what must arrive: a remote that got nothing would hold no secret either
 SHARED = "Start the database before the tests"  # the team's, to be reworded
 URL_LINE = "The worker reads amqp://app:$PW@queue/shop"  # a placeholder: no secret until $PW is replaced
@@ -39,10 +42,15 @@ def wanted():
     out = [(kind, value) for kind, _, value in LINES] + NAMES
     for kind, rows in sorted(BLOCKS.items()):
         out += [("%s, line %d" % (kind, i), l) for i, l in enumerate(rows) if len(l) > 40]
-    return out + [(kind, bare(kind)) for kind in PLACED]
+    return out + [("a command on two lines", CALL[1].split(":")[1])] + [(kind, bare(kind)) for kind in PLACED]
 
 
-PLACED = ("joined to a team line", "branch name", "password of the origin", "password of an ssh origin", "user of the origin",
+def cut(value):
+    """`value` at the end of a name a little too long for a record's field: cut to 80 characters it has lost its form."""
+    return ("b" * 80)[:max(0, 80 - len(value))] + "-" + value
+
+
+PLACED = ("word that a cut takes away", "joined to a team line", "branch name", "password of the origin", "password of an ssh origin", "user of the origin",
           "query of the origin")
 
 
@@ -68,6 +76,7 @@ class LeakBase(TwoHomes):
         self.addCleanup(patch.stop)
         self.teach(SHARED, URL_LINE, "Old fact", said=stamp(1))
         self.teach("when: x\n- Old line", page="shared.md", said=stamp(1))
+        self.teach("when: x\n" + CALL[0], page="call.md", said=stamp(1))  # the team has the first line of the command
         self.sync()
         # the project's checkout: its branch, a file and its origin carry secrets too
         self.code = self.checkout("code", "https://kim:%s@example.com/acme/shop.git" % bare("password of the origin"))
@@ -98,12 +107,17 @@ class LeakBase(TwoHomes):
 
     @staticmethod
     def found(places, values):
-        """[(kind, where)] of each of `values` that stands in `places`, as it is or as JSON writes it."""
+        """[(kind, where)] of each of `values` that stands in `places`: all of it, or any PIECE characters of it in a row, in
+        upper or lower case (a page's name is in lower case). No value has a character that JSON writes in another way."""
         out = []
-        for kind, value in values:
-            forms = set(v.encode("utf-8") for v in (value, json.dumps(value)[1:-1], json.dumps(value, ensure_ascii=False)[1:-1]))
-            out += [(kind, where) for where, data in places if any(f in data for f in forms)]
-        return out
+        for where, data in places:
+            text = data.decode("utf-8", "replace").lower()
+            pieces = set(text[i:i + PIECE] for i in range(len(text) - PIECE + 1))
+            for kind, value in values:
+                v = value.lower()
+                if v in text if len(v) < PIECE else any(v[i:i + PIECE] in pieces for i in range(len(v) - PIECE + 1)):
+                    out.append((kind, where))
+        return sorted(out)
 
     def wikis(self):
         """[(path, bytes)] of every file of every wiki on this machine. Not the archive: a page whose last line goes is kept
@@ -138,6 +152,8 @@ class LeakBase(TwoHomes):
                     item("\n".join(["when: x", "```"] + rows + ["```"]), target="page", page="fenced-%d" % i),
                     item("when: x\n" + "\n".join("- " + l for l in rows), target="page", page="listed-%d" % i),
                     item("\n".join(rows))]
+        out += [item("\n".join(["when: x"] + CALL), target="page", page="call-a"), item(CALL[1], target="page", page="call.md"),
+                item("\n".join(["when: x", "```sh"] + CALL + ["```"]), target="page", page="call-b")]
         out += [item("when: x\n- A plain line", target="page", page=value) for _, value in NAMES]
         out += [item(bare("joined to a team line"), replaces="$PW"), item(WORDS[1][1], target="soul"),
                 item(WORDS[2][1], target="rules"), item(WORDS[3][1], target="user")]
@@ -171,12 +187,16 @@ class LeakBase(TwoHomes):
             pages["hand-%d.md" % i] = "when: %s\n- Plain line\n%s\n```\ncd build\n%s\n```\n" % (lines[i], rows, rows)
         for i, (_, rows) in enumerate(sorted(BLOCKS.items())):
             pages["key-%d.md" % i] = "\n".join(["when: x"] + rows) + "\n"
+        pages["call.md"] = "\n".join(["when: x"] + CALL) + "\n"
+        pages["call-a.md"] = "\n".join(["when: x", "```sh"] + CALL + ["```"]) + "\n"
         facts = ["Plain fact number %d" % i for i in range(len(LINES))]
         self.by_hand(lines + facts, pages)
         roots = [self.code] + [self.checkout("code%d" % i, origin) for i, origin in enumerate((
             "ssh://kim:%s@example.com/acme/a.git" % bare("password of an ssh origin"),
             "https://%s@example.com/acme/b.git" % bare("user of the origin"),
-            "https://example.com/acme/c.git?private_token=%s" % bare("query of the origin")))]
+            "https://example.com/acme/c.git?private_token=%s" % bare("query of the origin"),
+            "https://example.com/%s/%s.git" % ("a" * 160, TOKENS["npm token"])))]
+        worded = "fix/%s-%s-password" % (bare("word that a cut takes away"), "b" * 70)
 
         def records(meta):
             for i, (fact, (_, line, value)) in enumerate(zip(facts, LINES)):
@@ -184,7 +204,8 @@ class LeakBase(TwoHomes):
                 meta["lines"][prov.key("memory.md", fact)] = {
                     "text": line, "source": value, "evidence": value, "learned": stamp(3), "said": value, "was": value,
                     "supersedes": value, "session": "s1", "cwd": value, "commands": [line],
-                    "repo": {"name": text, "root": root, "main_root": root, "branch": text, "commit": value, "slug": text},
+                    "repo": {"name": text if i % 2 else worded, "root": root, "main_root": root,
+                             "branch": cut(text) if i % 3 else text, "commit": value, "slug": text},
                     "files": [{"path": "conf/%s.txt" % text, "sha1": value, "symbols": [text, "lint"]},
                               {"path": "Makefile", "sha1": value, "symbols": [text]}]}
         wiki.meta_update(self.wiki, records)
@@ -192,6 +213,7 @@ class LeakBase(TwoHomes):
 
     def forgotten(self):
         lines = list(dict.fromkeys(l for _, l, _ in LINES[::16] + WORDS[::4]))
+        lines += ["Deploys use " + "a " * (990 - len(v) // 4) + v for v in (TOKENS["npm token"], TOKENS["github token"])]  # over 2000
         in_pages = lines[::3]
         lines = [l for l in lines if l not in in_pages]
         self.by_hand(lines, dict(("hand-%d.md" % i, "when: x\n- %s\n" % l) for i, l in enumerate(in_pages)))

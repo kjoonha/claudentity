@@ -61,3 +61,12 @@ def check(text, env=None):
         if len(name) >= NAME_MIN and re.search(_NOT_WORD % re.escape(name), text, re.I):
             return "env", what
     return None
+
+
+KEY_NAME = re.compile(r"key-[0-9a-f]{32}", re.I)
+
+
+def check_name(text, env=None):
+    """check() for a name that stands alone (of a page, a branch, a file): no word beside it can say whether a `key-` with
+    32 hexadecimal digits is a service's key or a cache's entry, so it is held back."""
+    return check(text, env) or (("word", "what may be a service's key") if KEY_NAME.search(text or "") else None)
