@@ -1,0 +1,406 @@
+"""Team identities: an identity several people share through a git repository. The team's facts live on the branch
+`claudentity`, which has no history in common with the code; its soul, rules and the pointer file
+`.claudentity/team.json` live on the default branch. This module reaches them with git alone, in a bare repository of
+claudentity's own: the user's checkout, index, branches and hooks are never touched. Only code that works for a linked
+identity imports it."""
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+
+import core
+import prov
+
+
+class TeamError(Exception):
+    """Something about the team's repository did not work. Its text never holds a credential."""
+
+
+class Rejected(TeamError):
+    """Somebody else pushed first: fetch, merge, try again."""
+
+
+class AuthError(TeamError):
+    """The repository refuses this user, or there is none: it stays so until the user does something."""
+
+
+# ---------------------------------------------------------------- the repository's URL
+
+_HOST = r"(?P<host>[A-Za-z0-9][A-Za-z0-9._-]*|\[[0-9A-Fa-f:.]+\])"
+_USER = r"(?P<user>[A-Za-z0-9_][A-Za-z0-9._%+~-]*)"
+_REST = r"(?P<port>:\d+)?/(?P<path>[^\s@?#\\]+)"  # no `@`: it would be the rest of a password with a `/` in it
+HTTPS = re.compile(r"https://(?:[^/]*@)?" + _HOST + _REST)
+SSH = re.compile(r"ssh://(?:" + _USER + r"(?::[^/]*)?@)?" + _HOST + _REST)
+SCP = re.compile(_USER + "@" + _HOST + r":(?P<path>[^\s@:\\-][^\s@\\]*)")
+FILE = re.compile(r"file://(?P<host>[A-Za-z0-9][A-Za-z0-9._-]*)?/(?P<path>[^\\]+)")
+
+
+def _parse(url):
+    """(`url` without credentials, host or None, path). Raises TeamError, which does not repeat the URL."""
+    url = url.strip() if isinstance(url, str) else ""
+    url = re.sub(r"^[A-Za-z]+://", lambda m: m.group(0).lower(), url)
+    if not re.search(r"[\x00-\x1f\x7f]", url):
+        for form in (HTTPS, SSH, SCP, FILE):
+            m = form.fullmatch(url)
+            if m and m.group("path").strip("/"):
+                if form is HTTPS:
+                    url = "https://%s%s/%s" % (m.group("host"), m.group("port") or "", m.group("path"))
+                elif form is SSH:
+                    user = m.group("user") + "@" if m.group("user") else ""
+                    url = "ssh://%s%s%s/%s" % (user, m.group("host"), m.group("port") or "", m.group("path"))
+                return url, m.group("host"), m.group("path")
+        path = core.native_path(url)
+        if re.match(r"[A-Za-z]:[\\/]|[\\/]{2}" if os.name == "nt" else "/", path):
+            path = prov.fwd(path) if os.name == "nt" else path
+            return path, None, path
+    raise TeamError("not a repository URL claudentity uses: give https://, ssh://, git@host:path, file:// or an "
+                    "absolute path")
+
+
+def clean_url(url):
+    """`url` without the credentials in it; TeamError when it is no https, ssh, `git@host:path` or file URL and no
+    absolute path."""
+    return _parse(url)[0]
+
+
+def slug(url):
+    """`host/owner/repo`: the same for every URL of one repository. A repository on this machine is `localhost/<its
+    folder's name>`: teammates see slugs, and its path is not theirs to see."""
+    _, host, path = _parse(url)
+    path = re.sub(r"\.git$", "", path.strip("/"))
+    return "%s/%s" % (host.lower(), path) if host else "localhost/" + path.rsplit("/", 1)[-1]
+
+
+# ---------------------------------------------------------------- the pointer file
+
+POINTER = ".claudentity/team.json"
+FORMAT = "claudentity-team"
+MAX_POINTER = 64 * 1024  # bytes
+
+
+def pointer(cwd):
+    """The team.json of the checkout holding `cwd` ({"format", "version", "id", "name", "url", "public"}, the URL
+    without credentials), or None: no checkout, no pointer, or one that is not well formed. Its version may be newer
+    than this claudentity. Starts no process."""
+    info = prov.git_info(cwd)
+    if not info:
+        return None
+    path = os.path.join(info["root"], *POINTER.split("/"))
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) > MAX_POINTER:
+            return None
+    except OSError:
+        return None
+    data = core.read_json(path, None)
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        return None
+    version, ident, name = data.get("version"), data.get("id"), data.get("name")
+    if type(version) is not int or version < 1 or not isinstance(ident, str) or not core.ID.fullmatch(ident):
+        return None
+    if not isinstance(name, str) or not core.IDENTITY_NAME.fullmatch(name) or core.identity_name_problem(name):
+        return None
+    try:
+        return dict(data, url=clean_url(data.get("url")))
+    except TeamError:
+        return None
+
+
+# ---------------------------------------------------------------- running git
+
+LIMIT = 60  # seconds one git command may take
+# The GIT_* variables a git of ours keeps: how to reach a server, and which configuration to read. All others go:
+# inside a git hook they name the user's repository, index and objects, and some redirect or trace what git prints.
+KEEP = re.compile(r"GIT_(?:SSH|SSH_COMMAND|SSH_VARIANT|SSL_\w+|HTTP_\w+|PROXY_\w+|EXEC_PATH"
+                  r"|CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM|COUNT|KEY_\d+|VALUE_\d+))")
+
+
+def _env():
+    """The environment of a git of ours: it never asks, opens no window and speaks English."""
+    env = dict((k, v) for k, v in os.environ.items() if not k.startswith("GIT_") or KEEP.fullmatch(k))
+    for k in ("SSH_ASKPASS", "LANGUAGE"):
+        env.pop(k, None)
+    # an empty GIT_ASKPASS: core.askPass and SSH_ASKPASS are not asked either
+    env.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never", GIT_ASKPASS="", SSH_ASKPASS_REQUIRE="never",
+               GIT_ALLOW_PROTOCOL="https:ssh:file", LC_ALL="C")
+    return env
+
+
+def _run(args, env, cwd=None, input=None):
+    """`git <args>`'s result; TeamError when git cannot run or takes longer than LIMIT."""
+    kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+    if input is None:
+        kw["stdin"] = subprocess.DEVNULL
+    try:
+        p = core.run_timed(["git"] + args, LIMIT, input=input, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           cwd=cwd, env=env, **kw)
+    except OSError as e:
+        raise TeamError("cannot run git: %s" % e)
+    if core.timed_out(p):
+        raise TeamError("git took longer than %d s" % LIMIT)
+    return p
+
+
+AUTH = re.compile(
+    r"authentication failed|could not read (?:username|password)|permission denied \(|permission to \S+ denied"
+    r"|access denied|host key verification failed|returned error: 40[13]\b|repository not found|repository '.*' not found"
+    r"|could not be found or you don't have permission|does not appear to be a git repository", re.I)
+MAX_SAID = 1000  # characters of git's and the remote's words an error holds
+
+
+def _clean(line):
+    """A line git or the remote printed, without control characters and the credentials of a URL."""
+    line = re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", line).strip()
+    return re.sub(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/]*@", r"\1", line)
+
+
+def _remote_said(text):
+    """The lines of git's output that the remote printed."""
+    lines = [_clean(l[len("remote:"):]) for l in text.splitlines() if l.startswith("remote:")]
+    return [l for l in lines if l]
+
+
+def _failed(args, text):
+    """The error of a git command that failed printing `text`."""
+    lines = [_clean(re.sub(r"^remote:", "", l)) for l in text.splitlines()]
+    noise = ("hint:", "Please make sure you have", "and the repository exists")
+    lines = [l for l in lines if l and not l.startswith(noise)]
+    said = " | ".join(lines)[:MAX_SAID] or "it did not say why"
+    return (AuthError if AUTH.search(text) else TeamError)("git %s failed: %s" % (args[0], said))
+
+
+UNKNOWN = "unknown"
+
+
+def _author(name):
+    """`name` as git takes it for a commit, "unknown" when nothing is left of it."""
+    name = (name or "").encode("utf-8", "ignore").decode("utf-8")
+    name = " ".join(re.sub(r"[\x00-\x1f\x7f<>]", " ", name).split())
+    return name if name.strip(" .,:;\"'\\") else UNKNOWN
+
+
+def user_name(cwd):
+    """git's user.name in the checkout at `cwd`: the name the team sees on what the user shares, or "unknown"."""
+    try:
+        p = _run(["-C", str(cwd), "config", "user.name"], _env())
+    except TeamError:
+        return UNKNOWN
+    return _author(p.stdout.decode("utf-8", "replace")) if p.returncode == 0 else UNKNOWN
+
+
+# ---------------------------------------------------------------- the team's repository
+
+BRANCH = "claudentity"  # the branch of the team's facts
+EMAIL = "noreply@claudentity.invalid"  # of every commit: the user's own address is not shared
+NAME = "team"  # the remote's name; not "origin", for which a user's own configuration may hold settings
+FACTS, DEFAULT = "refs/claudentity/facts", "refs/claudentity/default"  # what the last fetch found
+SHA = re.compile(r"[0-9a-f]{40}")
+CONFIG = ("commit.gpgSign=false", "push.gpgSign=false", "push.pushOption=", "gc.auto=0", "maintenance.auto=false",
+          "color.ui=false", "color.remote=false", "i18n.commitEncoding=UTF-8")
+REFUSED = re.compile(r"^!\t[^\t]*\t\[([^\]]*)\](?: \((.*)\))?", re.M)  # of push --porcelain
+LOST_LOCK = re.compile(r"cannot lock ref|failed to update ref|failed to lock|incorrect old value|reference already exists")
+NOT_LOST = re.compile(r"; cannot create '|Permission denied|No space left")  # the ref cannot be written at all
+
+
+def _check_rel(rel):
+    """TeamError unless `rel` is a plain path inside a repository."""
+    parts = rel.split("/") if isinstance(rel, str) else [""]
+    if (any(p in ("", ".", "..") or p.lower() == ".git" for p in parts) or re.match(r"[A-Za-z]:", rel)
+            or re.search(r"[\\\x00-\x1f\x7f\ud800-\udfff]", rel)):
+        raise TeamError("not a path inside the team's repository")
+
+
+class Remote(object):
+    """The team's repository at `url`, reached through a bare repository of claudentity's own at `path` (made on first
+    use). `author` is the name on the commits. Every method raises TeamError when git fails."""
+
+    def __init__(self, path, url, author):
+        self.path = os.path.abspath(path)
+        self.url = clean_url(url)
+        self.author = _author(author)
+        self._options = None  # git's options and environment, once the repository is there (_prepare)
+        self._environ = None
+
+    # ---- git
+
+    def _git(self, args, input=None, env=None, cwd=None, codes=(0,)):
+        """`git <args>` in the bare repository; TeamError when its exit code is not one of `codes` (None: any)."""
+        self._prepare()
+        p = _run(self._options + args, dict(self._environ, **(env or {})), cwd or self.path, input)
+        if codes is not None and p.returncode not in codes:
+            raise _failed(args, p.stderr.decode("utf-8", "replace"))
+        return p
+
+    def _out(self, args, **kw):
+        return self._git(args, **kw).stdout.decode("ascii", "replace").strip()
+
+    def _prepare(self):
+        if self._options is not None:
+            return
+        empty = os.path.join(self.path, "no-hooks")
+        try:
+            os.makedirs(empty, exist_ok=True)
+        except OSError as e:
+            raise TeamError("cannot make the team's folder: %s" % e)
+        self._drop_old_locks()
+        options = ["--git-dir", self.path, "--literal-pathspecs"]
+        for value in CONFIG + ("core.hooksPath=" + empty,):
+            options += ["-c", value]
+        # sha1: what nearly every server uses, whatever this git makes by default
+        env = dict(_env(), GIT_DEFAULT_HASH="sha1")
+        key = "remote.%s.url" % NAME
+        config = self._config(options, env)  # before there is a repository it is the user's alone
+        # hooks a configuration names (git 2.54 and later) run whatever core.hooksPath says
+        for name in sorted(set(k[len("hook."):].rsplit(".", 1)[0] for k in config if k.startswith("hook."))):
+            options += ["-c", "hook.%s.enabled=false" % name]
+        if config.get(key) != self.url:
+            for args in (["init", "-q", "--bare", "--template="], ["config", "--replace-all", key, self.url]):
+                p = _run(options + args, env, self.path)
+                if p.returncode:
+                    raise _failed(args, p.stderr.decode("utf-8", "replace"))
+        # ssh may not ask either. A command of the user's own stays as it is (GIT_SSH too: GIT_SSH_COMMAND would win)
+        if "core.sshcommand" not in config and not env.get("GIT_SSH_COMMAND") and not env.get("GIT_SSH"):
+            env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
+        self._options, self._environ = options, env
+
+    def _config(self, options, env):
+        """{key: value} of the settings that matter here, the user's own included."""
+        args = ["config", "-z", "--get-regexp", r"^(remote\.%s\.url|core\.sshcommand|hook\..*\.(command|event))$" % NAME]
+        p = _run(options + args, env, self.path)
+        if p.returncode not in (0, 1):  # 1: none is set
+            raise _failed(args, p.stderr.decode("utf-8", "replace"))
+        return dict((e.split("\n", 1) + [""])[:2] for e in p.stdout.decode("utf-8", "replace").split("\0") if e)
+
+    def _drop_old_locks(self):
+        """A git stopped at its time limit leaves its lock files, and every later one would fail on them. None of ours
+        runs longer than LIMIT: a lock twice as old is nobody's."""
+        for folder, folders, names in os.walk(self.path):
+            if folder == self.path and "objects" in folders:
+                folders.remove("objects")
+            for n in names:
+                path = os.path.join(folder, n)
+                try:
+                    if n.endswith(".lock") and time.time() - os.path.getmtime(path) > 2 * LIMIT:
+                        os.remove(path)
+                except OSError:
+                    pass
+
+    # ---- reading
+
+    def fetch(self):
+        """Bring the facts branch, and the default branch's newest commit without its files' content (`read` gets
+        what it needs), to what the remote has now: rewritten or deleted there is so here too."""
+        head = target = facts = None
+        for line in self._out(["ls-remote", "--symref", NAME, "HEAD", "refs/heads/" + BRANCH]).splitlines():
+            value, _, ref = line.partition("\t")
+            if ref == "HEAD" and value.startswith("ref: "):
+                target = value[len("ref: "):]
+            elif ref == "HEAD":
+                head = value
+            elif ref == "refs/heads/" + BRANCH:
+                facts = value
+        if target == "refs/heads/" + BRANCH:  # the first branch of a new repository: no rules come from there
+            head = None
+        for ref, source, want, how in ((FACTS, "refs/heads/" + BRANCH, facts, ["--no-filter"]),
+                                       (DEFAULT, "HEAD", head, ["--depth", "1", "--filter=blob:none"])):
+            have = self._commit_at(ref)
+            if want and want != have:
+                self._git(["fetch", "-q", "--no-tags", "--no-recurse-submodules"] + how
+                          + [NAME, "+%s:%s" % (source, ref)])
+            elif have and not want:
+                self._git(["update-ref", "-d", ref])
+
+    def _commit_at(self, ref):
+        return self._out(["rev-parse", "-q", "--verify", ref], codes=(0, 1)) or None
+
+    def facts_commit(self):
+        """The commit of the facts branch at the last fetch, None when the remote had no such branch."""
+        return self._commit_at(FACTS)
+
+    def default_commit(self):
+        """The commit of the default branch at the last fetch, None when the remote had none (an empty repository, or
+        one whose default branch is the facts branch)."""
+        return self._commit_at(DEFAULT)
+
+    def _files(self, commit, path):
+        """{path: blob} of the regular files `git ls-tree` shows for `path`."""
+        out = {}
+        for row in self._git(["ls-tree", "-z", commit] + ([path] if path else [])).stdout.split(b"\0"):
+            what, _, name = row.partition(b"\t")
+            if what.startswith(b"100"):  # not a symbolic link (120000), a submodule (160000) or a folder (040000)
+                try:
+                    out[name.decode("utf-8")] = what.split()[2].decode("ascii")
+                except UnicodeDecodeError:
+                    pass  # no file of claudentity's
+        return out
+
+    def read(self, commit, rel):
+        """The content of the regular file `rel`, or None. May ask the remote for it (the default branch's files)."""
+        _check_rel(rel)
+        blob = self._files(commit, rel).get(rel)
+        return self._git(["cat-file", "blob", blob]).stdout if blob else None
+
+    def names(self, commit, folder):
+        """The names of the regular files directly in `folder` ("" is the top), sorted."""
+        if folder:
+            _check_rel(folder)
+        prefix = folder + "/" if folder else ""
+        return sorted(p[len(prefix):] for p in self._files(commit, prefix) if p.startswith(prefix))
+
+    # ---- writing
+
+    def commit(self, files, parent, keep_tree, message):
+        """Make a commit of `files` ({path: content, or None to delete it}) on `parent` (None: a first commit) and
+        return its id. `keep_tree`: the parent's other files stay; else `files` is all there is. Nothing is pushed."""
+        for rel in files:
+            _check_rel(rel)
+        if parent is not None:
+            self._check_commit(parent)
+        written = sorted(rel for rel in files if files[rel] is not None)
+        tmp = tempfile.mkdtemp(prefix="claudentity-team-")
+        try:
+            env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
+            for i, rel in enumerate(written):
+                with open(os.path.join(tmp, str(i)), "wb") as f:
+                    f.write(files[rel])
+            blobs = self._out(["hash-object", "-w", "--no-filters", "--stdin-paths"], cwd=tmp,
+                              input="".join("%d\n" % i for i in range(len(written))).encode("ascii")).split()
+            if parent and keep_tree:
+                self._git(["read-tree", parent], env=env)
+            rows = ["0 %s\t%s\0" % ("0" * 40, rel) for rel in files if files[rel] is None]  # mode 0: delete
+            rows += ["100644 %s\t%s\0" % row for row in zip(blobs, written)]
+            self._git(["update-index", "-z", "--index-info"], env=env, input="".join(rows).encode("utf-8"))
+            tree = self._out(["write-tree", "--missing-ok"], env=env)  # the code's content was never fetched
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        who = {"GIT_AUTHOR_NAME": self.author, "GIT_COMMITTER_NAME": self.author,
+               "GIT_AUTHOR_EMAIL": EMAIL, "GIT_COMMITTER_EMAIL": EMAIL}
+        return self._out(["commit-tree", tree] + (["-p", parent] if parent else []), env=who,
+                         input=(message.rstrip("\n") + "\n").encode("utf-8"))
+
+    def _check_commit(self, commit):
+        # in a push's refspec an empty one would delete the branch, and one with a + overwrite it
+        if not isinstance(commit, str) or not SHA.fullmatch(commit):
+            raise TeamError("not a commit id")
+
+    def push(self, commit, branch):
+        """Make `commit` the remote's `branch` and return what the remote printed (its lines). Rejected when the
+        branch has moved on; never forced."""
+        self._check_commit(commit)
+        args = ["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no", NAME,
+                "%s:refs/heads/%s" % (commit, branch)]
+        p = self._git(args, codes=None)
+        text = p.stderr.decode("utf-8", "replace")
+        if p.returncode == 0:
+            return "\n".join(_remote_said(text))
+        refused = REFUSED.search(p.stdout.decode("utf-8", "replace"))
+        if not refused:
+            raise _failed(args, text)
+        kind, why = refused.group(1), refused.group(2) or ""
+        if kind == "rejected" and why in ("fetch first", "non-fast-forward"):
+            raise Rejected("somebody else pushed first (%s)" % why)
+        if kind == "remote rejected" and LOST_LOCK.search(why) and not NOT_LOST.search(why + text):
+            raise Rejected("somebody else pushes at this moment")
+        said = " | ".join(_remote_said(text))[:MAX_SAID]
+        raise TeamError("the remote refused the push (%s)%s" % (_clean(why or kind), ": " + said if said else ""))

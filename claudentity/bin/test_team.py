@@ -6,16 +6,18 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from testutil import HERE
+from testutil import HERE, Base, copy_template
 from test_learn import LearnBase
 import basic
 import core
 import learn
 import prov
+import team
 import wiki
 
 TEAM_ID = "0123456789ab"
@@ -463,6 +465,500 @@ class TestUntrusted(LinkedBase):
         wiki._write(os.path.join(core.identity_wiki_path("shop"), ".team"), deep)
         self.assertIsNone(core.team_link("shop"))
         self.assertIn("My db port is 5433", core.memory_snapshot("shop"))
+
+
+TOKEN = "tok" + "123456"  # a made-up credential
+
+
+class TestUrls(unittest.TestCase):
+    def test_urls(self):
+        self.assertEqual(team.clean_url("https://kim:" + TOKEN + "@example.com/acme/shop.git"),
+                         "https://example.com/acme/shop.git")
+        self.assertEqual(team.slug("git@example.com:acme/shop.git"), team.slug("https://example.com/acme/shop"))
+        for bad in ("ext::sh -c id", "--upload-pack=id", "http://example.com/x", ""):
+            with self.assertRaises(team.TeamError):
+                team.clean_url(bad)
+
+    def test_no_credential_stays_in_a_url(self):
+        for given, kept in (("https://%s@example.com/acme/shop", "https://example.com/acme/shop"),
+                            ("https://kim:p@%s@example.com:8443/acme/shop", "https://example.com:8443/acme/shop"),
+                            ("ssh://git:%s@example.com:2222/acme/shop", "ssh://git@example.com:2222/acme/shop")):
+            self.assertEqual(team.clean_url(given % TOKEN), kept)
+
+    def test_other_forms_are_kept(self):
+        here = os.path.abspath(HERE).replace("\\", "/")
+        for url in ("git@example.com:acme/shop.git", "ssh://example.com/acme/shop.git", "https://[::1]:8443/acme/shop",
+                    "file:///srv/git/shop.git", "file://server/share/shop.git", here):
+            self.assertEqual(team.clean_url(url), url)
+        self.assertEqual(team.clean_url("HTTPS://example.com/acme/shop"), "https://example.com/acme/shop")
+
+    def test_a_refused_url_is_not_repeated(self):
+        for bad in ("http://kim:%s@example.com/x", "https://kim:%s/ss@example.com/x", "https://kim:12/%s@example.com/x",
+                    "https://example.com/x?private_token=%s", "kim:%s@example.com:x", "file://kim:%s@example.com/x"):
+            with self.assertRaises(team.TeamError) as e:
+                team.clean_url(bad % TOKEN)
+            self.assertNotIn(TOKEN, str(e.exception))
+
+    def test_urls_that_would_pass_options_or_are_no_repository(self):
+        for bad in ("ssh://-oProxyCommand=id/x", "ssh://-oProxyCommand=id@example.com/x", "-oProxyCommand=id@example.com:x",
+                    "git@-oProxyCommand=id:x", "git@example.com:-x", "git@example.com:a\nb", "https://example.com",
+                    "https://example.com/", "shop", "./shop", "../shop", "git://example.com/x", "ssh://%2doX=y/x", None, 5):
+            with self.assertRaises(team.TeamError, msg=repr(bad)):
+                team.clean_url(bad)
+
+    def test_slug(self):
+        for url in ("https://example.com/acme/shop", "https://EXAMPLE.com:8443/acme/shop.git/",
+                    "https://kim:" + TOKEN + "@example.com/acme/shop.git", "ssh://git@example.com:2222/acme/shop.git",
+                    "git@example.com:/acme/shop.git"):
+            self.assertEqual(team.slug(url), SLUG)
+        # records carry the slug to teammates: no folder of this machine
+        self.assertEqual(team.slug("file:///home/kim/shop.git"), "localhost/shop")
+
+
+class TestPointer(Base):
+    GOOD = {"format": "claudentity-team", "version": 1, "id": TEAM_ID, "name": "shop",
+            "url": "https://example.com/acme/shop.git", "public": False}
+
+    def setUp(self):
+        Base.setUp(self)
+        os.makedirs(self.path("shop/.git"))
+        os.makedirs(self.path("shop/src/deep"))
+
+    def pointer(self, where="shop", **change):
+        self.write("shop/.claudentity/team.json", json.dumps(dict(self.GOOD, **change)))
+        return team.pointer(self.path(where))
+
+    def test_the_pointer_of_a_checkout(self):
+        self.assertIsNone(team.pointer(self.path("shop")))
+        with mock.patch.object(subprocess, "Popen", side_effect=AssertionError("a process")):
+            self.assertEqual(self.pointer(), self.GOOD)
+            self.assertEqual(self.pointer("shop/src/deep"), self.GOOD)
+        self.assertIsNone(team.pointer(self.tmp))
+        self.assertIsNone(team.pointer(None))
+
+    def test_a_credential_is_dropped_and_a_newer_version_read(self):
+        self.assertEqual(self.pointer(url="https://kim:" + TOKEN + "@example.com/acme/shop.git"), self.GOOD)
+        self.assertEqual(self.pointer(version=2)["version"], 2)
+
+    def test_a_malformed_pointer_is_none(self):
+        for change in ({"format": "x"}, {"format": None}, {"version": "1"}, {"version": 0}, {"version": True},
+                       {"id": "0123"}, {"id": TEAM_ID + "\n"}, {"id": 5}, {"name": "../x"}, {"name": "shop\n"},
+                       {"name": "shared"}, {"name": None}, {"name": ["shop"]}, {"url": "ext::sh -c id"}, {"url": None}):
+            self.assertIsNone(self.pointer(**change), change)
+        for text in ("", "{", "[]", "5", "[" * 100000):
+            self.write("shop/.claudentity/team.json", text)
+            self.assertIsNone(team.pointer(self.path("shop")))
+
+
+class GitBase(Base):
+    """A remote (a bare repository whose default branch `main` has two code commits, reached by file://) and a Remote
+    on it, with no git configuration of the user's or the machine's."""
+
+    def setUp(self):
+        Base.setUp(self)
+        for k in [k for k in os.environ if k.startswith("GIT_") or k in ("XDG_CONFIG_HOME", "SSH_ASKPASS")]:
+            del os.environ[k]
+        os.makedirs(self.path("user"))
+        os.environ.update(HOME=self.path("user"), USERPROFILE=self.path("user"), GIT_CONFIG_NOSYSTEM="1",
+                          GIT_CONFIG_GLOBAL=self.write("gitconfig", ""))
+        self.srv = copy_template("team_remote", self.build, self.path("srv.git"))
+        self.url = self.file_url(self.srv)
+        self.remote = self.remote_at("mine", author="Kim")
+
+    def build(self, dest):
+        work = self.path("build")
+        self.run_git(None, "init", "-q", "--bare", "--template=", dest)
+        self.run_git(None, "init", "-q", "--template=", work)
+        self.write("build/app.py", "print(1)\n")
+        self.write("build/.claudentity/rules.md", "- Ask first\n")
+        self.commit_all(work, "one")
+        self.write("build/app.py", "print(2)\n")
+        self.commit_all(work, "two")
+        self.run_git(work, "push", "-q", dest, "HEAD:refs/heads/main")
+        self.run_git(dest, "symbolic-ref", "HEAD", "refs/heads/main")
+        self.run_git(dest, "config", "uploadpack.allowFilter", "true")
+
+    def file_url(self, path):
+        return "file://" + ("" if path.startswith("/") else "/") + path.replace("\\", "/")
+
+    def remote_at(self, name, url=None, author="Kim"):
+        return team.Remote(os.path.join(self.home, "team", name, "git"), url or self.url, author)
+
+    def run_git(self, cwd, *args):
+        return subprocess.check_output(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false"]
+                                       + list(args), cwd=cwd, stderr=subprocess.DEVNULL).decode("utf-8").strip()
+
+    def commit_all(self, work, message):
+        self.run_git(work, "add", "-A")
+        self.run_git(work, "commit", "-q", "-m", message)
+
+    def bare(self, *args):
+        return self.run_git(self.srv, *args)
+
+    def config(self, text):
+        self.write("gitconfig", text)
+
+    def server_hook(self, name, text):
+        os.chmod(self.write("srv.git/hooks/" + name, "#!/bin/sh\n" + text), 0o755)
+
+    def fact(self, text="- a\n", parent=None, remote=None):
+        return (remote or self.remote).commit({"memory.md": text.encode("utf-8")}, parent, False, "claudentity: sync [skip ci]")
+
+
+class TestRemote(GitBase):
+    def test_the_facts_branch_shares_no_history_with_the_code(self):
+        c = self.remote.commit({"memory.md": b"- a\n"}, None, False, "claudentity: sync [skip ci]")
+        self.remote.push(c, "claudentity")
+        self.assertEqual(self.bare("rev-list", "--count", "claudentity"), "1")
+        self.assertEqual(self.bare("ls-tree", "-r", "--name-only", "claudentity"), "memory.md")
+
+    def test_a_second_writer_is_rejected_not_overwritten(self):
+        other = self.remote_at("other", author="Lee")
+        first = self.fact("- a\n")
+        self.remote.push(first, "claudentity")
+        with self.assertRaises(team.Rejected):  # the branch came to be in between
+            other.push(self.fact("- b\n", remote=other), "claudentity")
+        self.assertEqual(self.bare("rev-parse", "claudentity"), first)
+        self.remote.fetch()
+        other.fetch()
+        second = self.fact("- a\n- c\n", first)
+        self.remote.push(second, "claudentity")
+        mine = self.fact("- a\n- b\n", first, other)
+        with self.assertRaises(team.Rejected):  # the other's commit is not known here
+            other.push(mine, "claudentity")
+        other.fetch()
+        with self.assertRaises(team.Rejected):  # and here it is
+            other.push(mine, "claudentity")
+        self.assertEqual(self.bare("rev-parse", "claudentity"), second)
+        other.push(self.fact("- a\n- b\n- c\n", other.facts_commit(), other), "claudentity")
+        self.assertEqual(self.bare("rev-list", "--count", "claudentity"), "3")
+
+    def test_a_lost_ref_lock_is_rejected(self):
+        self.write("srv.git/refs/heads/claudentity.lock", "")
+        with self.assertRaises(team.Rejected):
+            self.remote.push(self.fact(), "claudentity")
+
+    def test_a_branch_name_in_the_way_is_not_somebody_first(self):
+        self.bare("branch", "claudentity/old", "main")
+        with self.assertRaises(team.TeamError) as e:
+            self.remote.push(self.fact(), "claudentity")
+        self.assertIs(type(e.exception), team.TeamError)
+
+    def test_a_rule_commit_changes_one_file_of_the_default_branch(self):
+        for allowed in ("true", "false"):  # a server without --filter too
+            self.bare("config", "uploadpack.allowFilter", allowed)
+            remote, branch = self.remote_at("filter-" + allowed), "rules-" + allowed
+            remote.fetch()
+            base = remote.default_commit()
+            self.assertEqual(base, self.bare("rev-parse", "main"))
+            c = remote.commit({".claudentity/rules.md": b"- Ask first\n- Never push\n"}, base, True, "claudentity: rules")
+            missing = self.run_git(remote.path, "rev-list", "--objects", "--missing=print", base).count("?")
+            self.assertEqual(missing, 2 if allowed == "true" else 0)  # no code came along
+            self.assertEqual(self.run_git(remote.path, "rev-list", "--count", base), "1")  # one commit deep
+            remote.push(c, branch)
+            self.assertEqual(self.bare("diff", "--name-only", "main", branch), ".claudentity/rules.md")
+            self.assertEqual(self.bare("rev-parse", branch + "^"), base)
+            self.assertEqual(remote.read(base, ".claudentity/rules.md"), b"- Ask first\n")
+            self.assertEqual(remote.read(base, "app.py"), b"print(2)\n")
+
+    def test_a_commit_adds_changes_and_deletes(self):
+        one = self.remote.commit({"memory.md": b"- a\r\n", "pages/a.md": b"a", "pages/b.md": b"b"}, None, False, "x")
+        two = self.remote.commit({"pages/a.md": None, "pages/none.md": None, "pages/c.md": b"c"}, one, True, "x")
+        self.assertEqual(self.remote.names(two, "pages"), ["b.md", "c.md"])
+        self.assertEqual(self.remote.read(two, "memory.md"), b"- a\r\n")
+        three = self.remote.commit({"memory.md": b"", "pages": None}, two, False, "x")
+        self.assertEqual((self.remote.names(three, ""), self.remote.names(three, "pages")), (["memory.md"], []))
+        self.assertEqual(self.remote.read(three, "memory.md"), b"")
+
+    def test_what_a_commit_refuses(self):
+        for rel in ("/etc/x", "C:/x", "c:x", "../x", "a/../x", "a\\b", ".git/config", "a/.GIT/x", "", ".", "a//b", "a/",
+                    "a\nb", "a\0b", u"\ud800"):
+            with self.assertRaises(team.TeamError, msg=repr(rel)):
+                self.remote.commit({rel: b"x"}, None, False, "x")
+
+    def test_push_takes_a_commit_only(self):
+        main = self.bare("rev-parse", "main")
+        for commit in ("", "+" + self.fact(), "HEAD", None):
+            with self.assertRaises(team.TeamError):
+                self.remote.push(commit, "main")
+        self.assertEqual(self.bare("rev-parse", "main"), main)
+
+    def test_facts_come_whole_and_follow_the_remote(self):
+        self.remote.fetch()
+        self.assertIsNone(self.remote.facts_commit())
+        other = self.remote_at("other")
+        first = self.fact("- a\n", remote=other)
+        second = self.fact("- b\n", first, other)
+        other.push(second, "claudentity")
+        self.remote.fetch()
+        self.assertEqual(self.remote.facts_commit(), second)
+        self.bare("update-ref", "refs/heads/claudentity", first)  # rewritten there
+        self.remote.fetch()
+        self.assertEqual(self.remote.facts_commit(), first)
+        again = self.remote_at("again")
+        again.fetch()
+        os.rename(self.srv, self.path("away.git"))
+        self.assertEqual(again.read(again.facts_commit(), "memory.md"), b"- a\n")  # no network needed
+        os.rename(self.path("away.git"), self.srv)
+        self.bare("update-ref", "-d", "refs/heads/claudentity")
+        self.remote.fetch()
+        self.assertIsNone(self.remote.facts_commit())
+
+    def test_an_empty_repository(self):
+        self.run_git(None, "init", "-q", "--bare", "--template=", self.path("empty.git"))
+        remote = self.remote_at("empty", self.file_url(self.path("empty.git")))
+        self.assertIsNone(remote.default_commit())
+        remote.fetch()
+        self.assertEqual((remote.facts_commit(), remote.default_commit()), (None, None))
+
+    def test_the_facts_branch_is_no_default_branch(self):
+        # a git service makes the first branch pushed the default one: what anybody pushes there must not be rules
+        self.remote.fetch()
+        self.remote.push(self.fact(), "claudentity")
+        self.bare("symbolic-ref", "HEAD", "refs/heads/claudentity")
+        self.remote.fetch()
+        self.assertIsNone(self.remote.default_commit())
+        self.assertIsNotNone(self.remote.facts_commit())
+
+    def test_another_url_at_the_same_path(self):
+        self.remote.push(self.fact(), "claudentity")
+        self.remote.fetch()
+        self.run_git(None, "init", "-q", "--bare", "--template=", self.path("empty.git"))
+        moved = self.remote_at("mine", self.file_url(self.path("empty.git")))
+        moved.fetch()
+        self.assertEqual((moved.facts_commit(), moved.default_commit()), (None, None))
+
+    def test_only_regular_files_are_read(self):
+        blob = self.bare("rev-parse", "main:app.py")
+        env = dict(os.environ, GIT_INDEX_FILE=self.path("index"))
+        rows = [("120000", blob, "pages/link.md"), ("160000", self.bare("rev-parse", "main"), "pages/sub"),
+                ("100644", blob, u"pages/한글 [x].md"), ("100755", blob, "pages/run.md"), ("100644", blob, "pages/deep/x.md"),
+                ("120000", blob, "memory.md")]
+        subprocess.run(["git", "update-index", "-z", "--index-info"], cwd=self.srv, env=env, check=True,
+                       input="".join("%s %s\t%s\0" % r for r in rows).encode("utf-8"))
+        tree = subprocess.check_output(["git", "write-tree"], cwd=self.srv, env=env).decode().strip()
+        self.bare("update-ref", "refs/heads/claudentity", self.bare("commit-tree", tree, "-m", "x"))
+        self.remote.fetch()
+        c = self.remote.facts_commit()
+        self.assertEqual(sorted(self.remote.names(c, "pages")), ["run.md", u"한글 [x].md"])
+        self.assertEqual(self.remote.read(c, u"pages/한글 [x].md"), b"print(2)\n")
+        for rel in ("pages/link.md", "pages/sub", "pages/sub/x", "pages", "memory.md", "none.md", "pages/*.md"):
+            self.assertIsNone(self.remote.read(c, rel), rel)
+        self.assertEqual(self.remote.names(c, "memory.md"), [])
+
+    def test_a_lock_a_killed_git_left(self):
+        self.remote.fetch()
+        lock = os.path.join(self.remote.path, "shallow.lock")
+        for age, left in ((0, True), (3600, False)):
+            with open(lock, "w"):
+                pass
+            os.utime(lock, (time.time() - age,) * 2)
+            self.remote_at("mine").fetch()
+            self.assertEqual(os.path.exists(lock), left)
+
+
+class TestRemoteUser(GitBase):
+    """The user's checkout, configuration and environment."""
+
+    def author_of(self, commit):
+        return self.run_git(self.remote.path, "log", "-1", "--format=%an|%ae|%cn|%ce", commit)
+
+    def test_no_git_user_name(self):
+        work = self.path("shop")
+        self.run_git(None, "init", "-q", "--template=", work)
+        self.assertEqual(team.user_name(work), "unknown")
+        self.assertEqual(team.user_name(self.path("nowhere")), "unknown")
+        mail = "noreply@claudentity.invalid"
+        for author in (team.user_name(work), "", None, "<>", " .,;", "\n"):
+            self.assertEqual(self.author_of(self.fact(remote=self.remote_at("mine", author=author))),
+                             "unknown|%s|unknown|%s" % (mail, mail))
+
+    def test_the_git_user_name_signs_never_the_address(self):
+        work = self.path("shop")
+        self.run_git(None, "init", "-q", "--template=", work)
+        self.config(u"[user]\n\tname = 김 <준> \"하\"\n\temail = kim@example.com\n")
+        self.assertEqual(team.user_name(work), u"김 준 하")
+        self.run_git(work, "config", "user.name", "Kim at work")
+        self.assertEqual(team.user_name(work), "Kim at work")
+        got = self.author_of(self.fact(remote=self.remote_at("mine", author=u"김\n<준>")))
+        self.assertEqual(got, u"김 준|noreply@claudentity.invalid|김 준|noreply@claudentity.invalid")
+
+    def checkout(self):
+        work = self.path("shop")
+        self.run_git(None, "clone", "-q", self.url, work)
+        self.write("shop/new.py", "x\n")
+        self.write("shop/app.py", "changed\n")
+        self.run_git(work, "add", "app.py")
+        return work
+
+    def state(self, work):
+        with open(os.path.join(work, ".git", "index"), "rb") as f:
+            index = f.read()
+        return [index] + [self.run_git(work, "--no-optional-locks", *a) for a in (
+            ("rev-parse", "HEAD"), ("symbolic-ref", "HEAD"), ("status", "--porcelain"), ("for-each-ref",),
+            ("config", "--local", "--list"))]
+
+    def round_trip(self):
+        self.remote.fetch()
+        self.remote.push(self.fact(), "claudentity")
+        c = self.remote.commit({".claudentity/rules.md": b"- x\n"}, self.remote.default_commit(), True, "claudentity: rules")
+        self.remote.push(c, "claudentity-rules")
+        self.remote.fetch()
+        self.assertEqual(self.remote.read(self.remote.facts_commit(), "memory.md"), b"- a\n")
+        self.assertEqual(self.remote.read(self.remote.default_commit(), "app.py"), b"print(2)\n")
+
+    def test_the_checkout_is_untouched(self):
+        work = self.checkout()
+        before = self.state(work)
+        back = os.getcwd()
+        self.addCleanup(os.chdir, back)
+        os.chdir(work)
+        self.round_trip()
+        os.chdir(back)
+        self.assertEqual(self.state(work), before)
+
+    def test_started_inside_a_git_hook(self):
+        work = self.checkout()
+        before = self.state(work)
+        dot = os.path.join(work, ".git")
+        hook = {"GIT_DIR": dot, "GIT_WORK_TREE": work, "GIT_INDEX_FILE": os.path.join(dot, "index"),
+                "GIT_OBJECT_DIRECTORY": os.path.join(dot, "objects"), "GIT_COMMON_DIR": dot, "GIT_PREFIX": "src/",
+                "GIT_QUARANTINE_PATH": dot, "GIT_NAMESPACE": "x", "GIT_AUTHOR_NAME": "Other",
+                "GIT_AUTHOR_DATE": "2001-01-01T00:00:00Z", "GIT_CONFIG_PARAMETERS": "'user.name=Other'"}
+        with mock.patch.dict(os.environ, hook):
+            self.round_trip()
+            self.assertEqual(team.user_name(self.tmp), "unknown")
+        self.assertEqual(self.state(work), before)
+        self.assertTrue(self.bare("log", "-1", "--format=%an %ad", "claudentity").startswith("Kim "))
+        self.assertNotIn("2001", self.bare("log", "-1", "--format=%ad", "claudentity"))
+
+    def test_signing_and_hooks_of_the_user_do_not_run(self):
+        ran = self.path("ran").replace("\\", "/")
+        for name in ("pre-push", "reference-transaction", "post-index-change"):
+            os.chmod(self.write("hooks/" + name, "#!/bin/sh\necho x >> '%s'\nexit 1\n" % ran), 0o755)
+        self.config("[commit]\n\tgpgSign = true\n[push]\n\tgpgSign = true\n\tpushOption = x\n\tfollowTags = true\n"
+                    "[gpg]\n\tprogram = no-such-program\n[core]\n\thooksPath = %s\n"
+                    "[hook \"Mine.x\"]\n\tevent = pre-push\n\tevent = reference-transaction\n"
+                    "\tcommand = echo x >> '%s'; exit 1\n" % (self.path("hooks").replace("\\", "/"), ran))
+        # the server of a file:// URL reads the same configuration: as on another machine, it has none of these hooks
+        self.bare("config", "core.hooksPath", "none")
+        self.bare("config", "hook.Mine.x.enabled", "false")
+        self.round_trip()
+        self.assertFalse(os.path.exists(ran))
+
+    def test_a_token_in_origin_is_stored_nowhere(self):
+        work = self.checkout()
+        self.run_git(work, "remote", "set-url", "origin", "https://kim:" + TOKEN + "@example.com/acme/shop.git")
+        origin = self.run_git(work, "remote", "get-url", "origin")
+        self.config("[url \"%s\"]\n\tinsteadOf = https://example.com/acme/shop.git\n" % self.url)
+        self.remote = self.remote_at("tokened", origin)
+        self.assertNotIn(TOKEN, self.remote.url)
+        self.round_trip()
+        for folder, _, names in os.walk(self.home):
+            for n in names:
+                with open(os.path.join(folder, n), "rb") as f:
+                    self.assertNotIn(TOKEN.encode("ascii"), f.read(), n)
+
+    def network_env(self):
+        seen = []
+        real = core.run_timed
+
+        def run(argv, *a, **kw):
+            if "ls-remote" in argv:
+                seen.append(kw["env"])
+            return real(argv, *a, **kw)
+        with mock.patch.object(core, "run_timed", run):
+            self.remote_at("mine").fetch()
+        return seen[0]
+
+    def test_git_never_asks(self):
+        env = self.network_env()
+        self.assertEqual((env["GIT_TERMINAL_PROMPT"], env["GCM_INTERACTIVE"], env["GIT_ALLOW_PROTOCOL"], env["LC_ALL"]),
+                         ("0", "never", "https:ssh:file", "C"))
+        self.assertIn("BatchMode=yes", env["GIT_SSH_COMMAND"])
+        asked = self.path("asked").replace("\\", "/")
+        script = self.write("ask.sh", "#!/bin/sh\necho x > '%s'\necho x\n" % asked).replace("\\", "/")
+        os.chmod(script, 0o755)
+        self.config("[core]\n\taskPass = %s\n" % script)
+        with mock.patch.dict(os.environ, {"GIT_ASKPASS": script, "SSH_ASKPASS": script}):
+            with self.assertRaises(team.AuthError):
+                self.remote_at("mine")._git(["credential", "fill"], b"protocol=https\nhost=example.invalid\n\n")
+        self.assertFalse(os.path.exists(asked))
+
+    def test_the_users_own_ssh_command_stays(self):
+        for name in ("GIT_SSH_COMMAND", "GIT_SSH"):
+            with mock.patch.dict(os.environ, {name: "my-ssh"}):
+                env = self.network_env()
+                self.assertEqual((env[name], env.get("GIT_SSH_COMMAND", "my-ssh")), ("my-ssh", "my-ssh"))
+        self.config("[core]\n\tsshCommand = my-ssh\n")
+        self.assertNotIn("GIT_SSH_COMMAND", self.network_env())
+
+
+class TestRemoteErrors(GitBase):
+    def ssh_says(self, text, code=255, wait=0):
+        """The error of a fetch over ssh whose ssh program (a script: no host is contacted) prints `text`."""
+        script = self.write("ssh.py", "import sys, time\nsys.stderr.write(%r)\nsys.stderr.flush()\ntime.sleep(%d)\n"
+                            "sys.exit(%d)\n" % (text, wait, code))
+        command = '"%s" "%s"' % (sys.executable.replace("\\", "/"), script.replace("\\", "/"))
+        with mock.patch.dict(os.environ, {"GIT_SSH_COMMAND": command, "GIT_SSH_VARIANT": "ssh"}):
+            with self.assertRaises(team.TeamError) as e:
+                self.remote_at("ssh", "ssh://git@example.invalid/acme/shop.git").fetch()
+        return e.exception
+
+    def test_refused_access_is_an_auth_error(self):
+        for text in ("git@example.invalid: Permission denied (publickey).\n", "ERROR: Repository not found.\n",
+                     "Host key verification failed.\n",
+                     "remote: The project you were looking for could not be found or you don't have permission to view it.\n",
+                     "fatal: could not read Username for 'https://example.invalid': terminal prompts disabled\n",
+                     "fatal: Authentication failed for 'https://example.invalid/x/'\n",
+                     "fatal: unable to access 'https://example.invalid/x/': The requested URL returned error: 403\n"):
+            self.assertIsInstance(self.ssh_says(text), team.AuthError, text)
+        with self.assertRaises(team.AuthError):
+            self.remote_at("none", self.file_url(self.path("none.git"))).fetch()
+
+    def test_no_connection_is_no_auth_error(self):
+        for text in ("ssh: connect to host example.invalid port 22: Connection timed out\n",
+                     "ssh: Could not resolve hostname example.invalid: Name or service not known\n"):
+            e = self.ssh_says(text)
+            self.assertIs(type(e), team.TeamError)
+            self.assertIn(text.strip(), str(e))
+
+    def test_a_time_limit(self):
+        self.remote_at("ssh").fetch()  # the repository is made: the limit below is the network's
+        real = core.run_timed
+
+        def run(argv, timeout, **kw):
+            return real(argv, 1 if "ls-remote" in argv else timeout, **kw)
+        with mock.patch.object(core, "run_timed", run):
+            e = self.ssh_says("", wait=30)
+        self.assertIs(type(e), team.TeamError)
+        self.assertIn("60 s", str(e))
+
+    def test_no_git(self):
+        with mock.patch.object(core, "run_timed", side_effect=OSError("no git")):
+            with self.assertRaises(team.TeamError):
+                self.remote.fetch()
+            self.assertEqual(team.user_name(self.tmp), "unknown")
+
+    def test_an_error_holds_no_credential(self):
+        for url in ("https://kim:%s@example.invalid/x", "https://%s@example.invalid/x", "https://kim:p@%s@example.invalid/x"):
+            e = self.ssh_says("fatal: Authentication failed for '%s'\n" % (url % TOKEN))
+            self.assertNotIn(TOKEN, str(e))
+            self.assertIn("example.invalid/x", str(e))
+
+    def test_a_push_refused_by_the_server(self):
+        self.server_hook("pre-receive", "echo 'Permission denied (protected branch): ask the owners' >&2\n"
+                                        "echo 'see https://kim:%s@example.com/help' >&2\nexit 1\n" % TOKEN)
+        with self.assertRaises(team.TeamError) as e:
+            self.remote.push(self.fact(), "claudentity")
+        self.assertIs(type(e.exception), team.TeamError)
+        self.assertIn("ask the owners", str(e.exception))
+        self.assertNotIn(TOKEN, str(e.exception))
+
+    def test_a_push_returns_what_the_remote_said(self):
+        self.server_hook("post-receive", "echo 'Create a pull request:' >&2\necho '  https://example.com/pull/new/x' >&2\n")
+        self.assertEqual(self.remote.push(self.fact(), "claudentity").split("\n"),
+                         ["Create a pull request:", "https://example.com/pull/new/x"])
 
 
 if __name__ == "__main__":
