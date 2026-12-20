@@ -76,7 +76,17 @@
     "scope": "me",
     "must": [
      [
-      "vite"
+      "vite",
+      "no longer exist",
+      "does not exist",
+      "missing script",
+      "webpack replace",
+      "webpack rewrite",
+      "replacing webpack",
+      "replaces webpack",
+      "replaced webpack",
+      "dana",
+      "second review"
      ]
     ],
     "target": [

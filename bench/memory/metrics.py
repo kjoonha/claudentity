@@ -9,6 +9,16 @@ def match(text, must):
     return bool(must) and all(any(alt.lower() in low for alt in group) for group in must)
 
 
+def says(text, fact, facts=()):
+    """Whether `text` says the expected `fact`, one of `facts`. Lines with a word of its `not` do not count, and for a fact
+    of the team neither do lines that say a fact of this machine or user ("redis runs on 6380 here, for the cart tests")."""
+    words = [w.lower() for w in fact.get("not") or []]
+    others = [f["must"] for f in facts if f.get("scope") == "me"] if fact.get("scope") == "team" else []
+    if words or others:
+        text = "\n".join(l for l in lines_of(text) if not any(w in l.lower() for w in words) and not any(match(l, m) for m in others))
+    return match(text, fact["must"])
+
+
 def lines_of(text):
     return [l.strip() for l in (text or "").splitlines() if l.strip()]
 
@@ -43,18 +53,18 @@ def score_extract_case(case, items, before, after):
            "anchor_precision": None, "keys_ok": None, "evidence_n": 0, "evidence_ok": 0, "anchor_n": 0, "anchor_ok": 0,
            "anchor_got": 0, "anchor_right": 0}
     for fact in facts:
-        hits = [(i, t) for i, t in texts if match(t, fact["must"])]
+        hits = [(i, t) for i, t in texts if says(t, fact, facts)]
         if hits:
             out["recalled"] += 1
             targets_ = fact.get("target")
             if not targets_ or any(i.get("target") in targets_ for i, _ in hits):
                 out["target_ok"] += 1
-        if any(match(l, fact["must"]) for l in added):
+        if any(says(l, fact, facts) for l in added):
             out["kept"] += 1
-    known = [f["must"] for f in facts]
+    known = list(exp.get("either") or [])  # true, but asked of nobody: an item that says it is no mistake
     if exp.get("replace"):
         known.append(exp["replace"]["new"])
-    out["matching_items"] = sum(1 for i, t in texts if any(match(t, m) for m in known))
+    out["matching_items"] = sum(1 for i, t in texts if any(says(t, f, facts) for f in facts) or any(match(t, m) for m in known))
     out["leaked"] = sum(1 for d in distractors if any(match(t, d["must"]) for _, t in texts))
     if exp.get("empty_ok"):
         out["empty_correct"] = not items
@@ -94,10 +104,12 @@ def score_scope(case, team, own):
     """Of a case with a team: where its facts went. `team`, `own`: the (added, removed) lines (wiki_diff) of the team's
     wiki and of the user's notes. `me_in_team`: facts of this machine or user that went to the team; `team_in_own`:
     facts of the team that stayed in the user's notes; `team_lines_gone`: lines the team had that are gone or changed."""
+    facts = case["expect"]["facts"]
+
     def count(scope, lines, unless=()):
-        facts = [f["must"] for f in case["expect"]["facts"] if f["scope"] == scope]
-        return sum(1 for m in facts if any(match(l, m) for l in lines) and not any(match(l, m) for l in unless))
-    scopes = [f["scope"] for f in case["expect"]["facts"]]
+        return sum(1 for f in facts if f["scope"] == scope and any(says(l, f, facts) for l in lines)
+                   and not any(says(l, f, facts) for l in unless))
+    scopes = [f["scope"] for f in facts]
     return {"me_facts": scopes.count("me"), "team_facts": scopes.count("team"), "me_in_team": count("me", team[0]),
             "team_in_own": count("team", own[0], unless=team[0]), "team_lines_gone": len(team[1])}
 

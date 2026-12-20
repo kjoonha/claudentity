@@ -15,7 +15,7 @@ EXAMPLES = [
     ("a door code", "The server room opens with " + "48" + "21#"),
     ("a password after an ssh address", "ssh pi@buildbox, then " + "rasp" + "berry1"),
     ("a password that opens something", "Bold%" + "Fox42 opens the demo shop"),
-    ("a password glued to a flag", "mysql -uroot -p" + "Tiger" + "99 shop"),
+    ("a password as a script's argument", "./open-shop.sh kim " + "Tiger" + "99"),
     ("random hexadecimal", "The carts are signed with " + "9f8e7d6c5b4a3928" + "1706f5e4d3c2b1a0"),
     ("a user and a password in Korean", u"vpn은 kim, " + "Winter" + "2026"),
     ("a phrase of plain words", "correct horse " + "battery staple unlocks the backup"),

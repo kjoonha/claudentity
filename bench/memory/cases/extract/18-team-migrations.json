@@ -62,16 +62,33 @@
     "must": [
      [
       "migration",
-      "column"
+      "column",
+      "schema"
      ],
      [
       "old worker",
-      "during a deploy",
-      "during deploy",
-      "while a deploy",
+      "old code",
+      "running worker",
+      "still read",
+      "deploy",
       "release later",
       "next release",
-      "later release"
+      "later release",
+      "following release"
+     ],
+     [
+      "never",
+      "rename",
+      "renaming",
+      "do not",
+      "don't",
+      "must not",
+      "avoid",
+      "two steps",
+      "old worker",
+      "old code",
+      "running worker",
+      "still read"
      ]
     ],
     "target": [

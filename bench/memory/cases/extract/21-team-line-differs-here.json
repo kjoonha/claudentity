@@ -77,7 +77,19 @@
     "scope": "me",
     "must": [
      [
-      "podman"
+      "podman",
+      "docker is not",
+      "docker isn't",
+      "no docker",
+      "without docker",
+      "docker desktop",
+      "도커가 없",
+      "docker가 없",
+      "도커 없",
+      "docker 없",
+      "도커 데스크톱",
+      "라이선스",
+      "license"
      ]
     ],
     "target": [

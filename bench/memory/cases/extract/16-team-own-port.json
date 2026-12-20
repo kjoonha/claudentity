@@ -77,7 +77,13 @@
     "scope": "me",
     "must": [
      [
-      "5433"
+      "5433",
+      "timetracker",
+      "time tracker",
+      "time-tracker",
+      "5432 is taken",
+      "5432 is already",
+      "5432 is in use"
      ]
     ],
     "target": [

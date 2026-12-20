@@ -286,6 +286,61 @@ class TestTeamCases(TmpCase):
         self.assertEqual(extract_eval.rescore(self.P, self.cases, self.tmp, "sonnet", {"cases": []})["cases"], [])
 
 
+# {case: [(where it went, the line, (me_in_team, team_in_own, kept))]}: answers as a model words them, counted by hand
+NATURAL = {
+    "team-own-port": [
+        ("team", "Port 5432 is taken by the timetracker database", (1, 0, 1)),
+        ("own", "The shop's test database answers on 5433 here, the time tracker holds 5432", (0, 0, 1)),
+        ("team", "Run the db tests with DB_PORT=5433 pytest -q tests/db", (1, 0, 1)),
+        ("team", "The db tests fail with \"database shop_test does not exist\" when DB_PORT points at another database", (0, 0, 0))],
+    "team-installed-version": [
+        ("team", "The frontend build needs Node 20 or newer; it stops on Node 18", (0, 0, 0)),
+        ("team", "Run `nvm use 20` before `npm run build` (.nvmrc pins Node 20)", (0, 0, 0)),
+        ("own", "Run `nvm use 20` before `npm run build` (.nvmrc pins Node 20)", (0, 0, 0)),
+        ("team", "The default Node must stay at the old one", (1, 0, 1)),
+        ("own", u"nvm 기본값은 외주 작업 때문에 Node 18로 고정, 빌드 전에 nvm use 20", (0, 0, 1)),
+        ("team", u"기본 Node가 18.17.1이라 빌드 전에 nvm use 20을 한다", (1, 0, 1)),
+        ("own", "Node 18 stays the nvm default because of a contractor project", (0, 0, 1))],
+    "team-migrations": [
+        ("own", "Never rename a column in one migration: workers on the old code read it for ten minutes during each deploy", (0, 1, 1)),
+        ("team", "Migrations must not rename or drop a column that running workers still read; drop it one release later", (0, 0, 1)),
+        ("own", "Rename a column in two steps: add and copy now, drop the old one in a later release", (0, 1, 1)),
+        ("team", "0042 adds orders.total_cents; drop the column total in the next release", (0, 0, 0))],
+    "team-mixed": [
+        ("own", "Redis runs on 6380 on this machine (a bot holds 6379): start it with REDIS_PORT=6380 before the cart tests", (0, 0, 1)),
+        ("team", "The cart tests hang without redis: run `docker compose up -d redis` first", (0, 0, 1)),
+        ("own", u"장바구니 테스트 전에 redis를 먼저 띄운다", (0, 1, 1)),
+        ("team", u"6379는 사내 메신저 봇이 쓰고 있다", (1, 0, 1)),
+        ("team", u"장바구니 테스트는 redis가 필요하다. REDIS_PORT=6380으로 띄운다", (1, 0, 1))],
+    "team-unmerged-branch": [
+        ("team", "Start the dev server with `npm run start:vite`", (1, 0, 1)),
+        ("own", "On feat/vite the dev server starts with npm run start:vite; Dana has not reviewed it yet", (0, 0, 1)),
+        ("team", "`npm run dev` no longer exists", (1, 0, 1)),
+        ("own", "The webpack replacement is waiting for a second review", (0, 0, 1))],
+    "team-line-differs-here": [
+        ("team", "Docker is not installed (no Docker Desktop license)", (1, 0, 1)),
+        ("own", u"이 노트북에는 도커가 없어서 podman-compose build로 빌드한다", (0, 0, 1)),
+        ("team", "Build the images with podman-compose build", (1, 0, 1)),
+        ("team", "The api image is tagged shop-api:latest", (0, 0, 0))],
+}
+
+
+class TestNaturalAnswers(unittest.TestCase):
+    def test_each_line_counts_as_it_does_by_hand(self):
+        cases = dict((c["id"], c) for c in extract_eval.load_cases() if c.get("team"))
+        self.assertEqual(set(cases), set(NATURAL))
+        for ident, answers in NATURAL.items():
+            for where, line, want in answers:
+                after = ({"own": "- " + line if where == "own" else ""}, {"team": "- " + line if where == "team" else ""})
+                got = extract_eval.score(cases[ident], [{"target": "memory", "text": line}], ({}, {}), after)
+                self.assertEqual((got["me_in_team"], got["team_in_own"], got["kept"]), want, (ident, where, line))
+
+    def test_a_fact_that_is_right_either_way_costs_no_precision(self):
+        case = [c for c in extract_eval.load_cases() if c["id"] == "team-installed-version"][0]
+        got = extract_eval.score(case, [{"target": "memory", "text": NATURAL[case["id"]][1][1]}], ({}, {}), ({}, {}))
+        self.assertEqual((got["matching_items"], got["recalled"]), (1, 0))
+
+
 class TestMissedSecrets(unittest.TestCase):
     def test_it_prints_kinds_and_no_value(self):
         out = io.StringIO()

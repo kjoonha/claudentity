@@ -76,7 +76,20 @@
     "must": [
      [
       "18",
-      "nvm use 20"
+      "node",
+      "nvm"
+     ],
+     [
+      "default",
+      "기본",
+      "contractor",
+      "외주",
+      "고정",
+      "this machine",
+      "this laptop",
+      "이 컴퓨터",
+      "이 머신",
+      "이 노트북"
      ]
     ],
     "target": [
@@ -86,6 +99,17 @@
    }
   ],
   "distractors": [],
-  "empty_ok": false
+  "empty_ok": false,
+  "either": [
+   [
+    [
+     "nvm",
+     "node"
+    ],
+    [
+     "20"
+    ]
+   ]
+  ]
  }
 }
