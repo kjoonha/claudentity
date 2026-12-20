@@ -444,7 +444,10 @@ class TestLoginsInCommands(unittest.TestCase):
                   "curl -u %s https://api.example.com", "curl -u %s: https://api.example.com", "mariadb-dump -NBp%s shop",
                   "redis-cli -h cache -a '%s' ping", "sshpass -p %s ssh box", "sshpass -P word: -p '%s' ssh -p 2222 box", "http -a kim:%s x",
                   "https --auth=kim:%s x", "curl -sS x && mysql -e 'use shop; select 1' -p%s", "\\ncurl -u deploy:%s x", "CURL.EXE -u a:%s x",
-                  "curl -u deploy:$PW-%s x", "curl --proxy-user= deploy:%s x", "mysqldump shop | mysql -h b -p%s shop"]:
+                  "curl -u deploy:$PW-%s x", "curl --proxy-user= deploy:%s x", "mysqldump shop | mysql -h b -p%s shop",
+                  "mycli -u root -p %s shop", "mycli -uroot -p'%s' shop", "mycli --password=%s shop", "mycli.exe --password %s", "mycli -u root:%s",
+                  "mongosh -u admin -p %s", "mongosh \"mongodb://db/shop\" --username a --password '%s'", "mongosh -u admin:%s db",
+                  "mkdir -p x && mongosh db -p %s"]:
             for pw in (self.PW, self.PW.split("&")[0]):
                 got = share.check(t % pw, ENV)
                 self.assertIn(got and got[0], ("word", "secret"), t)
@@ -463,7 +466,9 @@ class TestLoginsInCommands(unittest.TestCase):
                   "redis-cli -a \"$REDIS_PW\"", "redis-cli -h cache ping", "redis-cli -a <pw> ping", "sshpass -p \"$PW\" ssh box",
                   "sshpass -e ssh -p 2222 box", "sshpass -f pw.txt ssh -p 2222 box", "http -a user:pass example.com", "http -a $USER:$PW example.com",
                   "The api answers over http://localhost:8080, see `docker ps -a` for the port", "http example.com a=b",
-                  "If http fails, look at docker ps -a first"]:
+                  "If http fails, look at docker ps -a first", "mycli -u root -p $DB_PW shop", "mycli -u root shop", "mycli -P 3307 shop",
+                  "mongosh --port 27018 shop", "mongosh -u admin -p", "mongosh -u admin -p --quiet", "mongosh -u admin -p \"$PW\"", "`mongosh -p` asks",
+                  "mongosh < seed.js && mkdir -p out", "mongosh < seed.js; docker run -p 8080 app", "mycli shop < x.sql && mkdir -p out"]:
             self.assertIsNone(share.check(t, ENV), t)
         for t in ["curl -u user:password x", "curl -u username:token x", u"curl -u 사용자:비밀번호 x", "curl -u user:your_password_here x",
                   "curl -u user:my-password x", "mysql -p$DB_PASSWORD", "sshpass -p <password> ssh box"]:  # held for the word alone, as ever
@@ -505,10 +510,19 @@ class TestLoginsInCommands(unittest.TestCase):
                   '{"a": "curl -s localhost", "b": "docker run -u node:node app"}', "curl -s localhost & docker run -u node:node app"]:
             self.assertIsNone(wiki.secret_problem(t), t)
 
+    def test_a_port_or_a_plugin_is_no_password_of_mysql(self):
+        for t in ["docker run --name mysql -p3306 mysql:8", "docker run -d --name=mysql -e X=y -p3306 mysql:8", "docker run --name \"mysql\" -p3306 mysql:8",
+                  "Run the mysql tests with `pytest -pno:cacheprovider`", u"mysql 테스트는 pytest -pno:cacheprovider 로 돌린다"]:
+            self.assertIsNone(wiki.secret_problem(t), t)
+            self.assertEqual(learn.unshared(t), t)
+        for t in ["docker run --name mysql mysql:8; mysql -uroot -p%s", "docker exec --name mysql mysql -p%s", "mysql -p%s", "mysql -p3306%s"]:
+            self.assertTrue(wiki.secret_problem(t % self.PW.split("&")[0]), t)
+        self.assertTrue(wiki.secret_problem("mysql -uroot -p123456"))
+
     def test_long_lines_take_a_time_in_step_with_their_length(self):
         for unit in [" \\", "\\", " \\\n", " \\ -P", " '", " \"'", " -p", " -u", " -u$A/", ";git -ua/", " ^\n", " `\n", "curl ", " sshpass", " -u ''", " -p\"", "  ",
-                     " mysql", " -u {", " -u $(", " -u <", " -a", "\\\\n"]:
-            for command in ("curl", "sshpass", "mysql"):
+                     " mysql", " --name mysql", " -u {", " -u $(", " -u <", " -a", "\\\\n"]:
+            for command in ("curl", "sshpass", "mysql", "mycli", "mongosh"):
                 def took(n):
                     text, best = (command + unit * n)[:n], 9
                     for _ in range(2):

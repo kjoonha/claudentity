@@ -210,6 +210,7 @@ class _Finder(object):
 PLACEHOLDER = (u"[xX.]+|(?i:(?:(?:your|the|my)[-_ ]?)?(?:password|passwd|passphrase|pass|pwd|pw|secret|token|api[-_ ]?key|key)(?:[-_ ]?here)?)|"
                u"비밀번호|비번|암호|토큰|[A-Z][A-Z0-9_]*_(?:PASSWORD|PASS|PWD|PW|SECRET|TOKEN|KEY)")
 _STAND_IN = re.compile(r"[$<%{*].*|" + PLACEHOLDER, re.S)
+_NO_PLUGIN = re.compile(r"no:[a-z_]+")  # pytest's -pno:cacheprovider, in a line about the mysql tests
 PORTS = re.compile(r"(?:[0-9.]+:)?[0-9]+:[0-9]+(?:/[a-z]+)?")  # docker's -p3306:3306, beside a container called mysql
 # an argument, quoted (in JSON with \" too) or not: `v`, `v2` or `w` is the password
 _PASSWORD = r"(?:(?P<q>\\?[\"'])(?P<v>(?:(?!(?P=q))[^\n]){3,})|(?P<w>[^\s\"'`]{3,}))"
@@ -242,6 +243,9 @@ def _command_end(text, start):
                 at = close + len(q)
 
 
+_NAMED = re.compile(r"--name(?:\s+|=)\\?[\"']?\Z")  # `docker run --name mysql -p3306 ...`: a container, not the command
+
+
 def _logins(command, login):
     """The spans of the passwords that `login` finds in the command lines of `command`."""
     name, login = re.compile(r"(?<![\w.-])" + command + r"(?:\.exe)?(?=[\s\\\"'])"), re.compile(login)
@@ -249,12 +253,15 @@ def _logins(command, login):
     def spans(text):
         m = name.search(text)
         while m:
+            if _NAMED.search(text, max(0, m.start() - 20), m.start()):
+                m = name.search(text, m.end())
+                continue
             end = _command_end(text, m.end())
             for hit in login.finditer(text[m.start():end]):
                 part = "v" if hit.group("v") else "v2" if hit.groupdict().get("v2") else "w"
                 value, user = hit.group(part), hit.groupdict().get("n") or hit.groupdict().get("m") or ""
                 bare = value.rstrip(".,;:)")
-                if not (_STAND_IN.fullmatch(bare) or PORTS.fullmatch(bare) or user.isdigit() and bare.isdigit()):
+                if not (_STAND_IN.fullmatch(bare) or PORTS.fullmatch(bare) or _NO_PLUGIN.fullmatch(bare) or user.isdigit() and bare.isdigit()):
                     yield m.start() + hit.start(part), m.start() + hit.end(part)
             m = name.search(text, end)
     return spans

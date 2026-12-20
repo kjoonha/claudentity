@@ -35,10 +35,10 @@ NAME_MIN = 3  # a shorter user or computer name would hit ordinary words
 # user can share it. (wiki.SECRET_VALUES has the exact forms, which refuse a note and blank a transcript for everyone.)
 _OTHERS = r"sudo|doas|docker|podman|kubectl|git|sort|date|uniq|python3?|psql|go|pip|ps|id|ls|grep"
 _FILES = r"mkdir|cp|mv|rm|tar|ssh|scp"
-_COMMAND = re.compile(r"curl|sshpass|redis-cli|http|mysql|mariadb", re.I)  # most lines have none: they cost next to nothing
+_COMMAND = re.compile(r"curl|sshpass|redis-cli|http|mysql|mariadb|mycli|mongosh", re.I)  # most lines have none: they cost next to nothing
 _PARTS = re.compile(  # letters are ASCII ones: a Korean particle may follow a command's name
     r"(?=[a-z-])(?:(?:(?<![A-Za-z0-9_.-])|(?<=\\[nrt]))(?:(?P<curl>curl)|(?P<sshpass>sshpass)|(?P<redis>redis-cli)|(?P<http>https?(?!:))|"
-    r"(?P<mysql>(?:mysql|mariadb)(?:[-_]?[a-z]+)?))(?:\.exe)?(?![A-Za-z0-9_/=@-])(?!\.[A-Za-z0-9_])|"
+    r"(?P<mysql>(?:mysql|mariadb)(?:[-_]?[a-z]+)?)|(?P<mycli>mycli)|(?P<mongosh>mongosh))(?:\.exe)?(?![A-Za-z0-9_/=@-])(?!\.[A-Za-z0-9_])|"
     r"(?<![A-Za-z0-9_./-])(?:(?P<others>" + _OTHERS + r")|(?P<files>" + _FILES + r"|sftp|rsync))(?=\s)|"
     r"(?<![A-Za-z0-9_-])(?P<option>-)(?=[A-Za-z0-9-]))", re.I)
 _OPTION = {  # the letters before the last one take no value: `-sSfu`, but not the `U` of `-XPUT`
@@ -48,7 +48,9 @@ _OPTION = {  # the letters before the last one take no value: `-sSfu`, but not t
     "sshpass": re.compile(r"-[ev]{0,9}p"),
     "mysql": re.compile(r"-(?:(?![eDhPSup])[A-Za-z]){0,20}p(?!\s)|--password=(?!\s)"),  # its value is glued to it
 }
-_MYSQL_USER = re.compile(r"-u|--user(?![A-Za-z0-9_-])")
+_OPTION["mycli"] = _OPTION["mongosh"] = re.compile(r"(?:-p|--password(?![A-Za-z0-9_-]))(?!\s+-)")  # one that stands alone asks for it
+_USER = re.compile(r"-u|--user(?![A-Za-z0-9_-])")
+_BOTH = ("mycli", "mongosh")  # `-p` with its value behind a space: `mkdir -p` and `docker run -p` behind them are others
 _GAP = re.compile(r"(?:[\"'](?=[\s,]),?)?[\s=]*")  # `-u x`, `--user=x`, "-u" "x", ['-u', 'x']
 _CLOSES = r"[,;:)\]}]{0,5}(?:\s|\Z)"  # behind a quote: it closes a string that began before the option
 _VALUE = re.compile(r"(?:\$?\{\{[^{}\n]{0,300}\}\}|\$\([^()\n]{0,300}\)|\$\{[^{}\n]{0,300}\}|<[^<>\n]{1,100}>|"
@@ -67,10 +69,10 @@ def _login(kind, value, other):
     user, colon, password = value.partition(":")
     if not value or wiki.PORTS.fullmatch(value) or _EXAMPLE.fullmatch(value):
         return False
-    if kind in ("curl", "http", "mysql user"):
+    if kind in ("curl", "http", "user"):
         if colon:
             return not (_EXAMPLE.fullmatch(password) or not password and _EXAMPLE_USER.fullmatch(user))
-        return kind != "mysql user" and not other and not _EXAMPLE_USER.fullmatch(value)  # some services take a token as the user
+        return kind != "user" and not other and not _EXAMPLE_USER.fullmatch(value)  # some services take a token as the user
     return not other
 
 
@@ -83,7 +85,7 @@ def _has_login(line):
         if kind in ("others", "files"):
             apart = line[max(0, at - 10):at].rstrip()[-1:] in tuple(";&|(`")
             for k in seen:
-                if k != "sshpass" and (k == "mysql") == (kind == "files") and (apart or k == "http"):
+                if k != "sshpass" and (k in _BOTH or (k == "mysql") == (kind == "files")) and (apart or k == "http"):
                     seen[k] = True
             if kind == "files" and m.group().lower() in ("ssh", "scp", "sftp", "rsync"):
                 seen.pop("sshpass", None)  # what follows are the options of the command it runs
@@ -91,7 +93,7 @@ def _has_login(line):
             seen[kind] = False
         else:
             for k, other in seen.items():
-                for name, pattern in ((k, _OPTION[k]),) + ((("mysql user", _MYSQL_USER),) if k == "mysql" else ()):
+                for name, pattern in ((k, _OPTION[k]),) + ((("user", _USER),) if k == "mysql" or k in _BOTH else ()):
                     got = pattern.match(line, at)
                     if got:
                         start = got.end() if name == "mysql" else _GAP.match(line, got.end()).end()
