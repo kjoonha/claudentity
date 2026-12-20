@@ -28,8 +28,7 @@ def rename_when_free(src, dst, seconds=FOLDER_FREE_WAIT):
 def has_learned(name):
     """Has identity `name` learned anything: a line in its memory or a page in its wiki (its soul line is no
     knowledge)?"""
-    path = core.identity_wiki_path(name)
-    return bool(wiki._rows(wiki._lines(path, "memory")) or wiki.pages(path))
+    return any(wiki._rows(wiki._lines(path, "memory")) or wiki.pages(path) for path in core.identity_folders(name))
 
 
 def cmd_identity(args):
@@ -49,6 +48,9 @@ def cmd_identity(args):
                         # false: the identity learned nothing yet
                         "knows": has_learned(name),
                         "learned": learned.get(ids[name], [])})
+            team = core.team_wiki(name)
+            if team:  # `wiki` and `memory_lines` are then the user's own notes
+                out[-1]["team"] = {"wiki": team.replace("\\", "/"), "memory_lines": len(wiki.memory_entries(team, "memory"))}
         print(json.dumps(out, ensure_ascii=False))
         return 0
     if args.action in ("export", "import"):
@@ -145,6 +147,9 @@ def wiki_locked(args):
     try:
         if args.action == "read":
             out = wiki.read(where, args.page)
+            team = None if shared or out["text"] is not None or args.page in wiki.TOP else core.team_wiki(name)
+            if team and wiki.read(team, args.page)["text"] is not None:
+                out = dict(wiki.read(team, args.page), team=True)
             text = out.pop("text")
             print(json.dumps(out))
             if text:

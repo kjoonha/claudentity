@@ -757,25 +757,29 @@ def _marked(folder, rel, text, marks):
 
 def identity_wikis_block(identities, limit):
     """A view of other identities' wikis: per identity its soul line and its page index, so a session knows
-    which identity knows what and opens a page only when it needs it. `identities`: (name, wiki folder) pairs; `limit`:
-    the index lines shown per identity."""
+    which identity knows what and opens a page only when it needs it. `identities`: (name, wiki folder) pairs, with the
+    team's wiki third when the identity has one; `limit`: the index lines shown per wiki."""
     slash = lambda p: p.replace("\\", "/")  # noqa: E731
-    out = []
-    for name, folder in identities:
+
+    def index(folder):
         lines = (_read(os.path.join(folder, "index.md")) or "").strip().splitlines()
-        index = "\n".join(lines[:limit] + (
+        return "\n".join(lines[:limit] + (
             ["... %d more: read %s/index.md" % (len(lines) - limit, slash(folder))]
-            if len(lines) > limit else []))
-        out.append("identity %s: %s (pages in %s/pages/)\n%s" % (
-            name, soul_about(folder) or "no soul.md", slash(folder), index or "no pages"))
+            if len(lines) > limit else [])) or "no pages"
+    out = []
+    for name, folder, *team in identities:
+        out.append("\n".join(["identity %s: %s (pages in %s/pages/)\n%s" % (
+            name, soul_about(folder) or "no soul.md", slash(folder), index(folder))] + [
+            "team %s (pages in %s/pages/)\n%s" % (name, slash(t), index(t)) for t in team]))
     return _block("The identities' wikis (each identity's soul line and page index)", "\n\n".join(out) or "no identities yet")
 
 
-def _in_repo(rec, cwd):
-    """Whether the record's repository (its checkout, or the main checkout of a worktree) holds `cwd`."""
+def _in_repo(rec, cwd, checkout=None):
+    """Whether the record's repository (its checkout, the main checkout of a worktree, or `checkout`, where a team
+    record's is on this machine) holds `cwd`."""
     repo = rec.get("repo") if isinstance(rec.get("repo"), dict) else {}
     here = slash_path(cwd or "").rstrip("/").lower()
-    for root in (repo.get("root"), repo.get("main_root")):
+    for root in (repo.get("root"), repo.get("main_root"), checkout):
         root = slash_path(str(root or "")).rstrip("/").lower()
         if here and root and (here == root or here.startswith(root + "/")):
             return True
@@ -797,12 +801,13 @@ def memory_shown(wiki, cwd=None, budget=MEMORY_SHOWN):
     except Exception as e:  # noqa: BLE001 - no records: file order, newest (last) first
         _problem("memory records unread: %s: %s" % (type(e).__name__, e))
         recs, keys = {}, [None] * len(rows)
+    memo = {}
 
     def rank(k):
         rec = recs.get(keys[k]) if keys[k] else None
         rec = rec if isinstance(rec, dict) else {}
         when = str(rec.get("said") or rec.get("learned") or "9999")  # when it was said; stamps sort as text
-        return (0 if rec and _in_repo(rec, cwd) else 1, _neg(when), -k)
+        return (0 if rec and _in_repo(rec, cwd, prov.slug_root(rec, wiki, memo)) else 1, _neg(when), -k)
     chosen, used = set(), 0
     for k in sorted(range(len(rows)), key=rank):
         size = len(rows[k][1]) + 3
@@ -812,15 +817,28 @@ def memory_shown(wiki, cwd=None, budget=MEMORY_SHOWN):
     return ["- " + rows[k][1] for k in sorted(chosen)], len(rows) - len(chosen)
 
 
+OWN_SHOWN = 700  # of MEMORY_SHOWN, the most the user's own notes get beside a team's facts
+
+
+def memories_shown(identity_wiki, team=None, cwd=None):
+    """[(wiki folder, the memory.md lines a snapshot shows, how many it leaves out)] of an identity's wikis: its own
+    alone, or the team's and then its own, which share one budget (the team gets what the own ones leave)."""
+    if not team:
+        return [(identity_wiki,) + memory_shown(identity_wiki, cwd)]
+    own, left = memory_shown(identity_wiki, cwd, OWN_SHOWN)
+    used = sum(len(l) + 1 for l in own)
+    return [(team,) + memory_shown(team, cwd, MEMORY_SHOWN - used), (identity_wiki, own, left)]
+
+
 def _neg(text):
     """A key that sorts `text` (a stamp) newest first."""
     return tuple(-ord(c) for c in text)
 
 
-def rules_block(shared, identity_wiki=None):
+def rules_block(shared, identity_wiki=None, team=None):
     """The user's standing rules as the last thing a session's start text says, under a heading of their own
     and apart from the learned facts, or ""."""
-    rows = [e for folder in ([identity_wiki] if identity_wiki else []) + [shared]
+    rows = [e for folder in (team, identity_wiki, shared) if folder
             for e in entries_of(_read(os.path.join(folder, "rules.md")))]
     if not rows:
         return ""
@@ -828,14 +846,15 @@ def rules_block(shared, identity_wiki=None):
             "user says otherwise now:\n" + "\n".join("- " + r for r in rows) + "\n")
 
 
-def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, rules=True):
+def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, rules=True, team=None):
     """What a session gets as it starts, frozen for that session: the identity's soul.md (for
     the identity), the user's profile, and the memory and page index of its identity's wiki and the
     shared wiki. Pages are opened on demand. A line whose files changed since claudentity learned it
     carries `[verify first: ...]`; with no provenance the text is what it always was. `rules` False leaves the
-    rules out (a session's start text puts them last, as `rules_block` writes them)."""
+    rules out (a session's start text puts them last, as `rules_block` writes them). `team`: the wiki of the team the
+    identity is linked to, shown before the identity's own, which then holds the user's notes for this machine."""
     slash = lambda p: p.replace("\\", "/")  # noqa: E731
-    marks, flagged_pages = _flags([identity_wiki, shared])
+    marks, flagged_pages = _flags([identity_wiki, team, shared])
     # an empty file is left out, not shown as "none": a fresh identity's snapshot was mostly empty blocks
     blocks = []
     if soul and identity_wiki:
@@ -845,28 +864,27 @@ def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, ru
     pages = []  # the wikis whose index lists a page: only then does the snapshot say where pages live
     hidden = 0  # memory.md entries the snapshot leaves out
 
-    def learned(folder, title):
-        lines, left = memory_shown(folder, cwd)
-        blocks.append((title, _marked(folder, "memory.md", "\n".join(lines), marks)))
-        return left
-    if identity_wiki and rules:
-        blocks.append(("rules.md of identity %s (standing rules: always follow them)" % identity,
-                       _marked(identity_wiki, "rules.md", _read(os.path.join(identity_wiki, "rules.md")), marks)))
-    if identity_wiki:
-        hidden += learned(identity_wiki, "memory.md of identity %s (facts learned in its sessions)" % identity)
-        index = _read(os.path.join(identity_wiki, "index.md"))
-        blocks.append(("index.md of identity %s (pages in `%s/pages/`)" % (identity, slash(identity_wiki)), index))
+    wikis = []  # (folder, whose it is, what its facts are, its memory.md lines shown, how many are left out)
+    for folder, lines, left in memories_shown(identity_wiki, team, cwd) if identity_wiki else ():
+        wikis.append((folder, "team %s" % identity, " (facts every member's sessions share)", lines, left)
+                     if folder == team else
+                     (folder, "identity %s" % identity,
+                      " (only on this machine)" if team else " (facts learned in its sessions)", lines, left))
+    wikis.append((shared, "the shared wiki", "") + memory_shown(shared, cwd))
+    for folder, whose, about, lines, left in wikis:
+        if rules:
+            blocks.append(("rules.md of %s (standing rules: always follow them)" % whose,
+                           _marked(folder, "rules.md", _read(os.path.join(folder, "rules.md")), marks)))
+        blocks.append(("memory.md of %s%s" % (whose, about), _marked(folder, "memory.md", "\n".join(lines), marks)))
+        hidden += left
+        index = _read(os.path.join(folder, "index.md"))
+        blocks.append(("index.md of %s (pages in `%s/pages/`)" % (whose, slash(folder)), index))
         if (index or "").strip():
-            pages.append(identity_wiki)
-    if rules:
-        blocks.append(("rules.md of the shared wiki (standing rules: always follow them)",
-                       _marked(shared, "rules.md", _read(os.path.join(shared, "rules.md")), marks)))
-    hidden += learned(shared, "memory.md of the shared wiki")
-    index = _read(os.path.join(shared, "index.md"))
-    blocks.append(("index.md of the shared wiki (pages in `%s/pages/`)" % slash(shared), index))
-    if (index or "").strip():
-        pages.append(shared)
+            pages.append(folder)
     head = "claudentity wrote this from the wikis when this session started; it stays as it is for this session."
+    if team:
+        head += (" This identity is linked to a team: the team's facts are shared, the identity's own are only on this "
+                 "machine; where the two disagree about this machine, follow the identity's own.")
     if pages:
         head += " Open a page when its `when:` line fits (read it with any file tool)."
     if hidden:

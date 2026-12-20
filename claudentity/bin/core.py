@@ -279,6 +279,41 @@ def identity_wiki_path(name):
     return os.path.join(identities_root(), name)
 
 
+TEAM_FILE = ".team"  # in an identity's folder: the team it is linked to. Without it nothing of the identity is shared
+
+
+def _link_in(folder):
+    link = read_json(os.path.join(folder, TEAM_FILE), None)
+    ok = isinstance(link, dict) and all(isinstance(link.get(k), str) for k in ("team", "url")) and ID.match(link["team"])
+    return link if ok else None
+
+
+def team_link(name):
+    """What identity `name`'s .team says ({"team", "url", "name", "auto", "roots"}), or None: not linked to a team (no
+    .team, or one that is not well formed)."""
+    return _link_in(identity_wiki_path(name))
+
+
+def team_dir(ident):
+    """Where claudentity keeps its copy of the team's knowledge for the identity with id `ident`."""
+    return os.path.join(claudentity_home(), "team", ident)
+
+
+def identity_folders(name):
+    """The wikis identity `name` reads: [its own folder], and the team's wiki after it when it is linked to a team and
+    that wiki is here. The own folder of a linked identity holds the user's notes, only on this machine."""
+    own = identity_wiki_path(name)
+    if not _link_in(own):
+        return [own]
+    team = os.path.join(team_dir(folder_id(own)), "wiki")
+    return [own, team] if os.path.isdir(team) else [own]
+
+
+def team_wiki(name):
+    """The team's wiki of identity `name` (see identity_folders), or None."""
+    return (identity_folders(name) + [None])[1]
+
+
 ID_FILE = ".id"  # in an identity's wiki folder: its id, written once when it is made
 ID = re.compile(r"^[0-9a-f]{12}$")
 
@@ -417,13 +452,13 @@ def memory_snapshot(identity, soul=False, cwd=None, rules=True):
     """The wikis' snapshot a session of identity `identity` gets (with `soul`: its soul.md too); `identity`
     None: the shared wiki only. `cwd`: where the session works (memory.md's facts learned in that repository
     come first)."""
-    return wiki.snapshot(shared_wiki(), identity_wiki_path(identity) if identity else None, identity, soul, cwd=cwd,
-                         rules=rules)
+    own, team = (identity_folders(identity) + [None])[:2] if identity else (None, None)
+    return wiki.snapshot(shared_wiki(), own, identity, soul, cwd=cwd, rules=rules, team=team)
 
 
 def rules_block(identity):
-    """Identity `identity`'s and the shared wiki's rules, as a session's start text ends with them."""
-    return wiki.rules_block(shared_wiki(), identity_wiki_path(identity) if identity else None)
+    """Identity `identity`'s, its team's and the shared wiki's rules, as a session's start text ends with them."""
+    return wiki.rules_block(shared_wiki(), *(identity_folders(identity) if identity else ()))
 
 
 def stdin_text():

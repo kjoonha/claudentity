@@ -342,25 +342,34 @@ def read_new(path, offset):
 
 # ---------------------------------------------------------------- the model call
 
+TEAM_MARK = " (team)"  # after the name of a team's page, for the extractor and in AGENTS.md
+
+
+def wikis_marked(identity):
+    """[(wiki folder, what marks its pages)]: identity `identity`'s own wiki, and its team's when it has one."""
+    return list(zip(core.identity_folders(identity), ("", TEAM_MARK)))
+
+
 def opened_pages(identity, text, cap=OPENED_CHARS):
     """`## Pages the session opened`: the current text of the identity's own pages (the ones the curator can
-    change) that a Read or shell `tool:` line of `text` names, cut at `cap` characters. "" when there are none."""
+    change), and of its team's, that a Read or shell `tool:` line of `text` names, cut at
+    `cap` characters. "" when there are none."""
     calls = []
     for l in text.splitlines():
         if l.startswith("tool: ") and l[6:].split(" ", 1)[0] in OPENED_TOOLS:
             calls.append(l.replace("\\", "/"))
     if not calls:
         return ""
-    own = core.identity_wiki_path(identity)
-    out, used = [], 0
+    out, used, read = [], 0, set()
     # `wiki read` of another wiki (`--wiki`) opens that one's page, not this identity's
     calls_own = [c for c in calls if all(w == identity for w in re.findall(r"--wiki[ =](\S+)", c))]
-    marker = "identities/%s/pages/" % identity
-    for name in core.wiki.pages(own):
+    for folder, mark, name in [(f, m, n) for f, m in wikis_marked(identity) for n in core.wiki.pages(f)]:
+        marker = "/".join(folder.replace("\\", "/").split("/")[-2:]) + "/pages/"  # identities/<name>, <id>/wiki
         hit = any(marker + name in c for c in calls)
-        if not hit:  # `claudentity wiki read <name>` opens the identity's own page
+        if not hit and name not in read:  # `claudentity wiki read <name>` opens the own page, else the team's
             hit = any(re.search(r"wiki read\s+(?:\S*/)?%s(?:\s|$)" % re.escape(name), c) for c in calls_own)
-        body = core.wiki.read_text(core.wiki.page_path(own, name)) if hit else None
+        read.add(name)
+        body = core.wiki.read_text(core.wiki.page_path(folder, name)) if hit else None
         if not body:
             continue
         room = cap - used
@@ -368,7 +377,7 @@ def opened_pages(identity, text, cap=OPENED_CHARS):
             out.append("(more pages were opened; cut at %d characters)" % cap)
             return (NL + NL).join(out)
         chunk = body if len(body) <= room else body[:room] + NL + "(cut at %d characters)" % cap
-        out.append("### %s%s%s%s" % (name, NL, NL, chunk))
+        out.append("### %s%s%s%s" % (name + mark, NL, NL, chunk))
         used += len(body)
     return (NL + NL).join(out)
 
@@ -379,15 +388,15 @@ def session_query(text):
 
 
 def identity_pages(identity, text, skip=()):
-    """`## The identity's pages`: every page of the identity whole when memory.md and the pages fit EXTRACT_WIKI_CHARS; else the
-    page lines that best fit the session (recall.Lexical over the session's user and tool lines), grouped by page.
+    """`## The identity's pages`: every page of the identity (its team's too, marked) whole when memory.md and the
+    pages fit EXTRACT_WIKI_CHARS; else the page lines that best fit the session (recall.Lexical over the session's user and tool lines), grouped by page.
     The extractor then sees the line a session contradicts even on a page it never opened. "" when there are none."""
-    w = core.identity_wiki_path(identity)
-    bodies = [(n, core.wiki.read_text(core.wiki.page_path(w, n)) or "") for n in core.wiki.pages(w)]
+    wikis = wikis_marked(identity)
+    bodies = [(n + mark, core.wiki.read_text(core.wiki.page_path(w, n)) or "") for w, mark in wikis for n in core.wiki.pages(w)]
     bodies = [(n, b) for n, b in bodies if b.strip()]
     if not bodies:
         return ""
-    if min(len(core.wiki.read_text(os.path.join(w, "memory.md")) or ""), EXTRACT_MEMORY_CHARS) + \
+    if sum(min(len(core.wiki.read_text(os.path.join(w, "memory.md")) or ""), EXTRACT_MEMORY_CHARS) for w, _ in wikis) + \
             sum(len(b) for _, b in bodies) <= EXTRACT_WIKI_CHARS:
         return "## The identity's pages\n\n%s\n\n" % (NL + NL).join("### %s%s%s%s" % (n, NL, NL, b.strip()) for n, b in bodies)
     docs = []
@@ -448,18 +457,28 @@ def tagged(rel, entry):
     return "- %s [f:%s]" % (entry, fact_tag(rel, entry))
 
 
+def wiki_for_prompt(folder, text, cwd=None):
+    """The rules, memory and page list of the wiki `folder` as the extractor sees them."""
+    return "rules.md:\n%s\n\nmemory.md:\n%s\n\nindex.md (the pages):\n%s" % (
+        core.wiki.read_text(os.path.join(folder, "rules.md")) or "(empty)", memory_for_prompt(folder, text, cwd),
+        core.wiki.read_text(os.path.join(folder, "index.md")) or "(no pages)")
+
+
+TEAM_NOTE = ("Identity %s is linked to a team. This is what the team knows; the memory, rules and pages above are the "
+             "user's own notes, only on this machine. Never write again what the team's wiki says already. A page whose "
+             "name ends in `(team)` is the team's.")
+
+
 def build_prompt(rec, text):
     ids = core.identities()
     identity = core.identity_name(rec.get("identity"), ids)
     with io.open(os.path.join(core.plugin_root(), "skills", "learn", "extract.md"), encoding="utf-8") as f:
         head = f.read()
     if identity:
-        w = core.identity_wiki_path(identity)
-        who = "Bound to identity %s.\n\nsoul.md:\n%s\n\nrules.md:\n%s\n\nmemory.md:\n%s\n\nindex.md (the pages):\n%s" % (
-            identity, core.wiki.read_text(os.path.join(w, "soul.md")) or "(none)",
-            core.wiki.read_text(os.path.join(w, "rules.md")) or "(empty)",
-            memory_for_prompt(w, text, rec.get("cwd")),
-            core.wiki.read_text(os.path.join(w, "index.md")) or "(no pages)")
+        folders = core.identity_folders(identity)
+        who = "Bound to identity %s.\n\nsoul.md:\n%s\n\n%s" % (
+            identity, core.wiki.read_text(os.path.join(folders[0], "soul.md")) or "(none)",
+            wiki_for_prompt(folders[0], text, rec.get("cwd")))
     else:
         who = "Bound to no identity. The identities:\n%s" % (basic.roster_text(basic.roster(ids)) or "(none yet)")
     if rec.get("agent"):
@@ -471,10 +490,13 @@ def build_prompt(rec, text):
     if opened:
         opened = "## Pages the session opened\n\n%s\n\n" % opened
     if identity:
-        near = identity_pages(identity, text, skip=re.findall(r"^### (\S+\.md)$", opened, re.M))
+        near = identity_pages(identity, text, skip=re.findall(r"^### (\S+\.md(?: \(team\))?)$", opened, re.M))
         if near.startswith("## The identity's pages"):  # every page whole: the opened ones are in it
             opened = ""
         opened += near
+        for team in folders[1:]:
+            opened = "## Team memory\n\n%s\n\n%s\n\n%s" % (
+                TEAM_NOTE % identity, wiki_for_prompt(team, text, rec.get("cwd")), opened)
     out = "%s\n\n## Session\n\n%s\n\n## The identity\n\n%s\n\n%s## user.md\n\n%s\n" % (head, text, who, opened, user)
     if gone:
         out += ("\n## Forgotten\n\nThe user asked to forget these; never write them, or the same fact in other words, to "
@@ -1588,7 +1610,7 @@ def cmd_export(args):
         return core.fail("no identity %s: no folder %s. Is config.json's wiki_path the right folder? Nothing exported"
                          % (args.name, folder.replace("\\", "/")))
     if getattr(args, "agents_md", False):
-        return export_agents_md(args, folder)
+        return export_agents_md(args)
     bundle = {"format": BUNDLE, "version": 2, "name": args.name, "soul": w.soul_about(folder) or "",
               "memory": w.memory_entries(folder, "memory"), "rules": w.memory_entries(folder, "rules"),
               "pages": dict((n, w.read(folder, n)["text"]) for n in w.pages(folder))}
@@ -1601,26 +1623,31 @@ def cmd_export(args):
     return write_export(args, text, {"memory": len(bundle["memory"]), "pages": len(bundle["pages"])})
 
 
-def export_agents_md(args, folder):
+def export_agents_md(args):
     """`identity export --agents-md`: the identity's soul, memory and pages as one AGENTS.md-style markdown file, for agents that
-    read AGENTS.md (Codex, Cursor and others). Plain text only: no provenance, no claudentity instructions."""
+    read AGENTS.md (Codex, Cursor and others). Plain text only: no provenance, no claudentity instructions. A linked
+    identity's holds the team's wiki first, then the user's own notes, each heading saying which."""
     w = core.wiki
-    parts = ["# %s" % args.name, "", w.soul_about(folder) or "", "",
+    own, *team = core.identity_folders(args.name)
+    wikis = [(t, TEAM_MARK) for t in team] + [(own, " (only on this machine)" if team else "")]
+    parts = ["# %s" % args.name, "", w.soul_about(own) or "", "",
              "Kept by claudentity (identity memory for coding agents). Edit it in claudentity, not here: a new export replaces this file.", ""]
-    rules, memory = w.memory_entries(folder, "rules"), w.memory_entries(folder, "memory")
-    if rules:
-        parts += ["## Rules (always follow)", ""] + ["- " + " ".join(e.split()) for e in rules] + [""]
-    if memory:
-        parts += ["## Facts", ""] + ["- " + " ".join(e.split()) for e in memory] + [""]
-    for n in w.pages(folder):
+    for title, target in (("## Rules (always follow)", "rules"), ("## Facts", "memory")):
+        for folder, mark in wikis:
+            entries = w.memory_entries(folder, target)
+            if entries:
+                parts += [title + mark, ""] + ["- " + " ".join(e.split()) for e in entries] + [""]
+    pages = [(folder, mark, n) for folder, mark in wikis for n in w.pages(folder)]
+    for folder, mark, n in pages:
         body = (w.read(folder, n)["text"] or "").strip()
         if body:
             lines = body.splitlines()
             head = lines[0][5:].strip() if lines[0].startswith("when:") else ""
-            parts += ["## %s" % n[:-3].replace("-", " "), ""] + (["Read when: " + head, ""] if head else []) + \
+            parts += ["## %s" % n[:-3].replace("-", " ") + mark, ""] + (["Read when: " + head, ""] if head else []) + \
                      [l for l in (lines[1:] if head else lines)] + [""]
     text = NL.join(parts).rstrip() + NL
-    return write_export(args, text, {"format": "agents-md", "memory": len(memory), "pages": len(w.pages(folder))})
+    return write_export(args, text, {"format": "agents-md", "memory": sum(len(w.memory_entries(f, "memory")) for f, _ in wikis),
+                                     "pages": len(pages)})
 
 
 def write_export(args, text, counts):
@@ -2206,21 +2233,24 @@ def cmd_undo(args):
 
 
 def locate(identity, piece):
-    """((item, folder), None) for the one memory entry or page line of identity `identity` (or the user's) that holds
-    `piece`, else (None, why not)."""
+    """((item, folder), None) for the one memory entry or page line of identity `identity` (or its team's, or the
+    user's) that holds `piece`, else (None, why not). Of a line the identity and its team both hold: the identity's."""
     w = core.wiki
     shared, hits = core.shared_wiki(), []
-    mine = shared if identity == SHARED else core.identity_wiki_path(identity)
-    for target, folder in (("memory", mine), ("rules", mine), ("user", shared)):
+    mine = [shared] if identity == SHARED else core.identity_folders(identity)
+    for target, folder in [(t, f) for f in mine for t in ("memory", "rules")] + [("user", shared)]:
         hits += [({"target": target}, folder, " ".join(e.split()) == piece)
                  for e in w.memory_entries(folder, target) if piece in " ".join(e.split())]
-    for folder in ((mine,) if mine == shared else (mine, shared)):
+    for folder in mine + [shared] * (shared not in mine):
         for name in w.pages(folder):
             lines = (w.read_text(w.page_path(folder, name)) or "").splitlines()[1:]
             hits += [({"target": "page", "page": name}, folder, whole)
                      for holds, whole in (page_line_holds(l, piece) for l in lines) if holds]
     if len(hits) != 1:  # "Use uv" is also a piece of "Use uv for venvs": the one equal line is the one meant
-        hits = [h for h in hits if h[2]] if len([h for h in hits if h[2]]) == 1 else hits
+        whole = [h for h in hits if h[2]]
+        if len(whole) > 1:
+            whole = [h for h in whole if h[1] not in mine[1:]]
+        hits = whole if len(whole) == 1 else hits
     if len(hits) != 1:
         return None, ("%s holds that text on %d lines: give more of it" % (identity, len(hits)) if hits
                       else "nothing in identity %s holds that text" % identity)
@@ -2239,8 +2269,9 @@ def why_line(identity, piece):
     line = prov.norm(mine[0]) if len(mine) == 1 else piece
     k = prov.key(rel, line)
     rec = prov.lines(folder).get(k)
-    out = {"identity": identity, "where": rel, "wiki": "shared" if folder == core.shared_wiki() else identity, "text": line,
-           "key": k, "record": rec}
+    whose = ("shared" if folder == core.shared_wiki() else
+             identity if folder == core.identity_wiki_path(identity) else identity + " team")
+    out = {"identity": identity, "where": rel, "wiki": whose, "text": line, "key": k, "record": rec}
     out["freshness"] = prov.check(rec, folder) if rec else None
     return out, None
 
@@ -2263,11 +2294,11 @@ def cmd_why(args):
     if not rec:
         print(u"no record: written by hand, or before claudentity kept records")
         return 0
-    print(u"learned %s from session %s (%s, evidence: %s)" % (rec.get("learned"), rec.get("session") or "?",
-                                                                  rec.get("source"), rec.get("evidence")))
+    origin = u"by %s" % rec["by"] if rec.get("by") else u"from session %s" % (rec.get("session") or "?")  # by: a teammate
+    print(u"learned %s %s (%s, evidence: %s)" % (rec.get("learned"), origin, rec.get("source"), rec.get("evidence")))
     repo = rec.get("repo") or {}
     if repo:
-        print(u"repo %s, branch %s, commit %s" % (repo.get("name"), repo.get("branch") or "-",
+        print(u"repo %s, branch %s, commit %s" % (repo.get("name") or repo.get("slug"), repo.get("branch") or "-",
                                                     (repo.get("commit") or "-")[:10]))
     for f in rec.get("files") or []:
         print(u"file %s %s" % (f.get("path"), ", ".join(f.get("symbols") or [])))
@@ -2532,6 +2563,9 @@ def cmd_forget(args):
         if problem:
             return core.fail(problem)
         item, folder = hit
+        if identity != SHARED and folder == core.team_wiki(identity):  # before anything is written
+            return core.fail("that line is the team's, not identity %s's own: claudentity cannot forget a team's line "
+                             "yet. Nothing changed" % identity)
         item, taken = dict(item, remove=piece), {}
         before, lines_before = snapshot(identity), prov.lines(folder)
         try:
@@ -2613,8 +2647,8 @@ def recall_docs(identities, journal=True, times=None, standing=True, unbound=Fal
     """recall.Doc for every memory entry and page line of the identities `identities` (names) and of the shared wiki (user.md too), and,
     with `journal`, every journal entry of those identities and the shared journal, and with
     `unbound` the journal of sessions bound to no identity; with `standing`, the rules.md and user.md entries too (a
-    session is shown those whole). `rel` is "<wiki> <file>", which `claudentity recall` prints. `times`
-    (a list) gets each doc's time in seconds: when its line was learned (its record), when its journal entry was
+    session is shown those whole). `rel` is "<wiki> <file>" (a team's wiki: "<identity> team <file>"), which
+    `claudentity recall` prints. `times` (a list) gets each doc's time in seconds: when its line was learned (its record), when its journal entry was
     written, or None (a line written by hand)."""
     w, docs = core.wiki, []
     times = [] if times is None else times
@@ -2627,7 +2661,9 @@ def recall_docs(identities, journal=True, times=None, standing=True, unbound=Fal
     def add(label, text, context, when=None):
         docs.append(recall.Doc(str(len(docs)), label, text, context))
         times.append(when)
-    for name, folder in [(identity, core.identity_wiki_path(identity)) for identity in identities] + [("shared", core.shared_wiki())]:
+    wikis = [(identity + label, folder) for identity in identities
+             for folder, label in zip(core.identity_folders(identity), ("", " team"))]
+    for name, folder in wikis + [("shared", core.shared_wiki())]:
         recs = prov.lines(folder)
 
         def learned(rel, line):
@@ -2647,8 +2683,8 @@ def recall_docs(identities, journal=True, times=None, standing=True, unbound=Fal
                 if prov.eligible("pages/" + page, l):  # the lines that get a record: short steps too
                     add("%s pages/%s" % (name, page), " ".join(l.split()), "%s %s" % (page, when),
                         learned("pages/" + page, l))
-        if journal:
-            for head, text, at in journal_entries(ids.get(name, name)):
+        if journal and name in ids:  # a team has no journal
+            for head, text, at in journal_entries(ids[name]):
                 if shown(text):
                     add("%s journal %s" % (name, head), shown(text), head, at)
     if journal and unbound:

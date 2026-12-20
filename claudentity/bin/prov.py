@@ -423,20 +423,43 @@ def lines(folder):
 
 # ---------------------------------------------------------------- freshness
 
+ROOTS_FILE = ".roots"  # in a team's wiki: {repository slug: its checkout on this machine}
+OUTSIDE = re.compile(r"(?:^|/)\.\.(?:/|$)|^/|[\\:]")  # a path that may leave the checkout it is joined to
+
+
+def slug_root(rec, folder, memo=None):
+    """The checkout on this machine of the repository a team's record names by its slug (`folder`'s .roots), or None."""
+    repo = rec.get("repo")
+    slug = repo.get("slug") if isinstance(repo, dict) else None
+    if not folder or not isinstance(slug, str):
+        return None
+    memo = {} if memo is None else memo
+    if ("roots", folder) not in memo:
+        memo[("roots", folder)] = W._json_file(os.path.join(folder, ROOTS_FILE))[0] or {}
+    root = memo[("roots", folder)].get(slug)
+    return root if isinstance(root, str) and _is_dir(root, memo) else None
+
+
+def _is_dir(path, memo):
+    if ("dir", path) not in memo:
+        memo[("dir", path)] = os.path.isdir(path)
+    return memo[("dir", path)]
+
+
 def resolve(rec, folder=None, memo=None):
-    """The repository root the record's files are relative to on this machine: the recorded root when it
-    exists, else the main checkout the worktree came from, else the git repository holding the wiki when its
-    folder name is the recorded repo (or main checkout) name (a `wiki_path` inside the repository, cloned elsewhere),
-    else None."""
+    """The repository root the record's files are relative to on this machine: the checkout of a team record's
+    repository (slug_root), else the recorded root when it exists, else the main checkout the worktree came from, else
+    the git repository holding the wiki when its folder name is the recorded repo (or main checkout) name (a
+    `wiki_path` inside the repository, cloned elsewhere), else None."""
     repo = rec.get("repo") or {}
     if memo is None:
         memo = {}
+    here = slug_root(rec, folder, memo)
+    if here:
+        return here
     for root in (repo.get("root"), repo.get("main_root")):
-        if root:
-            if ("dir", root) not in memo:
-                memo[("dir", root)] = os.path.isdir(root)
-            if memo[("dir", root)]:
-                return root
+        if root and _is_dir(root, memo):
+            return root
     names = [n for n in (repo.get("name"), repo.get("main_name")) if n]
     if folder and names:
         if ("git", folder) not in memo:
@@ -464,6 +487,9 @@ def check(rec, folder=None, memo=None):
     rank = {"fresh": 0, "changed": 1, "symbol_missing": 2, "gone": 3}
     for f in files:
         if not isinstance(f, dict) or not isinstance(f.get("path"), str):
+            continue
+        if (rec.get("repo") or {}).get("slug") and OUTSIDE.search(f["path"]):  # a teammate's machine wrote it
+            unreadable = True
             continue
         path = os.path.join(root, *f["path"].split("/"))
         got = {"status": "fresh", "path": f["path"], "symbol": None}

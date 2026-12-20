@@ -202,7 +202,7 @@ def start_text(session, source, ids):
     rows = roster(ids)
     command = claudentity_command()
     if bound:
-        others = [(n, core.identity_wiki_path(n)) for n, _ in rows if n != bound]
+        others = [(n, *core.identity_folders(n)) for n, _ in rows if n != bound]
         peek = ("\n\n%s\nWhen the user's request reaches another identity's area, read the pages of its index that fit "
                 "(`%s wiki read <page> --wiki <identity>`), read-only: never edit another identity's wiki. Tell the user in "
                 "one line, in the user's language, which identity's page you read." % (
@@ -345,8 +345,9 @@ def first_prompt_context(session, prompt):
     touch_session(session, first_recall=True)
     w = core.wiki
     shown = set()
-    for folder in (core.identity_wiki_path(identity), core.shared_wiki()):
-        shown.update(" ".join(l[2:].split()) for l in w.memory_shown(folder, rec.get("cwd"))[0])
+    for lines in [m[1] for m in w.memories_shown(*core.identity_folders(identity), cwd=rec.get("cwd"))] + [
+            w.memory_shown(core.shared_wiki(), rec.get("cwd"))[0]]:
+        shown.update(" ".join(l[2:].split()) for l in lines)
     docs = [d for d in learn.recall_docs([identity], journal=False, standing=False) if d.text not in shown]
     import recall  # the prompt waits for this hook: encoding the wiki here would hold it for seconds
     fused = False
