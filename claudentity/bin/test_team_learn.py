@@ -727,6 +727,26 @@ class TestSideStepsFail(Curated):
         self.undo()
         self.gone_for_good(([self.DB], []))
 
+    def test_a_broken_character_in_an_item_or_a_journal_line(self):
+        self.curate(fact("Run make lint before a push"), fact("Bad \ud800 one"), fact("Deploy with make ship"),
+                    journal=["Did \ud800 it"])
+        self.curate(fact("Use alpha", "me"), fact("Bad \ud800 one", "me"), journal=["Did the thing"])
+        team_facts = [self.DB, "Run make lint before a push", "Deploy with make ship"]
+        self.assertEqual(self.facts(), (team_facts, ["Use alpha"]))
+        self.assertEqual(learn.teams_changed(), [("shop", self.repo)])
+        self.assertIn("Did the thing", self.journal())
+        self.undo()
+        self.assertEqual(self.facts(), (team_facts, []))
+
+    def test_a_broken_character_in_the_models_answer(self):
+        self.say(result=json.dumps({"items": [fact("Run make lint before a push"), fact("Bad \ud800 one")],
+                                    "journal": ["Did \ud800 it"]}))
+        self.session(self.repo)
+        self.assertEqual(self.facts()[0], [self.DB, "Run make lint before a push", "Bad ? one"])
+        self.assertIn("Did ? it", self.journal())
+        self.assertEqual((self.queue(), self.synced), ([], [("shop", self.repo)]))
+        self.assertGreater(self.offset(), 0)  # read once, paid once
+
     def test_a_merged_root_that_cannot_be_dropped(self):
         self.relink(roots=[self.repo])
         with self.failing(".team"):

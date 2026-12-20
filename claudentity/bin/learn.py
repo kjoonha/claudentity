@@ -96,7 +96,7 @@ def note(text):
         os.makedirs(learn_dir(), exist_ok=True)
         with io.open(os.path.join(learn_dir(), "curator.log"), "a", encoding="utf-8", newline="\n") as f:
             f.write(u"%s %s\n" % (core.wiki.stamp(), " ".join(str(text).split())))
-    except OSError:
+    except (OSError, ValueError):  # ValueError: half of a surrogate pair, which no file takes
         pass
 
 
@@ -628,6 +628,8 @@ def parse_answer(text):
         answer = None
     if not isinstance(answer, dict) or not isinstance(answer.get("items", []), list):
         raise RuntimeError("the model's answer is not the JSON asked for: %s" % first_line(text))
+    # half of a surrogate pair ("\ud800" is valid JSON) goes into no file, the queue's neither: it becomes "?"
+    answer = json.loads(json.dumps(answer, ensure_ascii=False).encode("utf-8", "replace").decode("utf-8"))
     answer.setdefault("items", [])
     journal = answer.get("journal")
     journal = [journal] if isinstance(journal, str) else journal if isinstance(journal, list) else []
@@ -1614,7 +1616,7 @@ def apply_entry(entry):
                 _changed[identity] = cwd
         links["held"] = held_gone(identity, own_before)
         save_undo(ident or SHARED, folders[0], session, before, snapshot(identity), facts, undo_meta, links)  # unbound: `undo --identity shared`
-        write_journal(ident, entry, labels=labels)
+        aside("the journal", write_journal, ident, entry, None, labels)
         drop_held(ident, links["held"])
         rec = basic.read_session(session) if session else None
         if rec and rules_full:
