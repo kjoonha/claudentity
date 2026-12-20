@@ -166,7 +166,8 @@ class Curated(LinkedBase):
 
     def curate(self, *items, **kw):
         """The curator files `items` of a session of shop in the checkout (`cwd`: somewhere else)."""
-        meta = dict({"cwd": kw.pop("cwd", self.repo), "said": "2026-12-19T10:00:00Z"}, **kw.pop("meta", {}))
+        cwd = kw.pop("cwd", self.repo)
+        meta = dict({"cwd": cwd, "cwds": [cwd], "said": "2026-12-19T10:00:00Z"}, **kw.pop("meta", {}))
         learn.apply_entry(dict({"session": "s1", "identity": self.id("shop"), "items": list(items), "meta": meta}, **kw))
 
     def session(self, *folders):
@@ -245,6 +246,17 @@ class TestRoute(Curated):
         self.answer(None, fact("The importer reads csv only"))  # as the extractor finds them
         self.session(other, self.repo)
         self.assertEqual(self.held()[-1][1:], ("The importer reads csv only", "folder"))
+
+    def test_a_session_whose_folders_are_not_known(self):  # an answer to a prompt that said nothing of a scope, too
+        self.curate(fact("Run make lint before a push"), meta={"cwds": None})
+        self.assertEqual((self.facts()[0], self.held()[-1][2]), ([self.DB], "folder"))
+        self.answer("shop", fact("Deploy with make ship"))
+        self.append(*[json.dumps({"type": "user", "cwd": c, "message": {"role": "user", "content": "hi"}})
+                      for c in (self.checkout("client"), self.repo)])
+        self.bind()
+        self.assertEqual(self.extract(), 0, self.err)
+        self.assertEqual(self.facts(), ([self.DB], ["Run make lint before a push", "Deploy with make ship"]))
+        self.assertEqual(self.held()[-1], ("memory.md", "Deploy with make ship", "folder"))
 
     def test_an_old_branch_without_the_pointer_keeps_the_link(self):
         os.remove(os.path.join(self.repo, ".claudentity", "team.json"))
@@ -414,6 +426,15 @@ class TestUnlinked(TeamBase):
             self.assertIn(text, head)
         self.assertNotIn('"scope"', learn.build_prompt({"identity": None}, "user: hi"))
 
+    def test_the_teams_part_names_its_pages_and_shows_an_answer(self):
+        with open(os.path.join(core.plugin_root(), "skills", "learn", "team.md"), encoding="utf-8") as h:
+            lines = h.read().splitlines()
+        self.assertTrue([l for l in lines if "## Team memory" in l and "(team)" in l and "`replaces`" in l])
+        answers = [json.loads(l) for l in lines if l.startswith('{"identity"')]
+        self.assertEqual(len(answers), 1)
+        self.assertEqual([(i["scope"], "remove" in i) for i in answers[0]["items"]],
+                         [("team", False), ("me", False), ("team", True)])
+
     def test_team_py_is_not_imported(self):
         self.add_identity("solo", "alone")
         code = ("import sys, learn, core, basic\n"
@@ -483,6 +504,20 @@ class TestUndo(Curated):
         self.own("shop", "Run make lint before a push")  # as the gate of a sync does
         self.assertEqual(self.undo()["left"], ["Run make lint before a push"])
         self.assertEqual(self.facts(), ([self.DB], ["Run make lint before a push"]))
+
+    def test_a_line_replaced_by_two_or_twice(self):  # no record says which line they replaced
+        steps = "when: x\n- Bump\n- Tag\n- Push\n"
+        for new, changed in ((("- Tag alpha\n- Sign alpha",), "when: x\n- Bump\n- Other words\n- More of them\n- Push\n"),
+                             (("- Sign bravo", "- Seal charlie"), "when: x\n- Bump\n- Other words\n- Push\n")):
+            self.link("shop", memory=[self.DB], pages={"x.md": steps})
+            old, items = "- Tag", []
+            for text in new:
+                items.append(fact(text, target="page", page="x.md", replaces=old))
+                old = text
+            self.curate(*items, **{"session": "s-" + new[0]})
+            self.others("pages/x.md", changed)
+            self.cli("undo", "--identity", "shop")
+            self.assertEqual(self.page("x.md"), changed)
 
     def test_a_code_block_comes_back_or_goes_whole(self):
         old = "when: x\n- a\n```\ncd build\nmake\n```\n- b\n"
@@ -565,6 +600,17 @@ class TestUndo(Curated):
         os.rename(self.team, self.team + "-gone")
         self.assertIn("team", self.undo(1))
         self.assertEqual(wiki.memory_entries(core.identity_wiki_path("shop"))[1:], ["Mine only"])
+
+    def test_an_own_line_that_goes_leaves_the_list_of_held_ones(self):
+        self.curate(fact("Use alpha", "me"), fact("- Use bravo\n- Use charlie", "me", target="page", page="x.md"))
+        self.assertEqual(self.cli("forget", "Use bravo", "--identity", "shop"), 0, self.err)
+        self.assertEqual([t for _, t, _ in self.held()], ["Use alpha", "Use charlie"])
+        self.curate({"target": "memory", "remove": "Use alpha", "scope": "me"}, fact("Use delta", "me"))
+        self.assertEqual([t for _, t, _ in self.held()], ["Use charlie", "Use delta"])
+        self.undo()
+        self.assertEqual([t for _, t, _ in self.held()], ["Use charlie"])
+        self.curate(fact("Use echo", "me", target="page", page="x.md", replaces="Use charlie"))
+        self.assertEqual(self.held(), [])
 
     def test_forget_of_a_team_fact_says_it_stays_in_history(self):
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
@@ -666,6 +712,130 @@ class TestToTheRemote(TwoHomes):
         self.sync("b", pulled=1)
         self.assertEqual(sorted(self.facts()), ["Deploys run on box-a", "Other fact"])
         self.assertEqual(json.loads(self.there("forgotten.json")), [])
+
+
+class TestUndoBetweenTwo(TwoHomes):
+    """Kim's undo after Lee did something with the same facts."""
+    LINT = "Run make lint before a push"
+
+    def setUp(self):
+        TwoHomes.setUp(self)
+        self.root = self.path("code")
+        self.write("code/.git/HEAD", "ref: refs/heads/main\n")
+        self.write("code/.claudentity/team.json", json.dumps({
+            "format": "claudentity-team", "version": 1, "id": TEAM_ID, "name": "shop", "url": self.url}))
+        self.teach("Deploys run on box-a")
+        self.sync("b")
+        self.sync("a")
+
+    def learn(self, who, *items, **kw):
+        self.use(who)
+        learn.apply_entry({"session": "s-" + who, "identity": self.id("shop"), "items": list(items), "meta": {
+            "cwd": self.root, "cwds": [self.root], "said": kw.get("said", "2026-12-19T10:00:00Z")}})
+        learn.teams_changed()
+
+    def undo(self, code=0):
+        self.use("a")
+        self.assertEqual(self.cli("undo", "--identity", "shop"), code, self.err + self.out)
+        return json.loads(self.out) if code == 0 else self.err
+
+    def settle(self, *facts):
+        """All have `facts`, and nobody pushes any more."""
+        for who in "abab":
+            self.sync(who)
+        head = self.bare("rev-parse", "claudentity")
+        for who in "ab":
+            self.sync(who, pulled=0, pushed=0)
+            self.assertEqual(sorted(self.facts()), sorted(facts), who)
+        self.assertEqual(self.bare("rev-parse", "claudentity"), head)
+
+    def test_a_fact_reworded_twice_does_not_bring_the_old_one_back(self):
+        for day, between in (("2026-12-18T1", True), ("2026-12-19T1", False)):
+            old, new = wiki.memory_entries(self.wiki)[0], "Deploys use host %s" % between
+            self.learn("a", fact(new, replaces=old), fact("Something else %s" % between),
+                       said=day + "0:00:00Z")
+            self.sync("a")
+            self.sync("b")
+            self.learn("b", fact("The cluster takes them", replaces=new), said=day + "1:00:00Z")
+            if between:
+                self.sync("b")
+            self.learn("b", fact("Ship through argo %s" % between, replaces="The cluster takes them"),
+                       said=day + "2:00:00Z")
+            self.sync("b")
+            self.sync("a")
+            self.assertEqual(self.undo()["left"], [new])
+            self.settle("Ship through argo %s" % between)
+
+    def test_a_fact_forgotten_since_does_not_bring_the_old_one_back(self):
+        self.learn("a", fact("Deploys run on box-b", replaces="Deploys run on box-a"), fact("Something else"))
+        self.sync("a")
+        self.sync("b")
+        self.assertEqual(self.cli("forget", "box-b", "--identity", "shop"), 0, self.err)
+        self.sync("b")
+        self.sync("a")
+        self.assertEqual(self.undo()["left"], ["Deploys run on box-b"])
+        self.settle()
+
+    def test_what_a_teammate_learned_too_stays(self):
+        page = fact("when: ship\n- Check it\n```\nmake ship\nmake check\n```", target="page", page="ship.md")
+        for order in ("ab", "ba"):
+            with self.subTest(order):
+                lint = "%s %s" % (self.LINT, order)
+                name = "ship-%s.md" % order
+                for who in "ab":
+                    self.learn(who, fact(lint), dict(page, page=name), fact("Only of %s %s" % (who, order)),
+                               said="2026-12-19T1%d:00:00Z" % "ab".index(who))
+                for who in order + "a":
+                    self.sync(who)
+                text = self.page(name)
+                got = self.undo()
+                self.assertEqual(got["left"], [lint, "Check it", "```\nmake ship\nmake check\n```"])
+                self.assertIn("learned", got["note"])
+                for who in "ba":
+                    self.sync(who)
+                    self.assertEqual(self.page(name), text)
+                self.assertNotIn("Only of a " + order, self.facts())
+                self.learn("b", {"target": "memory", "remove": "Only of b " + order, "scope": "team"},
+                           {"target": "memory", "remove": lint, "scope": "team"}, said="2026-12-19T15:00:00Z")
+                self.settle("Deploys run on box-a")  # what stays can still be taken out
+
+    def test_an_undo_before_the_teammates_word_came(self):
+        self.learn("a", fact(self.LINT), fact("when: ship\n- Check it", target="page", page="ship.md"))
+        self.learn("b", fact(self.LINT), fact("when: ship\n- Check it", target="page", page="ship.md"),
+                   said="2026-12-19T11:00:00Z")
+        self.sync("a")
+        self.sync("b")
+        self.assertEqual(self.undo()["left"], [])
+        self.settle("Deploys run on box-a", self.LINT)
+        self.assertEqual(self.page("ship.md"), "when: ship\n- Check it\n")
+
+    def test_a_rewording_and_a_forgetting_still_win_over_the_teammates_word(self):
+        self.learn("a", fact(self.LINT), fact("Seed with make seed"))
+        self.learn("b", fact(self.LINT), fact("Seed with make seed"), said="2026-12-19T11:00:00Z")
+        self.sync("a")
+        self.sync("b")
+        self.learn("a", fact("Lint runs by itself", replaces=self.LINT), said="2026-12-19T12:00:00Z")
+        self.assertEqual(self.cli("forget", "make seed", "--identity", "shop"), 0, self.err)
+        self.settle("Deploys run on box-a", "Lint runs by itself")
+
+    def test_a_restored_line_that_another_machine_had_approved(self):
+        pin = "The staging PIN is 4821"
+        self.use("b")
+        core.write_json_atomic(os.path.join(self.dir, "approved.json"), [learn.fact_tag("memory.md", pin)])
+        self.teach(pin)
+        self.sync("b")
+        self.sync("a")
+        self.assertEqual(self.cli("forget", "PIN", "--identity", "shop"), 0, self.err)
+        got = self.undo()
+        self.assertNotIn("unapproved", got)  # the team has it still: it was not asked anything
+        self.assertEqual(self.cli("forget", "PIN", "--identity", "shop"), 0, self.err)
+        self.sync("a")
+        got = self.undo()
+        self.assertEqual((got["left"], got["unapproved"]), ([], [pin]))
+        self.assertIn("approv", got["note"])
+        self.sync("a", held=1)
+        self.assertEqual(self.facts(), ["Deploys run on box-a"])
+        self.assertIn(pin, wiki.memory_entries(self.own))
 
 
 if __name__ == "__main__":

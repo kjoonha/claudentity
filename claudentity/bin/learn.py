@@ -924,9 +924,11 @@ def use_lock():
 
 
 def session_folder(meta):
-    """The folder a conversation worked in, by its meta; None when it is not known, or was in more than one checkout."""
-    cwds = meta.get("cwds") if isinstance(meta.get("cwds"), list) else []
-    roots = set()
+    """The folder a conversation worked in, by its meta; None when it was in more than one checkout, or when its folders
+    are not all known: `cwds` is there only for a session of a linked identity, the one whose prompt asks for a scope."""
+    cwds, roots = meta.get("cwds"), set()
+    if not isinstance(cwds, list) or not cwds:
+        return None
     for cwd in cwds + [meta.get("cwd")]:
         info = prov.git_info(cwd) if isinstance(cwd, str) and os.path.isdir(cwd) else None
         roots.add(info["root"] if info else None)
@@ -1034,6 +1036,20 @@ def route(identity, item, cwd):
     item.pop("replaces", None)  # an own note changes no line of the team's
     left = not_in_team(there, item, text) if there else text
     return (own, dict(item, text=left), why) if left or not text else (None, dict(item, text=text), None)
+
+
+def own_texts(identity):
+    """The texts of the own notes of a linked identity, for drop_held; None for any other."""
+    if not identity or identity == SHARED or not core.team_link(identity):
+        return None
+    return prov.texts(core.identity_wiki_path(identity))
+
+
+def drop_held(identity, before):
+    """The lines gone from the own notes since `before` (own_texts) are not listed as held back from the team any more."""
+    if before is not None:
+        import team  # only for a linked identity
+        team.unhold(core.identities()[identity], before, own_texts(identity))
 
 
 def hold_item(ident, item, why):
@@ -1445,6 +1461,7 @@ def apply_entry(entry):
         before, facts = snapshot(identity), []
         folders = ([core.identity_wiki_path(identity)] if identity else []) + [core.shared_wiki()]
         lines_before = lines_now(folders)
+        own_before = own_texts(identity)
         there = core.team_wiki(identity) if identity else None  # its change is recorded line by line, not by `folders`
         team_before = (prov.texts(there), core.wiki.load_meta(there)["lines"]) if there else None
         meta = entry.get("meta") if isinstance(entry.get("meta"), dict) else {}
@@ -1506,8 +1523,7 @@ def apply_entry(entry):
                         links["journal"] += took["journal"]
                         links["forgot"] += took["forgot"]
                 else:
-                    done = apply_item(identity, item, extra, item_info(entry, item, repo),
-                                      **({"folder": there} if there and folder == there else {}))
+                    done = apply_item(identity, item, extra, item_info(entry, item, repo), folder)
                     if done and why:
                         hold_item(ident, item, why)
             except core.wiki.WikiError as e:
@@ -1565,9 +1581,10 @@ def apply_entry(entry):
         if there:
             import team  # only for a linked identity
             links["team"] = team.change(team_before[0], prov.texts(there), team_before[1],
-                                        core.wiki.load_meta(there)["lines"])
+                                        core.wiki.load_meta(there)["lines"], [f["tag"] for _, f in links["forgot"]])
             if links["team"]:
                 _changed[identity] = cwd
+        drop_held(identity, own_before)
         save_undo(ident or SHARED, folders[0], session, before, snapshot(identity), facts, undo_meta, links)  # unbound: `undo --identity shared`
         write_journal(ident, entry, labels=labels)
         rec = basic.read_session(session) if session else None
@@ -2440,7 +2457,7 @@ def undo_newest(identity):
             return refused("the newest learning (at %s) is already undone; nothing newer to undo" % rec.get("time"))
         rec["files"] = dict((undo_abs(p, base), c) for p, c in rec["files"].items())
         rec["meta"] = dict((undo_abs(f, base), d) for f, d in (rec.get("meta") or {}).items())
-        there, left = None, []
+        there, left, ask, own_before = None, [], [], own_texts(identity)
         if rec.get("team"):
             there = core.team_wiki(identity)
             if there:
@@ -2448,9 +2465,10 @@ def undo_newest(identity):
             if not there or not team.whole(ident):
                 return refused("cannot undo: the change at %s is to the team's facts too, and their copy is not whole "
                                "on this machine. Nothing changed" % rec.get("time"))
-            now, (texts, taken, back, left) = prov.texts(there), team.undone(there, rec["team"], base)
+            now, (texts, taken, back, left) = prov.texts(there), team.undone(there, rec["team"], team.both(ident))
             if not texts and not rec["files"] and not any(rec.get(k) for k in ("journal", "forgot", "unforgot")):
-                return refused("cannot undo: changed since: %s" % ("; ".join(left) or "nothing of it is left"))
+                return refused("cannot undo: changed since, or learned by a teammate too: %s"
+                               % ("; ".join(left) or "nothing of it is left"))
             rec["files"].update((os.path.join(there, *rel.split("/")), {"before": text, "after": now.get(rel)})
                                 for rel, text in texts.items())
             rec["meta"][there] = {"added": taken, "removed": back}
@@ -2494,8 +2512,13 @@ def undo_newest(identity):
                 prov.revert(folder, d.get("added") or [], d.get("removed") or {})
             except (IOError, OSError, ValueError, AttributeError) as e:
                 note("undo: provenance of %s not put back: %s" % (folder, e))
+        drop_held(identity, own_before)
         if there:
             core.wiki.rebuild_index(there)
+            try:
+                ask = team.unapproved(ident, set(back)) if back else []
+            except OSError as e:  # the undo is done
+                note("undo: not known whether the team's check lets it pass: %s" % e)
         if rec.get("journal"):
             restore_journal_lines(rec["journal"])
         if rec.get("forgot"):
@@ -2517,9 +2540,16 @@ def undo_newest(identity):
     out = {"identity": identity, "undone": rec["time"], "files": len(rec["files"])}
     if there:
         out.update(team=True, left=left)
+    notes = []
     if left:
-        out["note"] = ("the lines in `left` stay as they are: somebody in the team changed them since, or they are in the "
-                       "user's own notes now")
+        notes.append("the lines in `left` stay as they are: somebody in the team changed, removed or learned them too, or "
+                     "they are in the user's own notes now")
+    if ask:
+        out["unapproved"] = ask
+        notes.append("the lines in `unapproved` are back on this machine only: they need the user's approval to be shared "
+                     "again, and the next sync moves them to the user's own notes until then")
+    if notes:
+        out["note"] = ". ".join(notes)
     print(json.dumps(out, ensure_ascii=False))
     return 0, bool(there)
 
@@ -2898,11 +2928,12 @@ def forget_line(identity, piece, by):
             code = forget_team_line(identity, ident, item, folder, piece, by)
             return code, not code
         item, taken = dict(item, remove=piece), {}
-        before, lines_before = snapshot(identity), prov.lines(folder)
+        before, lines_before, own_before = snapshot(identity), prov.lines(folder), own_texts(identity)
         try:
             gone = remove_item(folder, item, taken)
         except w.WikiError as e:
             return core.fail(first_line(e)), False
+        drop_held(identity, own_before)
         owner = wiki_owner(ident, folder)
         links = forget_links(ident, owner, item_rel(item), gone, taken.get("_gone"))
         log_removed(ident, None, gone, replaces=taken.get("_gone"), wiki=owner if owner != ident else None)

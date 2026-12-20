@@ -825,10 +825,10 @@ class TestCurator(LearnBase):
         self.bind("s1", identity="backend")
         real = learn.apply_item
 
-        def boom(identity, item, out=None, info=None):
+        def boom(identity, item, out, info, folder):
             if "bad" in item["text"]:
                 raise ValueError("kaboom")
-            return real(identity, item, out, info)
+            return real(identity, item, out, info, folder)
         self.queue_up("s1", None, {"target": "memory", "text": "a bad one"},
                       {"target": "memory", "text": "Build with make all"})
         with mock.patch.object(learn, "apply_item", boom):

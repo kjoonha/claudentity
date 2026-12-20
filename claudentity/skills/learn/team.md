@@ -11,4 +11,7 @@ The test: "Would this still be true for a teammate who cloned this repository fr
   {"target": "memory", "text": "Start the DB before the tests; `DB_PORT` sets the port", "scope": "team"}
   {"target": "memory", "text": "My DB port is 5433", "scope": "me"}
 - A `page` has one scope: keep the lines that are only this user's out of a `"team"` page, and give them an item of their own.
-- `## Team memory` is what all teammates rely on. `replaces` and `remove` on one of its lines need `"scope": "team"`, and the line must be wrong for everybody. When it is wrong only on this machine or on this branch, do not change or remove it: write what differs here as a `"me"` item without `replaces`.
+- `## Team memory` and every page shown under a name that ends in `(team)`, like `### release.md (team)`, are what all teammates rely on. `replaces` and `remove` on one of their lines need `"scope": "team"`, and the line must be wrong for everybody. When it is wrong only on this machine or on this branch, do not change or remove it: write what differs here as a `"me"` item without `replaces`.
+
+The answer examples above leave `scope` out; for this identity every item has one, a `remove` too. A whole answer:
+{"identity": null, "items": [{"target": "memory", "text": "Start the DB before the tests; `DB_PORT` sets the port", "scope": "team", "tag": "n1"}, {"target": "memory", "text": "My DB port is 5433", "scope": "me"}, {"target": "page", "page": "release.md", "remove": "Tag the commit by hand", "scope": "team"}], "journal": ["Found why the tests hung: no DB was up [f:n1]"]}

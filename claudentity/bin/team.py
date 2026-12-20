@@ -887,10 +887,44 @@ def _set_page(facts, name, rows):
         facts["pages"].pop(name, None)
 
 
+def _whose(facts, k):
+    """What tells one person's learning of the line with key `k` from another's."""
+    rec = facts["lines"].get(k) or {}
+    return rec.get("by"), rec.get("said"), rec.get("learned")
+
+
+def _learned_there(base, mine, theirs):
+    """`mine` with the lines taken out here (by an undo, say) that somebody else has learned too since `base`: their
+    record took the place of the one that was there. Not one that a line here replaced; a forgotten one goes again in
+    merge, unless it was said after that."""
+    old, now, replaced = _keys(base), _keys(mine), set(rec.get("was") for rec in mine["lines"].values())
+    back = set(k for k in _keys(theirs) if k in old and k not in now and k not in replaced
+               and theirs["lines"].get(k) and _whose(theirs, k) != _whose(base, k))
+    if not back:
+        return mine
+    out, have = dict(mine, pages=dict(mine["pages"])), _rows(mine)
+    for rel, rows in _rows(theirs).items():
+        there, here = _pieces(rel, rows), _pieces(rel, have.get(rel, []))
+        inside = set(l for p in here if len(p) > 1 for l in _content(p))
+        numbers = set(i for i, p in enumerate(there) if _key_set(rel, p) & back
+                      and not (len(p) > 1 and inside & set(_content(p))))  # a block that was changed here is not gone
+        if not numbers:
+            continue
+        if not here and wiki.WHEN.match(there[0][0].strip()):
+            numbers.add(0)
+        rows = _lines(_put_back(here, there, numbers))
+        if rel == "memory.md":
+            out["memory"] = [l[2:] for l in rows]
+        else:
+            _set_page(out, rel[6:], rows)
+    return out
+
+
 def merge(base, mine, theirs):
     """(the facts both sides' changes since `base` make, [(page, [my changes of lines that they changed too])]). Pure: it
     reads and changes nothing but its arguments' copies."""
     out, lost = _empty(), []
+    mine = _learned_there(base, mine, theirs)
     out["memory"] = _merge_list(base["memory"], mine["memory"], theirs["memory"])
     for name in sorted(set(mine["pages"]) | set(theirs["pages"])):
         text, left_out = _merge_page(*(side["pages"].get(name) for side in (base, mine, theirs)))
@@ -1315,6 +1349,42 @@ def hold(ident, rel, text, why):
     core.write_json_atomic(_state(ident, "held.json"), rows + [entry])
 
 
+def unhold(ident, before, after):
+    """Drop from held.json the lines that are gone from the own notes (`before`, `after`: their prov.texts): they do not
+    wait to be shared any more. For a caller that holds the records lock."""
+    was, now = (set(prov.norm(l) for text in side.values() for l in text.splitlines()) for side in (before, after))
+    path = _state(ident, "held.json")
+    rows = core.read_json(path, [])
+    if isinstance(rows, list):
+        left = [r for r in rows if not (isinstance(r, dict) and isinstance(r.get("text"), str) and r["text"] in was - now)]
+        if left != rows:
+            core.write_json_atomic(path, left)
+
+
+def _approved(ident):
+    """The tags of what the user let pass the check."""
+    tags = core.read_json(_state(ident, "approved.json"), [])
+    return set(t for t in tags if isinstance(t, str)) if isinstance(tags, list) else set()
+
+
+def both(ident):
+    """The keys of the lines here that a teammate learned too, as far as the syncs saw: one record of the two is left in
+    the end, which does not tell."""
+    keys = core.read_json(_state(ident, "both.json"), [])
+    return set(k for k in keys if isinstance(k, str)) if isinstance(keys, list) else set()
+
+
+def _note_both(ident, base, mine, shown, kept):
+    """Add to both.json what came in with somebody else's record for a line that is here too (see `both`); lines that are
+    gone leave it."""
+    old, there, now = _keys(base), _keys(shown), _keys(kept)
+    came = set(k for k in _keys(mine) if k in there and _whose(shown, k) != _whose(mine, k)
+               and not (k in old and _whose(shown, k) == _whose(base, k)))
+    known = both(ident)
+    if (known | came) & set(now) != known:
+        core.write_json_atomic(_state(ident, "both.json"), sorted((known | came) & set(now)))
+
+
 def _to_own(own, rel, rows, when, records):
     """Write the lines `rows` of the team's file `rel` to the user's own notes: to memory.md, or to the own page of that
     name (`when`: the first line of a new one, unless `rows` has one), with their `records`. A line that is there is left
@@ -1594,9 +1664,8 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     if tags:
         learn.forget_links(ident, learn.team_owner(ident), None, None, tags=tags)
 
-    approved = core.read_json(_state(ident, "approved.json"), [])
-    approved = set(t for t in approved if isinstance(t, str)) if isinstance(approved, list) else set()
-    kept, held, names = _screen(merged, theirs, shown, approved, share.machine())
+    kept, held, names = _screen(merged, theirs, shown, _approved(ident), share.machine())
+    _note_both(ident, facts, mine, shown, kept)  # before base.json says that it came
     held = overlap + held
     done["held"] += len(held) + len(names)
     for rel in sorted(set(rel for rel, _, why in held if why != "secret")):
@@ -1800,11 +1869,11 @@ def _beyond(some, others):
     return out
 
 
-def change(before, after, old, new):
+def change(before, after, old, new, forgot=()):
     """What an undo record keeps of a change of the team's wiki, or None: {"added": [[file, line]], "removed": [[file,
-    line, record]], "was": {key of a new line: the key of the one it replaced}, "before": {file: its text}}. A code block
+    line, record]], "was": {key of a new line: the keys of those it replaced}, "before": {file: its text}}. A code block
     is one `line`, its record {key: record}. `before`, `after`: prov.texts; `old`, `new`: the records as .meta.json has
-    them."""
+    them; `forgot`: the tags of the lines that were taken out with nothing in their place."""
     out = {"added": [], "removed": [], "was": {}, "before": {}}
     for rel in sorted(set(before) | set(after)):
         if before.get(rel) == after.get(rel) or not (rel == "memory.md" or rel.startswith("pages/")):
@@ -1816,36 +1885,29 @@ def change(before, after, old, new):
             for k in _key_set(rel, p):
                 was_key = new[k].get("supersedes") if isinstance(new.get(k), dict) else None
                 if was_key:
-                    out["was"][k] = was_key
+                    out["was"][k] = [was_key]
         for p in _beyond(was, now):
             records = dict((k, old[k]) for k in _key_set(rel, p) if k in old)
             out["removed"].append([rel, "\n".join(p), records if len(p) > 1 else next(iter(records.values()), None)])
+        # what no record names (one line replaced by two, or twice in one go): by where they stood
+        told = set(k for keys in out["was"].values() for k in keys)
+        for what, i, j, x, y in SequenceMatcher(None, was, now, False).get_opcodes():
+            if what != "replace":
+                continue
+            gone = set(k for p in was[i:j] for k in _key_set(rel, p)) - told
+            gone = sorted(k for k in gone if k.split("#")[1][:8] not in forgot)
+            for k in set(k for p in now[x:y] for k in _key_set(rel, p)) if gone else ():
+                out["was"][k] = out["was"].get(k, []) + gone
     return out if out["added"] or out["removed"] else None
 
 
-def _reworded(piece, now, known):
-    """Whether one of the pieces `now` that are not `known` is `piece` as somebody changed it without a record: a code
-    block that shares a line with it, or a line close to it."""
-    said, text = set(_content(piece)), prov.norm(piece[0]).lower()
-    for p in now:
-        if p in known or (len(p) > 1) != (len(piece) > 1):
-            continue
-        if len(p) > 1:
-            if said & set(_content(p)):
-                return True
-            continue
-        m = SequenceMatcher(None, prov.norm(p[0]).lower(), text)
-        if min(m.real_quick_ratio(), m.quick_ratio()) >= prov.REKEY_RATIO and m.ratio() >= prov.REKEY_RATIO:
-            return True
-    return False
-
-
-def undone(folder, done, own):
+def undone(folder, done, also):
     """How the team's wiki `folder` is without the change `done` (see change), line by line: what others did since stays.
     ({file: its text then, None: no such file}, [keys of the lines taken out], {key: record of the lines put back},
-    [lines left as they are: somebody changed them since, or a sync moved them to the `own` notes]). Writes nothing."""
+    [lines left as they are]). Those are the lines it added that are not there any more (somebody changed or removed
+    them, or a sync moved them to the own notes) or that a teammate learned `also` (see both), and the lines it took out
+    that somebody has replaced: what they replaced, or were, does not come back. Writes nothing."""
     texts, records, out = prov.texts(folder), wiki.load_meta(folder)["lines"], {}
-    mine = set(k for text in prov.texts(own).items() for k in prov.lines_of(*text))
     taken, back, left = set(), {}, []
     for rel in sorted(done["before"]):
         now, was = pieces(rel, texts.get(rel)), pieces(rel, done["before"][rel])
@@ -1857,25 +1919,28 @@ def undone(folder, done, own):
             for k in _key_set(rel, p) - news:
                 rec = records.get(k) if isinstance(records.get(k), dict) else {}
                 followed.update(x for x in (rec.get("was"), rec.get("supersedes")) if isinstance(x, str))
-        rows, stay, known = list(now), [], set(was) | set(came)
+        rows, stay, others = list(now), [], []
         heads = [p for p in came if wiki.WHEN.match(p[0].strip())]
         for p in reversed(came):
             keys = _key_set(rel, p)
             if p in heads and not any(wiki.WHEN.match(q[0].strip()) for q, _ in gone):
                 continue  # a page's first line: it goes with the page
-            if p in rows:
+            if p in rows and not keys & also:
                 del rows[len(rows) - 1 - rows[::-1].index(p)]
                 taken |= keys
-            elif p in heads and rows or keys & (followed | mine) or _reworded(p, now, known):
+            else:
                 stay.append(p)
-        replaced = set(done["was"].get(k) for p in stay for k in _key_set(rel, p))
+        replaced = set(x for p in stay for k in _key_set(rel, p) for x in done["was"].get(k, []))
         places = {}
         for i, p in enumerate(was):
             places.setdefault(p, []).append(i)
         numbers = set()
         for p, rec in gone:
             keys = _key_set(rel, p)
-            if keys & (followed | replaced) or p in stay or p in rows or not places.get(p):
+            if keys & replaced or p in stay or p in rows or not places.get(p):
+                continue
+            if keys & followed:
+                others.append(p)
                 continue
             if len(p) > 1 and any(len(q) > 1 and set(_content(p)) & set(_content(q)) for q in stay):
                 continue
@@ -1888,7 +1953,7 @@ def undone(folder, done, own):
             numbers |= set(i for i, p in enumerate(was) if not any(l.strip() for l in p))
         lines = _lines(_put_back(rows, was, numbers))
         taken -= set(prov.key(rel, l) for l in lines)
-        left += ["\n".join(p) if len(p) > 1 else prov.norm(p[0]) for p in reversed(stay)]
+        left += ["\n".join(p) if len(p) > 1 else prov.norm(p[0]) for p in stay[::-1] + others]
         if rel == "memory.md":
             text = "".join(l + "\n" for l in lines)
         else:
@@ -1896,3 +1961,11 @@ def undone(folder, done, own):
         if text != texts.get(rel):
             out[rel] = text
     return out, sorted(taken), back, left
+
+
+def unapproved(ident, keys):
+    """The lines with `keys` of the team's wiki here that the next sync will hold back: the team did not have them at the
+    last one, and the user of this machine has not approved what the check says of them."""
+    base, facts = (_read_base(ident) or {}).get("facts") or _empty(), load(_state(ident, "wiki"))
+    _, held, _ = _screen(dict(facts, lines={}), base, base, _approved(ident), share.machine())
+    return [prov.norm(l) for rel, l, _ in held if prov.key(rel, l) in keys]
