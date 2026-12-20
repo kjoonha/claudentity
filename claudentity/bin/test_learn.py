@@ -1157,20 +1157,21 @@ class TestForgetLinks(LearnBase):
 
     def test_a_journal_line_resting_on_a_fact_goes_with_it(self):
         # the e2e: the journal said the host in other words, and a later session found it there
+        # x17: recall also searches a journal heading's time, and a plain 17 fits an entry of 09:17
         self.soul_page()
-        host = "The deploy host is box-quartz-17"
-        self.learn(["User gave the deploy host, box-quartz-17 [f:n1]", "Fixed the importer"],
+        host = "The deploy host is box-quartz-x17"
+        self.learn(["User gave the deploy host, box-quartz-x17 [f:n1]", "Fixed the importer"],
                    {"target": "memory", "text": host, "tag": "n1"})
-        self.assertIn("box-quartz-17 [f:%s]" % self.tag(host), self.journal_text("backend"))
-        learn.write_journal(None, {"session": "s6", "journal": ["Pinged box-quartz-17 [f:%s]" % self.tag(host)]})
-        learn.write_journal(learn.SHARED, {"session": "s5", "journal": ["Read about box-quartz-17 [f:%s]" % self.tag(host)]})
-        got = self.forget("box-quartz-17")
+        self.assertIn("box-quartz-x17 [f:%s]" % self.tag(host), self.journal_text("backend"))
+        learn.write_journal(None, {"session": "s6", "journal": ["Pinged box-quartz-x17 [f:%s]" % self.tag(host)]})
+        learn.write_journal(learn.SHARED, {"session": "s5", "journal": ["Read about box-quartz-x17 [f:%s]" % self.tag(host)]})
+        got = self.forget("box-quartz-x17")
         self.assertEqual(got["journal_removed"], 3)
         text = self.journal_text("backend")
-        self.assertNotIn("box-quartz-17", text)
+        self.assertNotIn("box-quartz-x17", text)
         self.assertIn("- Fixed the importer", text)
         self.assertNotIn("box-quartz", self.journal_text(None) + self.journal_text(learn.SHARED))
-        self.assertEqual(self.recall_texts("box-quartz-17"), [])
+        self.assertEqual(self.recall_texts("box-quartz-x17"), [])
 
     def test_a_journal_line_may_rest_on_a_fact_already_known(self):
         self.soul_page()
