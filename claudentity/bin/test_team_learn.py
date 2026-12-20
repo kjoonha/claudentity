@@ -1,12 +1,19 @@
 """Team identities: what the learning files with the team and what with the user's own notes, undo and forget of the
 team's facts, and the code blocks that stay whole on the way."""
+import json
+import os
+import subprocess
+import sys
 import unittest
 from unittest import mock
 
-from test_team import TeamBase
+from testutil import HERE
+from test_team import TEAM_ID, LinkedBase, TeamBase
 from test_team_sync import GITHUB, TwoHomes, f, gone, key, stamp
+import basic
 import core
 import learn
+import prov
 import team
 import wiki
 
@@ -122,6 +129,543 @@ class TestBlocksOnTheWay(TwoHomes):
         self.push_files({"memory.md": b"- Kept fact\n"}, keep=False)
         self.sync(pushed=0)
         self.assertEqual(self.page("x.md", self.own), "when: x\n- a\n```\ncd build\nmake\n```\n")
+
+
+
+class Curated(LinkedBase):
+    """Identity shop, linked (LinkedBase), and a checkout of the project whose pointer names its team."""
+
+    def setUp(self):
+        LinkedBase.setUp(self)
+        self.repo = self.checkout("shop-code", {"id": TEAM_ID})
+        self.synced = []
+        for name, fake in (("user_name", lambda cwd: "Kim"), ("sync", self.record_sync)):
+            patch = mock.patch.object(team, name, fake)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def record_sync(self, name, cwd=None):
+        self.assertEqual(core._lock_fds, {})  # every lock is released
+        self.synced.append((name, cwd))
+        return {"pulled": 0, "pushed": 0, "held": 0, "error": None}
+
+    def checkout(self, name, pointer=None):
+        """A repository, as prov.git_info reads one; with `pointer`, fields of its .claudentity/team.json."""
+        self.write(name + "/.git/HEAD", "ref: refs/heads/main\n")
+        if pointer is not None:
+            self.point(name, **pointer)
+        return self.path(name)
+
+    def point(self, name, **fields):
+        self.write(name + "/.claudentity/team.json", json.dumps(dict(
+            {"format": "claudentity-team", "version": 1, "name": "shop", "url": "https://example.com/acme/shop.git"}, **fields)))
+
+    def relink(self, **fields):
+        path = os.path.join(core.identity_wiki_path("shop"), ".team")
+        core.write_json_atomic(path, dict(core.read_json(path, {}), **fields))
+
+    def curate(self, *items, **kw):
+        """The curator files `items` of a session of shop in the checkout (`cwd`: somewhere else)."""
+        meta = dict({"cwd": kw.pop("cwd", self.repo), "said": "2026-12-19T10:00:00Z"}, **kw.pop("meta", {}))
+        learn.apply_entry(dict({"session": "s1", "identity": self.id("shop"), "items": list(items), "meta": meta}, **kw))
+
+    def session(self, *folders):
+        """Session s1 of shop, a message in each of `folders`, is extracted."""
+        self.append(*[json.dumps({"type": "user", "cwd": c, "message": {"role": "user", "content": "hi"}}) for c in folders])
+        self.bind(identity="shop")
+        self.assertEqual(self.extract(), 0, self.err)
+
+    def facts(self):
+        """(the team's memory, the own one without LinkedBase's entry)."""
+        own = wiki.memory_entries(core.identity_wiki_path("shop"))
+        return wiki.memory_entries(self.team), [e for e in own if e != "My db port is 5433"]
+
+    def held(self):
+        rows = core.read_json(os.path.join(core.team_dir(self.id("shop")), "held.json"), [])
+        return [(h["rel"], h["text"], h["why"]) for h in rows]
+
+    def page(self, name, folder=None):
+        return wiki.read_text(wiki.page_path(folder or self.team, name))
+
+    def own_page(self, name):
+        return self.page(name, core.identity_wiki_path("shop"))
+
+
+def fact(text, scope="team", **kw):
+    return dict({"target": "memory", "text": text, "scope": scope}, **kw)
+
+
+class TestRoute(Curated):
+    def test_each_item_goes_where_its_scope_says(self):
+        no_scope = {"target": "memory", "text": "Migrations run with make migrate"}
+        self.answer(None, fact("Run make lint before a push"), fact("The db port here is 5499", "me"), no_scope)
+        self.session(self.repo)
+        self.assertEqual(self.facts(), ([self.DB, "Run make lint before a push"],
+                                        ["The db port here is 5499", "Migrations run with make migrate"]))
+        self.assertEqual(self.held(), [("memory.md", "The db port here is 5499", "me"),
+                                       ("memory.md", "Migrations run with make migrate", "me")])
+        self.assertEqual(self.synced, [("shop", self.repo)])
+        rows = [(r["text"], r.get("wiki"), r["session"], r["identity"]) for r in self.learned()]
+        self.assertEqual(rows, [("Run make lint before a push", "team", "s1", self.id("shop")),
+                                ("The db port here is 5499", None, "s1", self.id("shop")),
+                                ("Migrations run with make migrate", None, "s1", self.id("shop"))])
+        self.assertEqual(wiki.load_meta(self.team)["lines"][key("Run make lint before a push")]["session"], "s1")
+
+    def test_only_the_word_team_is_the_team(self):
+        odd = ["Team", "team ", "TEAM", True, 1, ["team"], {"team": 1}, None, ""]
+        names = ["%s is odd" % w for w in ("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine")]
+        self.curate(*[fact(n, s) for n, s in zip(names, odd)])
+        self.assertEqual(self.facts(), ([self.DB], names))
+
+    def test_a_malformed_item_stops_nothing(self):
+        self.curate({"target": ["memory"], "scope": "team", "text": "x"}, {"scope": "team"}, "text", fact(["a list"]),
+                    fact("x", target="page", page=["../up.md"]), fact("x", target="page", page="../up.md"),
+                    fact("y", replaces=["y"]), {"target": "memory", "remove": {"a": 1}, "scope": "team"},
+                    {"target": "page", "remove": "Tag", "scope": "team"}, fact("Run make lint before a push"))
+        self.assertIn("Run make lint before a push", self.facts()[0])
+        self.assertIn(self.DB, self.facts()[0])
+        self.assertEqual(wiki.pages(self.team), ["release.md"])
+
+    def test_outside_the_project_everything_is_mine(self):
+        words = ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf")
+        for word, where in zip(words, (self.checkout("client"), self.checkout("foreign", {"id": "f" * 12}), self.tmp, None,
+                                       "shop-code", os.path.join(self.repo, "gone"), self.checkout("shop-code/vendor/lib"))):
+            self.curate(fact("Use " + word, replaces=self.DB), cwd=where)
+            self.assertEqual((self.facts()[0], self.held()[-1]), ([self.DB], ("memory.md", "Use " + word, "folder")), where)
+        self.curate(fact("Run make lint before a push"), cwd=os.path.join(self.repo, ".claudentity"))
+        self.assertEqual(len(self.facts()[0]), 2)
+
+    def test_a_session_in_several_folders(self):
+        other, sub = self.checkout("client"), os.path.join(self.repo, "src")
+        os.makedirs(sub)
+        self.curate(fact("Run make lint before a push"), meta={"cwds": [other, self.repo]})
+        self.assertEqual((self.facts()[0], self.held()[-1][2]), ([self.DB], "folder"))
+        self.curate(fact("Deploy with make ship"), meta={"cwds": [sub, self.repo]})
+        self.assertEqual(self.facts()[0], [self.DB, "Deploy with make ship"])
+        self.answer(None, fact("The importer reads csv only"))  # as the extractor finds them
+        self.session(other, self.repo)
+        self.assertEqual(self.held()[-1][1:], ("The importer reads csv only", "folder"))
+
+    def test_an_old_branch_without_the_pointer_keeps_the_link(self):
+        os.remove(os.path.join(self.repo, ".claudentity", "team.json"))
+        self.curate(fact("Run make lint before a push"))
+        self.assertEqual(self.facts(), ([self.DB], ["Run make lint before a push"]))
+        self.assertEqual(self.held(), [("memory.md", "Run make lint before a push", "folder")])
+        self.assertEqual(core.team_link("shop")["team"], TEAM_ID)
+        self.assertIsNotNone(core.team_wiki("shop"))
+
+    def test_the_checkout_where_the_team_was_made(self):
+        made = self.checkout("made")
+        self.relink(roots=[made, self.path("other")])
+        link = core.team_link("shop")
+        self.assertTrue(team.eligible(link, made))
+        self.assertFalse(team.eligible(link, self.checkout("made/vendor/lib")))  # another repository inside it
+        self.assertFalse(team.eligible(link, self.tmp))
+        self.curate(fact("Run make lint before a push"), cwd=made)
+        self.assertEqual(len(self.facts()[0]), 2)
+        self.point("made", id="f" * 12)  # another team's pointer changes nothing
+        self.assertTrue(team.eligible(core.team_link("shop"), made))
+        self.point("made", id=TEAM_ID)  # merged
+        self.curate(fact("My port is 5999", "me"), cwd=made)
+        self.assertEqual(core.team_link("shop")["roots"], [self.path("other")])
+        os.remove(self.path("made/.claudentity/team.json"))  # an old branch
+        self.assertFalse(team.eligible(core.team_link("shop"), made))
+        for roots in (None, "x", [5, None]):
+            self.assertFalse(team.eligible(dict(link, roots=roots), made))
+
+    def test_my_machine_never_changes_a_team_fact(self):
+        self.curate(fact("Start the database before the tests on port 5499", "me", replaces=self.DB))
+        self.curate({"target": "memory", "remove": self.DB, "scope": "me"})
+        self.curate({"target": "page", "page": "release.md", "remove": "Tag the commit"})
+        self.curate(fact("- Tag it by hand", "me", target="page", page="release.md", replaces="Tag the commit with the version"))
+        self.assertEqual(self.facts(), ([self.DB], ["Start the database before the tests on port 5499"]))
+        self.assertEqual(self.page("release.md"), "when: before a release\n- Tag the commit with the version\n")
+        self.assertIn("\n- Tag it by hand\n", self.own_page("release.md"))
+        self.assertEqual([w for _, _, w in self.held()], ["me", "me"])
+        self.assertEqual(learn.forgotten(learn.team_owner(self.id("shop"))), [])
+        self.assertEqual([r for r in self.learned() if r.get("action") == "remove" or r.get("replaces")], [])
+
+    def test_a_piece_of_a_team_fact_becomes_a_whole_fact_of_mine(self):
+        long = "The importer reads its files from the folder exports and needs the flag quartz to be set"
+        step = "Bump the version in setup.cfg, then run the long release script from the folder exports on the host"
+        self.link("shop", memory=[long], pages={"x.md": "when: x\n1. %s\n" % step})
+        self.curate(fact("folder dumps", "me", replaces="folder exports"),
+                    fact("folder dumps", "me", target="page", page="x.md", replaces="folder exports"))
+        self.assertEqual(self.facts(), ([long], [long.replace("exports", "dumps")]))
+        self.assertIn("\n1. %s\n" % step.replace("exports", "dumps"), self.own_page("x.md"))
+
+    def test_an_item_about_my_own_line_stays_mine(self):
+        longer = self.DB + " on port 5499"
+        self.own("shop", longer)
+        self.curate(fact("My db port is 5434", replaces="My db port"))
+        self.curate(fact("Boot postgres first", replaces=self.DB))  # whole in the team's, a part of mine
+        self.assertEqual(self.facts(), (["Boot postgres first"], ["My db port is 5434", longer]))
+        self.curate({"target": "memory", "remove": "My db port", "scope": "team"})
+        self.assertEqual(self.facts()[1], [longer])
+        self.assertEqual(self.held(), [])
+
+    def test_a_team_fact_shown_wrong_is_fixed_for_all(self):
+        new = "Start the database with make db before the tests"
+        self.curate(fact(new, replaces="Start the database before"),
+                    {"target": "page", "page": "release.md", "remove": "Tag the commit", "scope": "team"})
+        self.assertEqual(self.facts(), ([new], []))
+        self.assertIsNone(self.page("release.md"))
+        sent = team._outgoing(team.load(self.team), team._empty(), "Kim", {})["lines"]
+        self.assertEqual(sent[key(new)]["was"], key(self.DB))
+        step = "Tag the commit with the version"
+        entry = learn.forgotten(learn.team_owner(self.id("shop")))[0]
+        self.assertEqual((entry["text"], entry["rel"], entry["by"], entry["tag"]),
+                         (step, "pages/release.md", "Kim", learn.fact_tag("pages/release.md", step)))
+        rows = self.learned()
+        self.assertEqual([(r["wiki"], r.get("action")) for r in rows], [("team", None), ("team", "remove")])
+        self.assertEqual([r["replaces"] for r in rows], [[key(self.DB)], [key(step, "pages/release.md")]])
+
+    def test_a_late_session_does_not_undo_a_later_word(self):
+        self.link("shop", memory=[self.DB], records={self.DB: {"said": "2026-12-20T00:00:00Z", "by": "lee"}})
+        self.curate(fact("Start no database", replaces=self.DB), {"target": "memory", "remove": self.DB, "scope": "team"})
+        self.assertEqual(self.facts(), ([self.DB], []))
+
+    def test_what_the_check_stops_is_mine_and_says_why(self):
+        texts = ["The staging PIN is 4821", "Ask lee@example.com for access"]
+        self.curate(*[fact(t) for t in texts])
+        self.curate(fact("when: ship\n- Run it", target="page", page="deploy-token.md"))  # the page's name
+        self.assertEqual(self.facts(), ([self.DB], texts))
+        self.assertEqual(self.own_page("deploy-token.md"), "when: ship\n- Run it\n")
+        self.assertEqual(wiki.pages(self.team), ["release.md"])
+        self.assertEqual(self.held(), [("memory.md", texts[0], "word"), ("memory.md", texts[1], "env"),
+                                       ("pages/deploy-token.md", "when: ship", "word"), ("pages/deploy-token.md", "Run it", "word")])
+
+    def test_a_secret_is_written_to_no_wiki(self):
+        self.curate(fact("The key is " + GITHUB), fact("The other key is " + GITHUB, "me"))
+        self.assertEqual(self.facts(), ([self.DB], []))
+        self.assertEqual(self.held(), [("memory.md", None, "secret")])
+        for folder in ("wiki", "team"):
+            for root, _, names in os.walk(os.path.join(self.home, folder)):
+                for n in names:
+                    with open(os.path.join(root, n), "rb") as h:
+                        self.assertNotIn(GITHUB.encode(), h.read(), n)
+
+    def test_a_public_repository_waits_for_a_review(self):
+        for auto, text in ((False, "Use alpha"), (None, "Use bravo"), ("yes", "Use charlie")):
+            self.relink(auto=auto)
+            self.curate(fact(text, replaces=self.DB))
+            self.assertEqual((self.facts()[0], self.held()[-1]), ([self.DB], ("memory.md", text, "review")))
+
+    def test_a_team_copy_that_is_not_whole_is_not_written(self):  # a file made anew reads as all else taken out
+        os.remove(os.path.join(self.team, "memory.md"))
+        self.curate(fact("Run make lint before a push"))
+        self.assertFalse(os.path.exists(os.path.join(self.team, "memory.md")))
+        self.assertEqual((self.facts()[1], self.held()[-1][2]), (["Run make lint before a push"], "review"))
+
+    def test_what_the_team_knows_is_not_written_again(self):
+        self.curate(fact("Start  the database before the tests", "me", tag="n1"),
+                    fact("when: before a release\n1. Tag the commit with the version\n2. My key is in the drawer", "me",
+                         target="page", page="release.md"), journal=["Ran it [f:n1]"])
+        self.assertEqual(self.facts(), ([self.DB], []))
+        self.assertEqual(self.own_page("release.md"), "when: before a release\n2. My key is in the drawer\n")
+        journal = wiki.read_text(next(iter(learn.journal_files(self.id("shop")))))
+        self.assertIn("[f:%s]" % learn.fact_tag("memory.md", self.DB), journal)
+        self.link("shop", memory=["The db port is 5432 here"])
+        self.curate(fact("The db port is 5439 here", "me"))  # close to the team's, and another fact
+        self.assertIn("The db port is 5439 here", self.facts()[1])
+
+    def test_user_rules_and_the_journal_stay_mine(self):
+        before = wiki.read_text(os.path.join(self.team, "rules.md"))
+        self.curate(fact("Answer in Korean", target="user"), fact("Always run the linter", target="rules", evidence="user"),
+                    fact("Lint needs node", target="rules"),  # the user did not say so: a fact
+                    fact("Push anywhere", target="rules", evidence="user", replaces="Never push to main"),
+                    {"target": "rules", "remove": "Never push to main", "scope": "team"}, journal=["Did the thing"])
+        own = core.identity_wiki_path("shop")
+        self.assertEqual(wiki.memory_entries(own, "rules"), ["Always run the linter", "Push anywhere"])
+        self.assertEqual(wiki.memory_entries(core.shared_wiki(), "user"), ["Answer in Korean"])
+        self.assertEqual(self.facts(), ([self.DB, "Lint needs node"], []))
+        self.assertEqual(wiki.read_text(os.path.join(self.team, "rules.md")), before)
+        self.assertEqual(self.held(), [])
+
+    def test_a_fact_taught_again_leaves_the_teams_list(self):
+        owner = learn.team_owner(self.id("shop"))
+        entry = {"text": "Old words", "tag": learn.fact_tag("memory.md", "Old words"), "rel": "memory.md", "by": "Lee"}
+        learn.set_forgotten([(owner, entry, True)])
+        self.curate(fact("It is so for me", "me", unforgets=[entry["tag"]]))
+        self.assertEqual(len(learn.forgotten(owner)), 1)
+        self.curate(fact("New words for all of it", unforgets=[entry["tag"]]))
+        self.assertEqual(learn.forgotten(owner), [])
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
+        self.assertEqual([e["by"] for e in learn.forgotten(owner)], ["Lee"])
+
+
+class TestUnlinked(TeamBase):
+    """Without a team nothing changes."""
+
+    def test_the_prompt_of_an_unlinked_identity_is_unchanged(self):
+        self.add_identity("solo", "alone")
+        prompt = learn.build_prompt({"identity": self.id("solo")}, "user: hi")
+        self.assertNotIn('"scope"', prompt)
+        with open(os.path.join(core.plugin_root(), "skills", "learn", "extract.md"), encoding="utf-8") as h:
+            head = h.read()
+        self.assertTrue(prompt.startswith(head + "\n\n## Session\n\nuser: hi\n\n## The identity\n\nBound to identity solo."))
+
+    def test_a_linked_identity_gets_the_teams_part_after_the_rest(self):
+        self.link("shop")
+        prompt = learn.build_prompt({"identity": self.id("shop")}, "user: hi")
+        head = prompt[:prompt.index("\n\n## Session\n\nuser: hi")]
+        for text in ('"scope"', "DB_PORT", "5433", "Team memory",
+                     "Would this still be true for a teammate who cloned this repository fresh on their own machine?"):
+            self.assertIn(text, head)
+        self.assertNotIn('"scope"', learn.build_prompt({"identity": None}, "user: hi"))
+
+    def test_team_py_is_not_imported(self):
+        self.add_identity("solo", "alone")
+        code = ("import sys, learn, core, basic\n"
+                "i = core.identities()['solo']\n"
+                "def go(*items):\n"
+                "    learn.apply_entry({'session': 's1', 'identity': i, 'meta': {'cwd': '.'}, 'items': list(items)})\n"
+                "go({'target': 'memory', 'text': 'A fact', 'scope': 'team'}, {'target': 'memory', 'text': 'Other one'})\n"
+                "go({'target': 'memory', 'remove': 'A fact', 'scope': 'team'})\n"
+                "learn.build_prompt({'identity': i}, 'user: hi')\n"
+                "learn.sync_teams()\n"
+                "basic.spawn_sync('solo', '.')\n"
+                "assert core.main(['forget', 'Other one']) == 0\n"
+                "assert core.main(['undo']) == 0\n"
+                "assert 'team' not in sys.modules and 'share' not in sys.modules\n")
+        p = subprocess.run([sys.executable, "-c", code], cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))
+        self.assertEqual(self.memory("solo"), "- Other one\n")
+        self.assertNotIn("wiki", self.learned()[0])
+
+
+class TestUndo(Curated):
+    def undo(self, code=0):
+        self.assertEqual(self.cli("undo", "--identity", "shop"), code, self.err + self.out)
+        return json.loads(self.out) if code == 0 else self.err
+
+    def others(self, rel, text):
+        """The team's file as a sync leaves it."""
+        wiki._write(os.path.join(self.team, *rel.split("/")), text)
+
+    def test_undo_takes_back_my_change_after_others_synced_theirs(self):
+        before = wiki.load_meta(self.team)["lines"][key(self.DB)]
+        self.curate(fact("Run make lint before a push"), fact("Boot postgres first", replaces=self.DB), fact("Mine only", "me"),
+                    fact("- Push the tag", target="page", page="release.md"))
+        self.others("memory.md", "- Lee's fact\n- Boot postgres first\n- Run make lint before a push\n- Another one of Lee's\n")
+        self.others("pages/release.md", "when: before a release\n- Lee's step\n- Tag the commit with the version\n- Push the tag\n")
+        got = self.undo()
+        self.assertEqual((got["team"], got["left"]), (True, []))
+        self.assertEqual((sorted(self.facts()[0]), self.facts()[1]), (["Another one of Lee's", "Lee's fact", self.DB], []))
+        self.assertEqual(self.page("release.md"), "when: before a release\n- Lee's step\n- Tag the commit with the version\n")
+        records = wiki.load_meta(self.team)["lines"]
+        self.assertEqual((records[key(self.DB)], key("Boot postgres first") in records), (before, False))
+        self.assertEqual(self.spawned, [("shop", os.getcwd(), True)])
+        live = [r["text"] for r in learn.live_learned(learn.read_learned()[0]) if r.get("action") != "remove"]
+        self.assertEqual(live, [])
+        self.assertIn("already undone", self.undo(1))
+
+    def test_a_line_somebody_changed_since_is_left(self):
+        self.curate(fact("Start the database with make db", replaces=self.DB), fact("Run make lint before a push"))
+        with core.locked():  # reworded, as a sync brings it
+            learn.tracked(self.team, {"session": "s2"}, lambda: wiki.memory_patch(
+                self.team, "memory", "make db", "Boot postgres by hand", "learn"))
+        got = self.undo()
+        self.assertEqual(self.facts()[0], ["Boot postgres by hand"])  # nor does the fact it replaced come back beside it
+        self.assertEqual(got["left"], ["Start the database with make db"])
+        self.assertIn("changed", got["note"])
+
+    def test_a_line_edited_without_a_record_is_left(self):
+        self.curate(fact("Run make lint before every push to the server"))
+        self.others("memory.md", "- %s\n- Run make lint before every push to a server\n" % self.DB)
+        self.assertIn("changed since", self.undo(1))  # there is nothing else to take back
+        self.assertEqual(len(self.facts()[0]), 2)
+        self.assertEqual(self.spawned, [])
+
+    def test_a_line_that_went_to_my_own_notes_is_named(self):
+        self.curate(fact("Run make lint before a push"), fact("Deploy with make ship"))
+        self.others("memory.md", "- %s\n- Deploy with make ship\n" % self.DB)
+        self.own("shop", "Run make lint before a push")  # as the gate of a sync does
+        self.assertEqual(self.undo()["left"], ["Run make lint before a push"])
+        self.assertEqual(self.facts(), ([self.DB], ["Run make lint before a push"]))
+
+    def test_a_code_block_comes_back_or_goes_whole(self):
+        old = "when: x\n- a\n```\ncd build\nmake\n```\n- b\n"
+        self.link("shop", memory=[self.DB], pages={"x.md": old})
+        self.curate(fact("make all", target="page", page="x.md", replaces="make"))
+        self.assertIn("\nmake all\n", self.page("x.md"))
+        self.others("pages/x.md", self.page("x.md") + "- Lee's\n")
+        self.undo()
+        self.assertEqual(self.page("x.md"), old + "- Lee's\n")
+        self.curate(fact("```\ncd app\nmake\n```", target="page", page="x.md"))
+        self.undo()
+        self.assertEqual(self.page("x.md"), old + "- Lee's\n")
+        self.curate(fact("```\ncd app\nrun\n```", target="page", page="x.md"), fact("Other fact"))
+        self.others("pages/x.md", self.page("x.md").replace("run\n", "run it\n"))
+        self.assertEqual(self.undo()["left"], ["```\ncd app\nrun\n```"])
+        self.assertIn("```\ncd app\nrun it\n```", self.page("x.md"))
+
+    def test_a_new_page_goes_unless_others_added_to_it(self):
+        self.curate(fact("when: ship\n- Run it\n\n- Check it", target="page", page="ship.md"))
+        self.undo()
+        self.assertIsNone(self.page("ship.md"))
+        self.assertNotIn("ship.md", wiki.read_text(os.path.join(self.team, "index.md")))
+        self.curate(fact("when: ship\n- Run it", target="page", page="ship.md"))
+        self.others("pages/ship.md", "when: ship\n- Run it\n- Lee's step\n")
+        self.undo()
+        self.assertEqual(self.page("ship.md"), "when: ship\n- Lee's step\n")
+
+    def test_a_when_line(self):
+        page = "when: before a release\n- Tag the commit with the version\n"
+        new = fact("when: before any release", target="page", page="release.md", replaces="when: before a release")
+        self.curate(new)
+        self.assertEqual(self.page("release.md"), page.replace("a release", "any release"))
+        self.undo()
+        self.assertEqual(self.page("release.md"), page)
+        self.curate(new, fact("Other fact"))
+        self.others("pages/release.md", page.replace("before a release", "shipping"))
+        self.assertEqual(self.undo()["left"], ["when: before any release"])
+        self.assertEqual(self.page("release.md"), page.replace("before a release", "shipping"))
+
+    def test_records_of_the_wrong_shape(self):
+        self.curate(fact("Run make lint before a push"), fact("Boot postgres first", replaces=self.DB))
+        self.others(".meta.json", json.dumps({"version": 1, "lines": {key(x): [5] for x in (
+            "Run make lint before a push", "Boot postgres first", "Lee's fact")}}))
+        self.others("memory.md", wiki.read_text(os.path.join(self.team, "memory.md")) + "- Lee's fact\n")
+        self.curate(fact("Deploy with make ship"), {"target": "memory", "remove": "Lee's fact", "scope": "team"})
+        self.assertEqual(self.undo()["left"], [])
+        self.assertIn("Lee's fact", self.facts()[0])
+
+    def test_undo_of_a_removal_puts_the_line_back_where_it_stood(self):
+        steps = "when: before a release\n1. Bump\n\n2. Tag\n3. Push\n"
+        self.link("shop", memory=[self.DB], pages={"release.md": steps, "one.md": "when: one\n\n- Only step\n"})
+        self.curate({"target": "page", "page": "release.md", "remove": "Tag", "scope": "team"},
+                    {"target": "page", "page": "one.md", "remove": "Only step", "scope": "team"})
+        self.assertEqual((self.page("release.md"), self.page("one.md")), (steps.replace("2. Tag\n", ""), None))
+        self.undo()
+        self.assertEqual((self.page("release.md"), self.page("one.md")), (steps, "when: one\n\n- Only step\n"))
+        self.assertEqual(learn.forgotten(learn.team_owner(self.id("shop"))), [])
+
+    def test_a_failure_half_way_changes_nothing(self):
+        self.curate(fact("Run make lint before a push"), fact("Mine only", "me"), fact("- Push the tag", target="page", page="release.md"))
+
+        def tree():
+            return [prov.texts(x) for x in (self.team, core.identity_wiki_path("shop"))]
+        before, real, calls = tree(), learn.files.replace_file, []
+
+        def fail(src, dst):
+            if src.endswith(".undo"):
+                calls.append(dst)
+                if len(calls) == 3:
+                    raise PermissionError(13, "in use", dst)
+            real(src, dst)
+        with mock.patch.object(learn.files, "replace_file", fail):
+            self.assertIn("nothing changed", self.undo(1))
+        self.assertEqual((len(calls), tree(), self.spawned), (3, before, []))
+        self.undo()
+        self.assertEqual(self.facts(), ([self.DB], []))
+
+    def test_without_the_teams_copy_nothing_changes(self):
+        self.curate(fact("Run make lint before a push"), fact("Mine only", "me"))
+        os.rename(self.team, self.team + "-gone")
+        self.assertIn("team", self.undo(1))
+        self.assertEqual(wiki.memory_entries(core.identity_wiki_path("shop"))[1:], ["Mine only"])
+
+    def test_forget_of_a_team_fact_says_it_stays_in_history(self):
+        self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
+        self.assertIn("history", json.loads(self.out)["note"])
+        self.assertEqual(self.spawned, [("shop", os.getcwd(), True)])
+        self.assertEqual(self.cli("forget", "My db port", "--identity", "shop"), 0, self.err)
+        self.assertNotIn("note", json.loads(self.out))
+        self.assertEqual(len(self.spawned), 1)  # an own note is nobody else's
+
+
+class TestCommands(Curated):
+    def test_team_sync(self):
+        self.add_identity("solo", "alone")
+        self.assertEqual(self.cli("team", "sync", "shop", "--cwd", self.repo), 0, self.err)
+        self.assertEqual(json.loads(self.out), {"shop": {"pulled": 0, "pushed": 0, "held": 0, "error": None}})
+        self.assertEqual(len(self.out.splitlines()), 1)
+        self.assertEqual(self.cli("team", "sync"), 0, self.err)
+        self.assertEqual(self.synced, [("shop", self.repo), ("shop", os.getcwd())])
+        for name, said in (("solo", "not linked"), ("nobody", "no identity nobody")):
+            self.assertEqual(self.cli("team", "sync", name), 1)
+            self.assertIn(said, self.err)
+        with mock.patch.object(team, "sync", lambda *a: {"pulled": 0, "pushed": 0, "held": 0, "error": "no connection"}):
+            self.assertEqual(self.cli("team", "sync"), 1)
+        self.assertIn("no connection", self.out)
+
+    def started(self, name="shop", **kw):
+        with mock.patch.object(basic.subprocess, "Popen") as popen:
+            self.real_spawn_sync(name, self.repo, **kw)
+        return [c[0][0][2:] for c in popen.call_args_list]
+
+    def test_spawn_sync_waits_a_minute_between_two(self):
+        command = ["team", "sync", "shop", "--cwd", self.repo]
+        self.assertEqual(self.started(), [command])
+        path = os.path.join(core.team_dir(self.id("shop")), "status.json")
+        for ago, left in ((5, []), (70, [command]), (-3600, [command])):
+            core.write_json_atomic(path, {"synced": wiki.stamp(basic.time.time() - ago), "error": None, "told": False})
+            self.assertEqual(self.started(), left, ago)
+            self.assertEqual(self.started(now=True), [command])
+        self.add_identity("solo", "alone")
+        self.assertEqual(self.started("solo") + self.started("nobody"), [])
+
+    def test_a_process_that_cannot_start_breaks_nothing(self):
+        with mock.patch.object(basic.subprocess, "Popen", side_effect=OSError("no")):
+            self.real_spawn_sync("shop", self.repo, now=True)
+
+    def test_a_switch_of_identity_starts_the_sync_after_its_extraction(self):
+        self.add_identity("solo", "alone")
+        self.answer(None, fact("Run make lint before a push"))
+        self.append(json.dumps({"type": "user", "cwd": self.repo, "message": {"role": "user", "content": "hi"}}))
+        self.bind(identity="shop")
+        self.assertEqual(self.cli("be", "solo", "--session", "s1"), 0, self.err)
+        self.assertEqual((self.synced, self.spawned), ([], [("shop", self.repo, False)]))
+
+    def test_no_sync_when_nothing_of_the_team_changed(self):
+        self.answer(None, fact("Mine only", "me"))
+        self.session(self.repo)
+        self.assertEqual((self.facts()[1], self.synced, self.spawned), (["Mine only"], [], []))
+
+
+class TestToTheRemote(TwoHomes):
+    def test_learned_shared_and_undone(self):
+        root = self.path("code")
+        self.write("code/.git/HEAD", "ref: refs/heads/main\n")
+        self.write("code/.claudentity/team.json", json.dumps({
+            "format": "claudentity-team", "version": 1, "id": TEAM_ID, "name": "shop", "url": self.url}))
+        self.teach("Deploys run on box-a")
+        self.sync("a")
+        self.sync("b")
+        self.use("a")
+        self.append(json.dumps({"type": "user", "cwd": root, "message": {"role": "user", "content": "hi"}}))
+        self.bind(identity="shop")
+        self.answer(None, fact("Deploys run on box-b", replaces="Deploys run on box-a"), fact("My port is 5999", "me"))
+        self.assertEqual(self.extract(), 0, self.err)
+        self.assertEqual(self.there(), "- Deploys run on box-b")  # the extraction synced
+        self.assertNotIn("5999", self.everything())
+        sent = json.loads(self.there(".meta.json"))["lines"][key("Deploys run on box-b")]
+        self.assertEqual((sent["was"], sent["by"]), (key("Deploys run on box-a"), "Kim"))
+        self.cli("learned", "--json", "--identity", "shop")
+        self.assertEqual((json.loads(self.out)["today"], json.loads(self.out)["shared"]), (2, 1))
+        self.sync("b")
+        self.teach("Lee's fact")
+        self.sync("b")
+        self.sync("a")
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
+        for who in "ab":
+            self.sync(who)
+            self.assertEqual(sorted(self.facts()), ["Deploys run on box-a", "Lee's fact"])
+
+    def test_undo_of_a_shared_removal_brings_the_fact_back_to_all(self):
+        self.teach("Deploys run on box-a", "Other fact")
+        self.sync("a")
+        self.assertEqual(self.cli("forget", "box-a", "--identity", "shop"), 0, self.err)
+        self.sync("a")
+        self.sync("b")
+        self.assertEqual(self.facts(), ["Other fact"])
+        self.use("a")
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
+        self.sync("a")
+        self.sync("b", pulled=1)
+        self.assertEqual(sorted(self.facts()), ["Deploys run on box-a", "Other fact"])
+        self.assertEqual(json.loads(self.there("forgotten.json")), [])
 
 
 if __name__ == "__main__":

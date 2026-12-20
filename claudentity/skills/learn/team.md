@@ -1,0 +1,14 @@
+## Team or me
+
+This identity is linked to a team: what is the team's goes to every teammate's sessions, the rest stays in the user's own notes on this machine. Give every item a `"scope"`: `"team"` or `"me"`.
+
+The test: "Would this still be true for a teammate who cloned this repository fresh on their own machine?" Yes: `"team"`. No, or you are not sure: `"me"`.
+
+- `"me"`: what depends on this machine or this user. A port, what is installed and in which version, an account and what it may do, a local setting or path, and anything that holds only on a branch that is not merged yet.
+- `"team"`: what the repository or the way the team works makes true for everybody: build and test commands, conventions, traps, decisions.
+- What holds on one operating system is `"team"` when the text names the condition: "On Windows, run the tests with `py -m pytest`".
+- A fact that mixes both becomes two items. The session showed that the database must run before the tests and that it listens on port 5433 here:
+  {"target": "memory", "text": "Start the DB before the tests; `DB_PORT` sets the port", "scope": "team"}
+  {"target": "memory", "text": "My DB port is 5433", "scope": "me"}
+- A `page` has one scope: keep the lines that are only this user's out of a `"team"` page, and give them an item of their own.
+- `## Team memory` is what all teammates rely on. `replaces` and `remove` on one of its lines need `"scope": "team"`, and the line must be wrong for everybody. When it is wrong only on this machine or on this branch, do not change or remove it: write what differs here as a `"me"` item without `replaces`.

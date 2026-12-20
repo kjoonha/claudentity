@@ -722,13 +722,15 @@ class TestTeamForget(test_team.LinkedBase):
         self.assertEqual([n for n in names if "%s kept it" % n not in text], [])
         self.assertEqual([n for n in names if "%s dropped it" % n in text], [])  # this machine's own list: every journal
 
-    def test_undo_after_it_changes_nothing_yet(self):
+    def test_undo_after_it_puts_the_teams_line_back(self):
         self.own("shop", "Older note")
+        record = wiki.load_meta(self.team)["lines"]
         self.assertEqual(self.cli("forget", "Older note", "--identity", "shop"), 0, self.err)
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
-        self.assertEqual(self.cli("undo", "--identity", "shop"), 1)  # never the older change in its place
-        self.assertIn("team", self.err)
-        self.assertNotIn("Older note", self.memory("shop"))
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
+        self.assertEqual((wiki.memory_entries(self.team), wiki.load_meta(self.team)["lines"]), ([self.DB], record))
+        self.assertEqual(learn.forgotten(self.owner), [])
+        self.assertNotIn("Older note", self.memory("shop"))  # never the older change in its place
 
     def test_a_forget_that_fails_leaves_nothing_half_done(self):
         def files():

@@ -28,6 +28,11 @@ class LearnBase(Base):
         patch = mock.patch.dict(learn.LEARN_DEFAULTS, {"min_chars": 0, "first_kb": 0})
         patch.start()
         self.addCleanup(patch.stop)
+        # no test starts a detached process: `spawned` gets what would sync
+        self.spawned, self.real_spawn_sync = [], basic.spawn_sync
+        patch = mock.patch.object(basic, "spawn_sync", lambda name, cwd, now=False: self.spawned.append((name, cwd, now)))
+        patch.start()
+        self.addCleanup(patch.stop)
         os.environ.pop("CLAUDENTITY_LEARNER", None)
         self.transcript = self.path("t.jsonl")
         self.fake_dir = self.path("fakeclaude")

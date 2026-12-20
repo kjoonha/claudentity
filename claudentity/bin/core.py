@@ -606,11 +606,13 @@ def build_parser():
     import argparse
     import basic
     import identity
+    import teamcmd
     parser = argparse.ArgumentParser(prog="claudentity")
     sub = parser.add_subparsers(dest="command")
     sub.required = True
     basic.add_parser(sub)
     identity.add_parser(sub)
+    teamcmd.add_parser(sub)
     return parser
 
 
@@ -626,7 +628,7 @@ def main(argv):
     CURRENT_COMMAND[:] = [cmd]
     try:
         if args.command != "hook":  # a hook does it in its own guard: a hook never breaks a session
-            pending = migrate_once(0 if args.command == "learn" else MIGRATE_WAIT)  # `learn`: started by hooks
+            pending = migrate_once(0 if args.command in ("learn", "team") else MIGRATE_WAIT)  # started by hooks
             if pending:
                 return fail("%s. %s: nothing else runs until then" % (pending, UPDATING))
         return args.func(args)

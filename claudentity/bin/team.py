@@ -13,6 +13,9 @@ import tempfile
 import time
 import traceback
 
+from collections import Counter
+from difflib import SequenceMatcher
+
 import core
 import files
 import prov
@@ -114,6 +117,27 @@ def pointer(cwd):
         return dict(data, url=clean_url(data.get("url")))
     except TeamError:
         return None
+
+
+def eligible(link, cwd):
+    """Whether what a session in the folder `cwd` learned may go to the team of `link` (core.team_link): the pointer of
+    its checkout names that team, or it is one of link["roots"], the checkouts where the team was made and whose pointer
+    is not merged yet. A root whose checkout shows the pointer is dropped, from `link` and its .team: an old branch there
+    then counts as any other folder. For a caller that holds the records lock."""
+    def shows(folder):
+        there = pointer(folder)
+        return bool(there) and there["id"] == link["team"]
+    roots = link["roots"] if isinstance(link.get("roots"), list) else []
+    left = [r for r in roots if not (isinstance(r, str) and os.path.isdir(r) and shows(r))]
+    if left != roots:
+        for name in core.identities():
+            if core.team_link(name) == link:
+                core.write_json_atomic(os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), dict(link, roots=left))
+        link["roots"] = left
+    if not isinstance(cwd, str) or not os.path.isabs(cwd) or not os.path.isdir(cwd):
+        return False
+    here = prov.git_info(cwd)
+    return bool(here) and (shows(cwd) or core.real_dir(here["root"]) in [core.real_dir(r) for r in left if isinstance(r, str)])
 
 
 # ---------------------------------------------------------------- running git
@@ -1529,7 +1553,8 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     machine's that is not: what is taken out of the team's wiki is first written where it goes, base.json says what comes
     before the first of it is written, and that the wiki is level with it after the last."""
     import learn
-    if core.identities().get(name) != ident or core.team_link(name) != link:
+    now = core.team_link(name) or {}
+    if core.identities().get(name) != ident or (now.get("team"), now.get("url")) != (link["team"], link["url"]):
         raise TeamError("identity %s was renamed, removed or unlinked during the sync" % name)
     own, folder = core.identity_wiki_path(name), _state(ident, "wiki")
     commit, theirs, shown, unread = came
@@ -1744,3 +1769,130 @@ def _where(e):
     """The function and line an exception came from."""
     last = traceback.extract_tb(e.__traceback__)[-1]
     return "%s:%d" % (last.name, last.lineno)
+
+
+# ---------------------------------------------------------------- what a session learned, and its undo
+
+def whole(ident):
+    """Whether all files of the team's wiki here are there, so that one may be changed: a sync reads a file that a
+    session made anew as one from which all else was taken out."""
+    folder = _state(ident, "wiki")
+    return os.path.isfile(os.path.join(folder, "memory.md")) and os.path.isdir(os.path.join(folder, "pages"))
+
+
+def pieces(rel, text):
+    """The _pieces of the text of file `rel` (None: no file)."""
+    return _pieces(rel, text.rstrip("\n").split("\n")) if text else []
+
+
+def _key_set(rel, piece):
+    return set(prov.key(rel, l) for l in piece if prov.eligible(rel, l))
+
+
+def _beyond(some, others):
+    """The pieces of `some` that `others` has not, or has fewer of; blank lines aside."""
+    left, out = Counter(others), []
+    for p in some:
+        if left[p]:
+            left[p] -= 1
+        elif any(l.strip() for l in p):
+            out.append(p)
+    return out
+
+
+def change(before, after, old, new):
+    """What an undo record keeps of a change of the team's wiki, or None: {"added": [[file, line]], "removed": [[file,
+    line, record]], "was": {key of a new line: the key of the one it replaced}, "before": {file: its text}}. A code block
+    is one `line`, its record {key: record}. `before`, `after`: prov.texts; `old`, `new`: the records as .meta.json has
+    them."""
+    out = {"added": [], "removed": [], "was": {}, "before": {}}
+    for rel in sorted(set(before) | set(after)):
+        if before.get(rel) == after.get(rel) or not (rel == "memory.md" or rel.startswith("pages/")):
+            continue
+        was, now = pieces(rel, before.get(rel)), pieces(rel, after.get(rel))
+        out["before"][rel] = before.get(rel)
+        for p in _beyond(now, was):
+            out["added"].append([rel, "\n".join(p)])
+            for k in _key_set(rel, p):
+                was_key = new[k].get("supersedes") if isinstance(new.get(k), dict) else None
+                if was_key:
+                    out["was"][k] = was_key
+        for p in _beyond(was, now):
+            records = dict((k, old[k]) for k in _key_set(rel, p) if k in old)
+            out["removed"].append([rel, "\n".join(p), records if len(p) > 1 else next(iter(records.values()), None)])
+    return out if out["added"] or out["removed"] else None
+
+
+def _reworded(piece, now, known):
+    """Whether one of the pieces `now` that are not `known` is `piece` as somebody changed it without a record: a code
+    block that shares a line with it, or a line close to it."""
+    said, text = set(_content(piece)), prov.norm(piece[0]).lower()
+    for p in now:
+        if p in known or (len(p) > 1) != (len(piece) > 1):
+            continue
+        if len(p) > 1:
+            if said & set(_content(p)):
+                return True
+            continue
+        m = SequenceMatcher(None, prov.norm(p[0]).lower(), text)
+        if min(m.real_quick_ratio(), m.quick_ratio()) >= prov.REKEY_RATIO and m.ratio() >= prov.REKEY_RATIO:
+            return True
+    return False
+
+
+def undone(folder, done, own):
+    """How the team's wiki `folder` is without the change `done` (see change), line by line: what others did since stays.
+    ({file: its text then, None: no such file}, [keys of the lines taken out], {key: record of the lines put back},
+    [lines left as they are: somebody changed them since, or a sync moved them to the `own` notes]). Writes nothing."""
+    texts, records, out = prov.texts(folder), wiki.load_meta(folder)["lines"], {}
+    mine = set(k for text in prov.texts(own).items() for k in prov.lines_of(*text))
+    taken, back, left = set(), {}, []
+    for rel in sorted(done["before"]):
+        now, was = pieces(rel, texts.get(rel)), pieces(rel, done["before"][rel])
+        came = [tuple(x[1].split("\n")) for x in done["added"] if x[0] == rel]
+        gone = [(tuple(x[1].split("\n")), x[2]) for x in done["removed"] if x[0] == rel]
+        news = set().union(*[_key_set(rel, p) for p in came])
+        followed = set()  # the lines that somebody's line here has replaced
+        for p in now:
+            for k in _key_set(rel, p) - news:
+                rec = records.get(k) if isinstance(records.get(k), dict) else {}
+                followed.update(x for x in (rec.get("was"), rec.get("supersedes")) if isinstance(x, str))
+        rows, stay, known = list(now), [], set(was) | set(came)
+        heads = [p for p in came if wiki.WHEN.match(p[0].strip())]
+        for p in reversed(came):
+            keys = _key_set(rel, p)
+            if p in heads and not any(wiki.WHEN.match(q[0].strip()) for q, _ in gone):
+                continue  # a page's first line: it goes with the page
+            if p in rows:
+                del rows[len(rows) - 1 - rows[::-1].index(p)]
+                taken |= keys
+            elif p in heads and rows or keys & (followed | mine) or _reworded(p, now, known):
+                stay.append(p)
+        replaced = set(done["was"].get(k) for p in stay for k in _key_set(rel, p))
+        places = {}
+        for i, p in enumerate(was):
+            places.setdefault(p, []).append(i)
+        numbers = set()
+        for p, rec in gone:
+            keys = _key_set(rel, p)
+            if keys & (followed | replaced) or p in stay or p in rows or not places.get(p):
+                continue
+            if len(p) > 1 and any(len(q) > 1 and set(_content(p)) & set(_content(q)) for q in stay):
+                continue
+            if wiki.WHEN.match(p[0].strip()) and rows and wiki.WHEN.match(rows[0][0].strip()):
+                continue  # somebody gave the page another one
+            numbers.add(places[p].pop())
+            rec = rec if isinstance(rec, dict) else {}
+            back.update((k, rec.get(k) if len(p) > 1 else rec or None) for k in keys)
+        if not rows:  # the file as it was, its blank lines too
+            numbers |= set(i for i, p in enumerate(was) if not any(l.strip() for l in p))
+        lines = _lines(_put_back(rows, was, numbers))
+        taken -= set(prov.key(rel, l) for l in lines)
+        left += ["\n".join(p) if len(p) > 1 else prov.norm(p[0]) for p in reversed(stay)]
+        if rel == "memory.md":
+            text = "".join(l + "\n" for l in lines)
+        else:
+            text = "\n".join(lines) + "\n" if any(l.strip() and not wiki.WHEN.match(l.strip()) for l in lines) else None
+        if text != texts.get(rel):
+            out[rel] = text
+    return out, sorted(taken), back, left

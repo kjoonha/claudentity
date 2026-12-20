@@ -145,7 +145,7 @@ def file_before_switch(session, rec):
         size = os.path.getsize(rec.get("transcript") or "")
     except OSError:
         return  # no transcript (never one, or Claude Code's cleanup took it): nothing to extract
-    held = False
+    held, learn = False, None
     try:
         if size <= int(rec.get("offset") or 0):
             return
@@ -159,6 +159,8 @@ def file_before_switch(session, rec):
     finally:
         if held:
             core.unlock("learn-" + session)
+    for name, cwd in learn.teams_changed() if learn else ():
+        spawn_sync(name, cwd)  # the user waits for this command: not for the network
 
 
 def cmd_be(args):
@@ -229,16 +231,39 @@ def start_text(session, source, ids):
         % (roster_text(rows), session, command, session, command, session))
 
 
-def spawn_extract(session):
-    """`claudentity learn extract` for `session`, detached: the hook returns at once, the model call runs on."""
-    cmd = [sys.executable, os.path.join(core.plugin_root(), "bin", "claudentity.py"), "learn", "extract", "--session", session]
-    # close_fds: the hook's stdout pipe must not stay open in the detached extractor
+def spawn(*words):
+    """`claudentity <words>`, detached: the caller returns at once, it runs on."""
+    cmd = [sys.executable, os.path.join(core.plugin_root(), "bin", "claudentity.py")] + list(words)
+    # close_fds: the hook's stdout pipe must not stay open in the detached process
     kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
         kw["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         kw["start_new_session"] = True
     subprocess.Popen(cmd, **kw)
+
+
+def spawn_extract(session):
+    """`claudentity learn extract` for `session`, detached: the model call runs on after the hook."""
+    spawn("learn", "extract", "--session", session)
+
+
+SYNC_EVERY = 60  # seconds after a team's sync in which no other one is started, unless the caller says `now`
+
+
+def spawn_sync(name, cwd, now=False):
+    """`claudentity team sync` for identity `name`, whose user works in the folder `cwd`, detached. Nothing for an identity
+    without a team. Never raises: what is not sent now goes with the next sync."""
+    try:
+        ident = core.identities().get(name)
+        if not ident or not core.team_link(name):
+            return
+        import learn  # imports this module: not at the top
+        last = learn.parse_stamp(core.user_json(os.path.join(core.team_dir(ident), "status.json")).get("synced"))
+        if now or last is None or not 0 <= time.time() - last < SYNC_EVERY:
+            spawn("team", "sync", name, *(["--cwd", str(cwd)] if cwd else []))
+    except (OSError, core.StateError) as e:
+        core.log_crash("starting a team's sync", e)
 
 
 def grown_enough(session):

@@ -2,7 +2,7 @@
 """claudentity's command line. Python 3.8 or later, standard library only.
 
 `setup embeddings` runs setup_embed.py (the optional local embeddings); every other command (`hook`, `be`,
-`identity`, `learn`, `learned`, `forget`, `undo`, `why`, `recall`, `rules`, `wiki`) runs in core.py.
+`identity`, `learn`, `learned`, `forget`, `undo`, `why`, `recall`, `rules`, `wiki`, `team`) runs in core.py.
 """
 import io
 import sys

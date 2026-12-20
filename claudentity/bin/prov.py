@@ -413,7 +413,8 @@ def revert(folder, added, removed):
         for k in added:
             meta["lines"].pop(k, None)
         for k, rec in removed.items():
-            meta["lines"][k] = rec
+            if rec:  # a line may have had none
+                meta["lines"][k] = rec
     W.meta_update(folder, go)
 
 

@@ -183,6 +183,19 @@ def transcript_meta(raw_lines):
     return out
 
 
+def transcript_folders(raw_lines):
+    """Every working folder a transcript names, each once."""
+    out = []
+    for raw in raw_lines:
+        try:
+            cwd = json.loads(raw).get("cwd")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(cwd, str) and cwd and cwd not in out:
+            out.append(cwd)
+    return out
+
+
 def said_stamp(value):
     """A transcript's ISO timestamp ("2026-07-10T12:00:00.000Z") as a wiki stamp, or None."""
     text = str(value or "")
@@ -475,6 +488,9 @@ def build_prompt(rec, text):
         head = f.read()
     if identity:
         folders = core.identity_folders(identity)
+        if len(folders) > 1:  # linked to a team: which items are the team's
+            with io.open(os.path.join(core.plugin_root(), "skills", "learn", "team.md"), encoding="utf-8") as f:
+                head += NL + f.read()
         who = "Bound to identity %s.\n\nsoul.md:\n%s\n\n%s" % (
             identity, core.wiki.read_text(os.path.join(folders[0], "soul.md")) or "(none)",
             wiki_for_prompt(folders[0], text, rec.get("cwd")))
@@ -630,9 +646,34 @@ def cmd_extract(args):
     if not core.try_lock("learn-" + session):
         return 0  # another extraction of this session is running
     try:
-        return extract_locked(session)
+        code = extract_locked(session)
     finally:
         core.unlock("learn-" + session)
+    sync_teams()
+    return code
+
+
+def cmd_apply():
+    code = apply_queue()
+    sync_teams()
+    return code
+
+
+_changed = {}  # {identity: the folder its session worked in} of the teams' wikis the curator changed in this process
+
+
+def teams_changed():
+    """[(identity, folder)] of the teams' wikis changed since the last call: their syncs are the caller's to start."""
+    out = sorted(_changed.items())
+    _changed.clear()
+    return out
+
+
+def sync_teams():
+    """Sync the teams' wikis that the curator changed. For a caller in the background that holds no lock."""
+    for name, cwd in teams_changed():
+        import team  # only for a linked identity
+        team.sync(name, cwd)
 
 
 def identity_lock_name(ident):
@@ -662,6 +703,8 @@ def extract_locked(session, identity_wait=TIMEOUT + 30):
         hidden = set()
     text = cap_newest("\n".join(condense(lines, hidden)))
     meta = transcript_meta(lines)
+    if rec.get("identity") and core.team_link(core.identity_name(rec["identity"]) or ""):
+        meta["cwds"] = transcript_folders(lines)
     off = learning_off(meta["cwd"] or rec.get("cwd"))
     if off or len(text.strip()) < int(settings().get("min_chars") or 0):
         if off:
@@ -880,6 +923,128 @@ def use_lock():
     core.wiki.PROBLEM = lambda text: note(text)
 
 
+def session_folder(meta):
+    """The folder a conversation worked in, by its meta; None when it is not known, or was in more than one checkout."""
+    cwds = meta.get("cwds") if isinstance(meta.get("cwds"), list) else []
+    roots = set()
+    for cwd in cwds + [meta.get("cwd")]:
+        info = prov.git_info(cwd) if isinstance(cwd, str) and os.path.isdir(cwd) else None
+        roots.add(info["root"] if info else None)
+    return meta["cwd"] if len(roots) == 1 and None not in roots else None
+
+
+def page_file(item):
+    """The file name of the page an item names; "" when it names none."""
+    page = str(item.get("page") or "")
+    return page if not page or page.endswith(".md") else page + ".md"
+
+
+def names_line(folder, item, piece):
+    """Whether the `replaces` or `remove` text `piece` of an item names a line of the wiki `folder`: 2 when it is all of
+    one, 1 when it is a part, 0 when it is in none."""
+    flat, w = " ".join(piece.split()), core.wiki
+    if not folder or not flat:
+        return 0
+    if item["target"] == "memory":
+        entries = [" ".join(e.split()) for e in w.memory_entries(folder)]
+        return 2 if flat in entries else int(any(flat in e for e in entries))
+    text = w.read(folder, page_file(item))["text"] or "" if item.get("page") else ""
+    marks = [page_line_holds(l, flat) for l in text.splitlines()[1:]]
+    return 2 if any(equal for _, equal in marks) else int(any(holds for holds, _ in marks) or piece in text)
+
+
+def reworded(folder, item, piece, text):
+    """The whole line that the line of `folder` which `piece` names would become with `text` in its place."""
+    if item["target"] == "memory":
+        return fragment_text(core.wiki, folder, "memory", piece, text)
+    body = core.wiki.read(folder, page_file(item))["text"] or ""
+    hits = [l for l in body.splitlines()[1:] if piece in l]
+    if len(hits) != 1:
+        return text
+    whole = _whole_line(body, piece, text)
+    if whole:
+        return whole[1]
+    mark = BULLET.match(hits[0])
+    bare = BULLET.sub("", hits[0])
+    return (mark.group(0) if mark else "") + bare.replace(piece, BULLET.sub("", text), 1) if piece in bare else text
+
+
+def not_in_team(folder, item, text):
+    """`text` without the lines that the team's wiki `folder` has already, "" when nothing is left to write: only the same
+    words count, as one that is merely close may say what differs on this machine."""
+    import team
+    known = dict((rel, set(prov.norm(l) for l in body.splitlines())) for rel, body in prov.texts(folder).items()
+                 if rel == "memory.md" or rel.startswith("pages/"))
+    everything = set().union(*known.values())
+    if item["target"] == "memory":
+        return "" if prov.norm(text) in everything else text
+    rel = "pages/" + page_file(item)
+    there = set(team.pieces(rel, core.wiki.read(folder, page_file(item))["text"]))
+    when = core.wiki.WHEN.match
+    rows = [p for p in team.pieces(rel, text) if not (
+        p in there if len(p) > 1 else prov.norm(p[0]) in known.get(rel, ()) and not when(p[0].strip()))]
+    lines = [l for p in rows for l in p]
+    new = [l for p in rows for l in p if l.strip() and not when(l.strip()) and (
+        len(p) > 1 or prov.norm(l) not in everything)]
+    return NL.join(lines) if new else ""
+
+
+def route(identity, item, cwd):
+    """Where an item of an extraction goes: (the wiki folder, the item as it goes there, why it is kept from the team).
+    Every item passes here: only what comes back with the team's folder is written there. `cwd`: the folder the session
+    worked in (session_folder). Folder None: nothing is written, as the team has it already (no reason), or as it would
+    take out a line of the team's. The reasons: "me", "folder", a kind of share.check, or "review"."""
+    target = item.get("target")
+    own = wiki_folder(identity, target)
+    link = core.team_link(identity) if identity and target in ("memory", "page") else None
+    if not link:
+        return own, item, None
+    import share
+    import team  # only for a linked identity
+    here = team.eligible(link, cwd)  # first: it drops the roots that are merged
+    item, there = dict(item), core.team_wiki(identity)
+    text = str(item.get("text") or "").strip()
+    removing = not text and bool(item.get("remove"))
+    if target == "memory":
+        text = " ".join(text.split())
+    elif not removing:
+        item["page"] = page_file({"page": item.get("page") or slug_page(text)})
+        core.wiki.check_name(item["page"])
+    piece = str(item["remove"]) if removing else item["replaces"] if isinstance(item.get("replaces"), str) else ""
+    mine, theirs = names_line(own, item, piece), names_line(there, item, piece)
+    if mine and mine >= theirs or removing and not theirs:
+        return own, item, None  # a removal that names no line fails there, as ever
+    if theirs and not removing:
+        text = reworded(there, item, piece, text)
+    ident = core.identities()[identity]
+    if item.get("scope") != "team":
+        why = "me"
+    elif not here:
+        why = "folder"
+    else:
+        found = None if removing else share.check(text)
+        if target == "page" and not removing and not found:
+            if not there or not os.path.isfile(core.wiki.page_path(there, item["page"])):
+                found = share.check(item["page"][:-3])  # a new page's name goes out too
+        why = found[0] if found else None if link.get("auto") is True and there and team.whole(ident) else "review"
+    if not why:
+        return there, item, None
+    if removing:
+        return None, item, why
+    item.pop("replaces", None)  # an own note changes no line of the team's
+    left = not_in_team(there, item, text) if there else text
+    return (own, dict(item, text=left), why) if left or not text else (None, dict(item, text=text), None)
+
+
+def hold_item(ident, item, why):
+    """Note in the team's held.json that the lines of `item` stayed on this machine."""
+    import team
+    text = str(item.get("text") or "")
+    for l in text.splitlines() if item["target"] == "page" else [text]:
+        if l.strip():
+            team.hold(ident, item_rel(item), l, why)
+
+
 def tracked(folder, info, fn, out=None):
     """`fn()` changes the wiki folder; the provenance records follow the lines it added and removed
     (`info` None: lines gone lose theirs, new ones get none). `out` gets `_key`: the first line added, and
@@ -974,17 +1139,18 @@ def wiki_folder(identity, target):
 ITEM_TARGETS = ("memory", "rules", "user", "page")
 
 
-def apply_item(identity, item, out=None, info=None):
-    """One item into the wiki. Returns the target written, or None when it was said already.
+def apply_item(identity, item, out=None, info=None, folder=None):
+    """One item into the wiki, or into the wiki `folder` (the one `route` gave). Returns the target written, or None when
+    it was said already.
     `out` (a dict claudentity owns) gets `_summary` for a page: the line learned.log shows for it, `_key`
     of the line's record, and `_rules_full` when a rule went to memory.md because rules.md is full.
     `info` is what the records say (prov.record)."""
-    folder = wiki_folder(identity, item.get("target"))
+    folder = folder or wiki_folder(identity, item.get("target"))
     newer = said_later(folder, item, (info or {}).get("said"))
     if newer:
         raise core.wiki.WikiError("it was said before the line it would replace (%s, said %s): the newer line stays"
                                   % (newer[0][:80], newer[1]))
-    return tracked(folder, info, lambda: _apply_item(identity, item, out), out)
+    return tracked(folder, info, lambda: _apply_item(folder, item, out), out)
 
 
 def said_later(folder, item, said):
@@ -1013,7 +1179,7 @@ def said_later(folder, item, said):
     return (line, when) if when and when > said else None
 
 
-def _apply_item(identity, item, out=None):
+def _apply_item(folder, item, out=None):
     w = core.wiki
     target = item.get("target")
     text = str(item.get("text") or "").strip()
@@ -1021,7 +1187,6 @@ def _apply_item(identity, item, out=None):
         text = " ".join(text.split())
     if target not in ITEM_TARGETS or not text:
         raise w.WikiError("an item with target %r and text %r" % (target, text[:40]))
-    folder = wiki_folder(identity, target)
     replaces = item.get("replaces") if isinstance(item.get("replaces"), str) and item.get("replaces") else None
     try:
         if target == "page":
@@ -1090,10 +1255,11 @@ def save_undo(ident, base, session, before, after, facts, meta=None, extra=None)
     """One record per extraction (or forget) that changed a wiki, by the id of its identity (`ident`; SHARED for the
     shared wiki): each file's text before and after, its path relative to that identity's wiki folder `base`
     (undo_rel), so `claudentity undo` puts it back exactly (or refuses when a file is not as the extraction left it).
-    `extra`: what forget_links took ("journal", "forgot"), and "forget" for a forget's record."""
+    `extra`: what forget_links took ("journal", "forgot"), "forget" for a forget's record, and "team": the change of the
+    team's wiki (team.change), which is undone line by line, as others change it too."""
     files = dict((undo_rel(p, base), {"before": before.get(p), "after": after.get(p)})
                  for p in set(before) | set(after) if before.get(p) != after.get(p))
-    if files:
+    if files or (extra or {}).get("team"):
         rec = {"time": core.wiki.stamp(), "identity": ident, "session": session, "files": files, "facts": facts}
         if meta:  # the sidecar's change by key: undo does not need the sidecar to be as it was left
             rec["meta"] = dict((undo_rel(folder, base), d) for folder, d in meta.items())
@@ -1256,8 +1422,21 @@ def lines_now(folders):
     return dict((f, dict(prov.lines(f))) for f in folders)
 
 
+def team_signer(entry):
+    """The git user name that goes on the team's forgotten list with what this extraction removes there, or None when it
+    removes nothing of a team's. Before the records lock: it runs git."""
+    items = [i for i in entry.get("items") or [] if isinstance(i, dict) and i.get("remove") and i.get("scope") == "team"]
+    name = core.identity_name(entry.get("identity")) if items else None
+    if not name or not core.team_wiki(name):
+        return None
+    import team  # only for a linked identity
+    meta = entry.get("meta") if isinstance(entry.get("meta"), dict) else {}
+    return team.user_name(session_folder(meta) or ".")
+
+
 def apply_entry(entry):
     use_lock()
+    by = team_signer(entry)
     with core.locked():
         ids = core.identities(strict=True)  # two folders with one id: the queue file waits until one is fixed
         known = set(ids)
@@ -1266,8 +1445,11 @@ def apply_entry(entry):
         before, facts = snapshot(identity), []
         folders = ([core.identity_wiki_path(identity)] if identity else []) + [core.shared_wiki()]
         lines_before = lines_now(folders)
+        there = core.team_wiki(identity) if identity else None  # its change is recorded line by line, not by `folders`
+        team_before = (prov.texts(there), core.wiki.load_meta(there)["lines"]) if there else None
         meta = entry.get("meta") if isinstance(entry.get("meta"), dict) else {}
         repo = prov.git_info(meta["cwd"]) if isinstance(meta.get("cwd"), str) and meta["cwd"] else None
+        cwd = session_folder(meta) if there else None
         agent = (basic.read_session(entry.get("session")) or {}).get("agent")
         removals, rules_full = 0, False
         labels, links = {}, {"journal": [], "forgot": [], "unforgot": []}  # the answer's own tags; what it took
@@ -1294,12 +1476,19 @@ def apply_entry(entry):
             if not identity and item.get("target") != "user":
                 note("dropped, no identity for session %s: %s" % (entry.get("session"), json.dumps(item, ensure_ascii=False)[:200]))
                 continue
-            extra = {}
+            extra, why = {}, None
             try:
+                folder, item, why = route(identity, item, cwd)
+                if folder is None:
+                    if removing:
+                        note("left alone, a line of the team's (%s): %s"
+                             % (why, json.dumps(item, ensure_ascii=False)[:200]))
+                    elif isinstance(item.get("tag"), str) and held_key(there, item):
+                        labels[item["tag"]] = key_tag(held_key(there, item))
+                    continue
                 if removing:
                     if item.get("target") not in ITEM_TARGETS:
                         raise core.wiki.WikiError("a removal with target %r" % item.get("target"))
-                    folder = wiki_folder(identity, item.get("target"))
                     newer = said_later(folder, dict(item, replaces=item["remove"]), (meta or {}).get("said"))
                     if newer:
                         raise core.wiki.WikiError("it was said before the line it would remove (%s, said %s)"
@@ -1307,12 +1496,23 @@ def apply_entry(entry):
                     gone = remove_item(folder, item, extra)
                     done = item["target"]
                     if isinstance(gone, str) and gone.strip():
-                        took = forget_links(ident, wiki_owner(ident, folder), item_rel(item), gone, extra.get("_gone"))
+                        if folder == there:
+                            extra["_gone"] = extra.get("_gone") or [prov.key(item_rel(item), gone)]
+                            took = forget_links(ident, team_owner(ident), item_rel(item), gone, extra["_gone"])
+                            took["forgot"][0][1].update(tag=key_tag(extra["_gone"][0]), by=by)
+                            set_forgotten([(owner, f, True) for owner, f in took["forgot"]])
+                        else:
+                            took = forget_links(ident, wiki_owner(ident, folder), item_rel(item), gone, extra.get("_gone"))
                         links["journal"] += took["journal"]
                         links["forgot"] += took["forgot"]
                 else:
-                    done = apply_item(identity, item, extra, item_info(entry, item, repo))
+                    done = apply_item(identity, item, extra, item_info(entry, item, repo),
+                                      **({"folder": there} if there and folder == there else {}))
+                    if done and why:
+                        hold_item(ident, item, why)
             except core.wiki.WikiError as e:
+                if why == "secret":  # no wiki takes it: the list says so, without the text
+                    hold_item(ident, item, why)
                 note("dropped for %s: %s: %s" % (who, first_line(e), json.dumps(item, ensure_ascii=False)[:200]))
                 continue
             except core.StateError:
@@ -1324,9 +1524,10 @@ def apply_entry(entry):
                 rules_full = True
             links["unforgot"] += extra.get("_unforgot") or []  # a forgotten line written again
             if done and not removing and item.get("unforgets") and not agent:  # the user taught a forgotten fact again
-                links["unforgot"] += unforget(unforget_tags(item["unforgets"]))
+                links["unforgot"] += unforget(unforget_tags(item["unforgets"]),
+                                              team_owner(ident) if folder == there else None)
             if not removing and isinstance(item.get("tag"), str):
-                held = extra.get("_key") if done else held_key(identity, item)  # a line the wiki held: its tag
+                held = extra.get("_key") if done else held_key(folder, item)  # a line the wiki held: its tag
                 if held:
                     labels[item["tag"]] = key_tag(held)
             if done:
@@ -1335,6 +1536,8 @@ def apply_entry(entry):
                     # by the identity's id: its rows stay its own under any name
                     row = {"time": core.wiki.stamp(), "identity": SHARED if who == SHARED else ident, "session": entry.get("session"), "target": done,
                            "text": " ".join(str(item.get("text") or "").split())}
+                    if folder == there:
+                        row["wiki"] = TEAM
                     if extra.get("_summary"):  # a page: one line, not its flattened body
                         row["text"] = extra["_summary"]
                     if extra.get("_line"):  # what `claudentity forget` matches
@@ -1359,6 +1562,12 @@ def apply_entry(entry):
                 continue
             if added or removed:
                 undo_meta[folder] = {"added": added, "removed": removed}
+        if there:
+            import team  # only for a linked identity
+            links["team"] = team.change(team_before[0], prov.texts(there), team_before[1],
+                                        core.wiki.load_meta(there)["lines"])
+            if links["team"]:
+                _changed[identity] = cwd
         save_undo(ident or SHARED, folders[0], session, before, snapshot(identity), facts, undo_meta, links)  # unbound: `undo --identity shared`
         write_journal(ident, entry, labels=labels)
         rec = basic.read_session(session) if session else None
@@ -2194,38 +2403,60 @@ def log_removed(ident, session, text, **taken):
 
 
 def cmd_undo(args):
-    """Put back what the identity's newest extraction wrote, when every file is still as it left it."""
+    """Put back what the identity's newest extraction wrote, when every file is still as it left it. A change of the team's
+    wiki goes line by line: what others did there since stays."""
     identity = pick_identity(args.identity)
     if not identity:
         return 1
+    code, shared = undo_newest(identity)
+    if shared:
+        basic.spawn_sync(identity, os.getcwd(), now=True)
+    return code
+
+
+def undo_newest(identity):
+    """cmd_undo's work: (the exit code, whether the team's wiki changed)."""
+    def refused(message):
+        return core.fail(message), False
     with core.locked():
         ident, base = record_id(identity), wiki_folder(identity, "memory")
         if ident is None:
-            return core.fail("no identity %s" % identity)
+            return refused("no identity %s" % identity)
         names = sorted(n for n in os.listdir(undo_dir()) if n.endswith(".json")) if os.path.isdir(undo_dir()) else []
         found = None
         for n in reversed(names):
             rec = core.user_json(os.path.join(undo_dir(), n))
             if not isinstance(rec.get("files"), dict):
                 # whose it was cannot be told: undoing an older one in its place would keep the newest change
-                return core.fail("the undo record %s is damaged: delete it (%s), then undo again"
-                                 % (n, os.path.join(undo_dir(), n)))
+                return refused("the undo record %s is damaged: delete it (%s), then undo again"
+                               % (n, os.path.join(undo_dir(), n)))
             if rec.get("identity") == ident:
                 found = (n, rec)
                 break
         if not found:
-            return core.fail("nothing to undo for identity %s" % identity)
+            return refused("nothing to undo for identity %s" % identity)
         n, rec = found
-        if rec.get("team"):
-            return core.fail("the newest change, at %s, is to the team's facts: claudentity cannot undo that yet. "
-                             "Nothing changed" % rec.get("time"))
         if rec.get("undone"):  # undo takes back the newest learning once: going on would reach an older one
-            return core.fail("the newest learning (at %s) is already undone; nothing newer to undo" % rec.get("time"))
+            return refused("the newest learning (at %s) is already undone; nothing newer to undo" % rec.get("time"))
         rec["files"] = dict((undo_abs(p, base), c) for p, c in rec["files"].items())
         rec["meta"] = dict((undo_abs(f, base), d) for f, d in (rec.get("meta") or {}).items())
+        there, left = None, []
+        if rec.get("team"):
+            there = core.team_wiki(identity)
+            if there:
+                import team  # only for a linked identity
+            if not there or not team.whole(ident):
+                return refused("cannot undo: the change at %s is to the team's facts too, and their copy is not whole "
+                               "on this machine. Nothing changed" % rec.get("time"))
+            now, (texts, taken, back, left) = prov.texts(there), team.undone(there, rec["team"], base)
+            if not texts and not rec["files"] and not any(rec.get(k) for k in ("journal", "forgot", "unforgot")):
+                return refused("cannot undo: changed since: %s" % ("; ".join(left) or "nothing of it is left"))
+            rec["files"].update((os.path.join(there, *rel.split("/")), {"before": text, "after": now.get(rel)})
+                                for rel, text in texts.items())
+            rec["meta"][there] = {"added": taken, "removed": back}
         moved = [p for p, c in sorted(rec["files"].items()) if core.wiki.read_text(p) != c["after"]]
         if moved:
-            return core.fail("cannot undo: changed since: %s" % ", ".join(os.path.basename(p) for p in moved))
+            return refused("cannot undo: changed since: %s" % ", ".join(os.path.basename(p) for p in moved))
         staged, done = {}, []
         try:
             for p, c in rec["files"].items():  # every text is written aside first: a failure here changes nothing
@@ -2256,13 +2487,15 @@ def cmd_undo(args):
                     os.remove(tmp)
                 except OSError:
                     pass
-            return core.fail("cannot undo, nothing changed: %s" % e)
+            return refused("cannot undo, nothing changed: %s" % e)
         use_lock()
         for folder, d in sorted((rec.get("meta") or {}).items()):  # by key: later changes to the sidecar stay
             try:
                 prov.revert(folder, d.get("added") or [], d.get("removed") or {})
             except (IOError, OSError, ValueError, AttributeError) as e:
                 note("undo: provenance of %s not put back: %s" % (folder, e))
+        if there:
+            core.wiki.rebuild_index(there)
         if rec.get("journal"):
             restore_journal_lines(rec["journal"])
         if rec.get("forgot"):
@@ -2275,13 +2508,20 @@ def cmd_undo(args):
         except (IOError, OSError) as e:
             note("undo: record %s not marked undone: %s" % (n, e))
         core.wiki.log(wiki_folder(identity, "memory"), "undo", "undid what was learned at %s (%d files)" % (rec["time"], len(rec["files"])))
-        log_removed(ident, rec.get("session"), "; ".join(rec.get("facts") or []) or "what was learned at " + rec["time"],
+        log_removed(ident, rec.get("session"),
+                    "; ".join(f for f in rec.get("facts") or [] if f not in left) or "what was learned at " + rec["time"],
                     undoes=[[wiki_owner(ident, folder), k] for folder, d in sorted(rec["meta"].items())
                             for k in d.get("added") or []],
                     restores=[[wiki_owner(ident, folder), k] for folder, d in sorted(rec["meta"].items())
                               for k in sorted(set(d.get("removed") or {}) - set(d.get("added") or []))])
-    print(json.dumps({"identity": identity, "undone": rec["time"], "files": len(rec["files"])}))
-    return 0
+    out = {"identity": identity, "undone": rec["time"], "files": len(rec["files"])}
+    if there:
+        out.update(team=True, left=left)
+    if left:
+        out["note"] = ("the lines in `left` stay as they are: somebody in the team changed them since, or they are in the "
+                       "user's own notes now")
+    print(json.dumps(out, ensure_ascii=False))
+    return 0, bool(there)
 
 
 def locate(identity, piece):
@@ -2512,10 +2752,13 @@ def forgotten_tags(ident=None):
     return set(f["tag"] for v in lists if isinstance(v, list) for f in v if isinstance(f, dict) and isinstance(f.get("tag"), str))
 
 
-def unforget(tags):
+def unforget(tags, team=None):
     """Lines written to a wiki again (the user taught them again) leave the forgotten list (a team's: team.merge takes
-    them off it). Returns [[owner, entry]] of the entries taken off, whole, for an undo record to put back."""
+    them off it; with `team`, a team_owner, they go at once: other words that bring a fact back have another tag).
+    Returns [[owner, entry]] of the entries taken off, whole, for an undo record to put back."""
     tags, data = set(tags), core.user_json(forgotten_path())
+    if team:
+        data[team] = forgotten(team)
     gone = [[owner, f] for owner, v in data.items() if isinstance(v, list)
             for f in v if isinstance(f, dict) and f.get("tag") in tags]
     if gone:
@@ -2568,12 +2811,12 @@ def forget_links(ident, owner, rel, gone, keys=(), tags=None):
     return {"journal": taken, "forgot": [[owner, fact]]}
 
 
-def held_key(identity, item):
-    """The key of the memory, rules or user entry equal to the item's text, or None."""
+def held_key(folder, item):
+    """The key of the memory, rules or user entry of the wiki `folder` equal to the item's text, or None."""
     if item.get("target") not in ("memory", "rules", "user"):
         return None
     text = " ".join(str(item.get("text") or "").split())
-    for e in core.wiki.memory_entries(wiki_folder(identity, item["target"]), item["target"]):
+    for e in core.wiki.memory_entries(folder, item["target"]):
         if " ".join(e.split()) == text:
             return prov.key(item_rel(item), e)
     return None
@@ -2629,27 +2872,37 @@ def cmd_forget(args):
     piece = " ".join((args.text or "").split())
     if not piece:
         return core.fail("forget what?")
-    w, by = core.wiki, None
+    by = None
     if identity != SHARED and core.team_wiki(identity):
         import team  # only for a linked identity
         by = team.user_name(".")  # before the lock: it runs git
+    code, shared = forget_line(identity, piece, by)
+    if shared:
+        basic.spawn_sync(identity, os.getcwd(), now=True)
+    return code
+
+
+def forget_line(identity, piece, by):
+    """cmd_forget's work on the line `piece` names: (the exit code, whether it was the team's and is gone)."""
+    w = core.wiki
     use_lock()
     with core.locked():
         ident = record_id(identity)
         if ident is None:
-            return core.fail("no identity %s" % identity)
+            return core.fail("no identity %s" % identity), False
         hit, problem = locate(identity, piece)
         if problem:
-            return core.fail(problem)
+            return core.fail(problem), False
         item, folder = hit
         if w.is_team(folder):
-            return forget_team_line(identity, ident, item, folder, piece, by)
+            code = forget_team_line(identity, ident, item, folder, piece, by)
+            return code, not code
         item, taken = dict(item, remove=piece), {}
         before, lines_before = snapshot(identity), prov.lines(folder)
         try:
             gone = remove_item(folder, item, taken)
         except w.WikiError as e:
-            return core.fail(first_line(e))
+            return core.fail(first_line(e)), False
         owner = wiki_owner(ident, folder)
         links = forget_links(ident, owner, item_rel(item), gone, taken.get("_gone"))
         log_removed(ident, None, gone, replaces=taken.get("_gone"), wiki=owner if owner != ident else None)
@@ -2659,7 +2912,11 @@ def cmd_forget(args):
         candidates = journal_candidates(ident, gone, everyone=owner == SHARED)
     print(json.dumps({"identity": identity, "removed": gone, "journal_removed": len(links["journal"]),
                       "candidates": candidates}, ensure_ascii=False))
-    return 0
+    return 0, False
+
+
+FORGET_NOTE = ("the fact is gone from the team's knowledge, not from its history: the text stays in the git history and in the "
+               "team's list of forgotten facts, where teammates can read it")
 
 
 def forget_team_line(identity, ident, item, folder, piece, by):
@@ -2673,6 +2930,7 @@ def forget_team_line(identity, ident, item, folder, piece, by):
     owner, rel, gone = team_owner(ident), got["where"], got["text"]
     fact = {"text": gone, "tag": key_tag(got["key"]), "rel": rel, "by": by}
     old = [f for f in forgotten(owner) if isinstance(f, dict) and f.get("tag") == fact["tag"]]
+    before = prov.texts(folder), core.wiki.load_meta(folder)["lines"]
     set_forgotten([(owner, fact, True)])
     try:
         remove_item(folder, dict(item, remove=piece))
@@ -2681,10 +2939,12 @@ def forget_team_line(identity, ident, item, folder, piece, by):
         return core.fail(first_line(e))
     links = forget_links(ident, owner, rel, gone, [got["key"]])
     log_removed(ident, None, gone, replaces=[got["key"]], wiki=TEAM)
+    import team  # only for a linked identity
     write_undo(ident, dict(links, time=core.wiki.stamp(), identity=ident, session=None, files={}, facts=[], forget=True,
-                           forgot=[[owner, fact]], team={"added": [], "removed": [[rel, gone, got["record"]]]}))
+                           forgot=[[owner, fact]], team=team.change(before[0], prov.texts(folder), before[1],
+                                                                    core.wiki.load_meta(folder)["lines"])))
     print(json.dumps({"identity": identity, "team": True, "removed": gone, "journal_removed": len(links["journal"]),
-                      "candidates": journal_candidates(ident, gone)}, ensure_ascii=False))
+                      "candidates": journal_candidates(ident, gone), "note": FORGET_NOTE}, ensure_ascii=False))
     return 0
 
 
@@ -2936,7 +3196,7 @@ def add_parser(sub):
     ex.add_argument("--session", required=True)
     ex.set_defaults(func=lambda args: cmd_extract(args))
     ap = ls.add_parser("apply", help="the curator: write the queued extractions into the wikis")
-    ap.set_defaults(func=lambda args: apply_queue())
+    ap.set_defaults(func=lambda args: cmd_apply())
     ls.add_parser("pause", help="learn nothing from any session until `claudentity learn resume`") \
         .set_defaults(func=lambda args: cmd_learn_set("pause", None))
     ls.add_parser("resume", help="learn again").set_defaults(func=lambda args: cmd_learn_set("resume", None))
