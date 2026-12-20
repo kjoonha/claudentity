@@ -655,91 +655,170 @@ def _merge_list(base, mine, theirs):
     return [x for x in theirs if x in have or x not in was] + [x for x in mine if x not in was and x not in there]
 
 
-def _merge_rows(base, mine, theirs):
-    """(the merged lines of three lists of lines, the lines of mine it leaves out), by `git merge-file`; where the
-    changes overlap, by _merge_hunk."""
-    there, sides, fence = set(), {"mine": mine, "base": base, "theirs": theirs}, None
-    for l in theirs:  # its lines outside code blocks: there a line that stands twice says nothing new
-        fence = _fence(fence, l)
-        if not fence:
-            there.add(l)
-    # longer than what any line starts with, so no line looks like one of git's marks
-    size = 7 + max([len(re.match(r"[<|=>]*", l).group()) for rows in sides.values() for l in rows] or [0])
-    tmp = tempfile.mkdtemp(prefix="claudentity-team-")
-    try:
-        for name, rows in sides.items():
-            with open(os.path.join(tmp, name), "wb") as f:
-                f.write("".join(l + "\n" for l in rows).encode("utf-8", "replace"))
-        p = _run(["merge-file", "-p", "-q", "--diff3", "--marker-size=%d" % size, "mine", "base", "theirs"], _env(), tmp)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    if not 0 <= p.returncode < 128:  # not a number of overlaps: git could not do it
-        return _merge_hunk(base, mine, theirs, there, None)
-    out, lost, hunk, part, fence = [], [], None, None, None
-    marks = dict((c * size, c) for c in "<|=>")
-    for l in p.stdout.decode("utf-8").split("\n")[:-1]:
-        mark = marks.get(l[:size])
-        if mark == "<":
-            hunk = {"<": [], "|": [], "=": []}
-        if mark == ">":
-            kept, left_out = _merge_hunk(hunk["|"], hunk["<"], hunk["="], there, fence)
-            for k in kept:
-                fence = _fence(fence, k)
-            out += kept
-            lost += left_out
-            part = None
-        elif mark:
-            part = hunk[mark]
-        elif part is None:
-            fence = _fence(fence, l)
-            out.append(l)
+# the line that starts a code block, and the one that ends it (of the same kind, as long or longer)
+FENCE = re.compile(r"\s*(?:[-*+]\s+)?(`{3,}(?=[^`]*$)|~{3,})")
+FENCE_END = re.compile(r"\s*(?:[-*+]\s+)?(`{3,}|~{3,})\s*$")
+
+
+def _units(rows):
+    """[(the blank lines before it, its lines)] of the units of a page's lines `rows`: a line, or a whole code block."""
+    out, blank, block, mark = [], [], [], None
+    for l in rows:
+        if mark:
+            block.append(l)
+            end = FENCE_END.match(l)
+            if end and end.group(1).startswith(mark):
+                out.append((blank, tuple(block)))
+                blank, mark = [], None
+        elif not l.strip():
+            blank.append(l)
         else:
-            part.append(l)
+            start = FENCE.match(l)
+            if start:
+                block, mark = [l], start.group(1)
+            else:
+                out.append((blank, (l,)))
+                blank = []
+    return out + [(blank, tuple(block))] if mark else out
+
+
+def _content(unit):
+    """The lines of a unit that say something: not a code block's blank lines, nor the marks around it."""
+    return [l for l in unit[1:] if l.strip() and not FENCE_END.match(l)] if FENCE.match(unit[0]) else list(unit)
+
+
+class _Side(object):
+    """One version of a page: {(unit, number): the blank lines before it}, in order, and how often each line of content
+    stands there. The numbers tell copies of a unit apart: a copy that stands in `base` too has the same one there."""
+
+    def __init__(self, rows, base=None):
+        units, self.count = _units(rows), {}
+        for _, unit in units:
+            for l in _content(unit):
+                self.count[l] = self.count.get(l, 0) + 1
+        self.row = [unit for _, unit in units]
+        numbers = _numbers(self.row, base.row if base else [])
+        self.units = dict(((unit, n), blank) for (blank, unit), n in zip(units, numbers))
+
+
+def _numbers(row, base):
+    """The number of each unit of `row` among its copies: that of its copy in `base`, or one no unit there has. With as
+    many copies on both sides they go by their order, else by what stands before and after them."""
+    def numbered(units):
+        seen, out = {}, []
+        for u in units:
+            out.append(seen.get(u, 0))
+            seen[u] = out[-1] + 1
+        return out, seen
+    (out, here), (theirs, there) = numbered(row), numbered(base)
+    open_here = [i for i, u in enumerate(row) if u in there and here[u] != there[u]]
+    open_there = [i for i, u in enumerate(base) if u in here and here[u] != there[u]]
+    for i in open_here:
+        out[i] = None
+
+    def around(units, i, before, after):
+        return (units[i], units[i - 1] if before and i else None, units[i + 1] if after and i + 1 < len(units) else None)
+    for how in ((True, True), (True, False), (False, True), (False, False)):
+        places = {}
+        for i in reversed(open_there):
+            places.setdefault(around(base, i, *how), []).append(i)
+        taken = set()
+        for i in open_here:
+            same = places.get(around(row, i, *how))
+            if same:
+                taken.add(same[-1])
+                out[i] = theirs[same.pop()]
+        open_here = [i for i in open_here if out[i] is None]
+        open_there = [i for i in open_there if i not in taken]
+    for i in open_here:  # more copies than the base has
+        out[i] = there[row[i]]
+        there[row[i]] += 1
+    return out
+
+
+def _taken_out(base, side, other):
+    """(the lines of the base that `other` has no more, those of them a new code block of `side` may not hold either: all but
+    the ones of code blocks `side` still has as they were, which stand in a new one once more)."""
+    gone = set(l for l in base.count if l not in other.count)
+    kept, plain = {}, set()
+    for key in base.units:
+        unit = key[0]
+        if len(unit) == 1:
+            plain.add(unit[0])
+        if key in side.units:
+            for l in _content(unit):
+                kept[l] = kept.get(l, 0) + 1
+    return gone, set(l for l in gone if l in plain or kept.get(l, 0) < base.count[l])
+
+
+def _merge_rows(base, mine, theirs):
+    """(the merged lines of three versions of a page, the lines of mine it leaves out). Theirs without what I took out, and
+    each thing I added after what it follows in mine; what both added at one place: theirs, then mine. Not by `git
+    merge-file`: that takes a line I moved for a new one, and so brings back what they took out. Here a line counts as
+    the same wherever it stands, and a code block goes or stays whole, so no mark is left without the other. Nothing of
+    the base that one side took out comes back with the other's changes. Left out is what I put in place of a line that
+    they changed or took out too. The time it takes grows with the lines only: others choose how many they are."""
+    if base == theirs or mine == theirs:
+        return mine, []
+    if base == mine:
+        return theirs, []
+    old = _Side(base)
+    my, their = _Side(mine, old), _Side(theirs, old)
+    order = list(old.units)
+    place = dict((key, i) for i, key in enumerate(order))
+    # theirs, without what I took out
+    _, inside = _taken_out(old, their, my)
+    gone = set(l for l in old.count if l not in my.count)
+    rows, kept = [], []  # kept: the units of theirs that stay
+    for (unit, n), blank in their.units.items():
+        key = unit, n
+        if key in place:
+            if key not in my.units:
+                unit = None
+            elif old.units[key] == blank:
+                blank = my.units[key]
+        elif len(unit) == 1 and unit[0] in gone:
+            unit = None
+        elif len(unit) > 1 and any(l in inside for l in _content(unit)):
+            unit = tuple(l for l in unit if l not in inside)
+            unit = unit if _content(unit) else None
+        rows.append(blank + list(unit) if unit else [])
+        kept.append(key)
+    # where in theirs a thing goes that follows the base's line `i` in mine
+    at = dict((key, j) for j, key in enumerate(kept))
+    last, after = [0] * (len(kept) + 1), {}  # last[j]: the end of what they added from j on
+    for j in range(len(kept), -1, -1):
+        last[j] = last[j + 1] if j < len(kept) and kept[j] not in place else j
+
+    def spot(i, near):  # near: the nearest line of the base up to there in mine that they still have
+        j = at[order[near]] + 1 if near >= 0 else 0
+        if near == i and i + 1 < len(order) and order[i + 1] not in at:
+            return j  # what they have there stands for the base's next line, which comes after this
+        return last[j]
+    both, i = set(), -1  # the base's lines that I kept and after which both sides took one out
+    for j, key in enumerate(order):
+        if key in my.units:
+            i = j
+        elif key not in at:
+            both.add(i)
+    gone, inside = _taken_out(old, my, their)
+    have, had, lost, i = set(u for u, _ in kept), set(u for u, _ in order), [], -1
+    near = -1
+    for (unit, n), blank in my.units.items():
+        if (unit, n) in place:
+            i = place[unit, n]
+            near = i if (unit, n) in at else near
+        elif unit in have:
+            continue  # it says nothing new
+        elif i in both or unit in had or any(l in (gone if len(unit) == 1 else inside) for l in _content(unit)):
+            lost += [l for l in unit if l.strip()]
+        else:
+            have.add(unit)
+            after.setdefault(spot(i, near), []).extend(blank + list(unit))
+    out = []
+    for j in range(len(rows) + 1):
+        out += after.get(j, []) + (rows[j] if j < len(rows) else [])
     return out, lost
-
-
-FENCE = re.compile(r"\s*(?:[-*+]\s+)?(?:(`{3,})[^`]*$|~{3,})")  # the line that starts or ends a code block
-
-
-def _fence(fence, line):
-    """The mark of the code block that is open after `line`, or None; `fence`: the one before it."""
-    m = FENCE.match(line)
-    if not m:
-        return fence
-    mark = "`" if m.group(1) else "~"
-    return mark if fence is None else None if fence == mark else fence
-
-
-def _edit(base, rows):
-    """(where, what went, what came) for the one stretch of `base` outside which `rows` is the same."""
-    most, at, end = min(len(base), len(rows)), 0, 0
-    while at < most and base[at] == rows[at]:
-        at += 1
-    while end < most - at and base[-1 - end] == rows[-1 - end]:
-        end += 1
-    return at, base[at:len(base) - end], rows[at:len(rows) - end]
-
-
-def _merge_hunk(base, mine, theirs, there, fence):
-    """_merge_rows for a place both sides changed. A line of the base that both changed is a conflict: theirs stays and what
-    I put there is left out. Else theirs and then what I added, without the lines their text has already (`there`, a set).
-    In a code block (`fence`: the hunk starts in one), or with one, no line may go or move by itself: both additions
-    stay whole, and where they cannot be told from changed lines it is a conflict."""
-    was, have, left = set(base), set(mine), set(theirs)
-    (at, went, added), (their_at, their_went, their_added) = _edit(base, mine), _edit(base, theirs)
-    if added == their_added:
-        added = []
-    elif added and (fence or any(FENCE.match(l) for l in base + mine + theirs)):
-        if not went and at in (0, len(base)):
-            return added + theirs if at < len(base) else theirs + added, []
-        if not their_went and their_at in (0, len(base)):
-            return their_added + mine if their_at < len(base) else mine + their_added, []
-        return theirs, [l for l in added if l.strip() and (l not in was or FENCE.match(l))]
-    added = [l for l in added if not l.strip() or l not in was and l not in there]
-    content = [l for l in added if l.strip()]
-    if content and any(l.strip() and l not in have and l not in left for l in base):
-        return theirs, content
-    return [l for l in theirs if l not in was or l in have] + (added if content else []), []
 
 
 def _merge_page(base, mine, theirs):
@@ -748,10 +827,11 @@ def _merge_page(base, mine, theirs):
         return theirs, []
     if theirs == base:
         return mine, []
-    if not mine or not theirs:  # one side took the page out: what I changed in it is left out
+    if not theirs:  # they took the page out: what I changed in it is left out
         known = set((base or "").split("\n"))
-        return theirs, [l for l in (mine or "").split("\n") if l.strip() and l not in known]
+        return None, [l for l in (mine or "").split("\n") if l.strip() and l not in known]
     (was, old), (head, rows), (their, there) = (_head(t) for t in (base, mine, theirs))
+    head = head if mine else was  # a page I took out: what they added since stays
     lost = [head] if head and head not in (was, their) and their != was else []
     rows, left_out = _merge_rows(old, rows, there)
     head = [h for h in [_three(was, head, their) if not lost else their] if h]

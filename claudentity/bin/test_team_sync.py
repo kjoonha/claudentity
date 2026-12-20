@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import random
 import subprocess
 import time
 import unittest
@@ -81,8 +82,8 @@ class TestMerge(unittest.TestCase):
         self.assertEqual(lost, [("x.md", ["- mine"])])
         got, lost = team.merge(page("one"), page("one", "mine"), f())  # deleted there, changed here
         self.assertEqual((got["pages"], lost), ({}, [("x.md", ["- mine"])]))
-        got, lost = team.merge(page("one"), f(), page("one", "theirs"))
-        self.assertEqual((got["pages"], lost), (page("one", "theirs")["pages"], []))
+        got, lost = team.merge(page("one"), f(), page("one", "theirs"))  # taken out here: what they added stays
+        self.assertEqual((got["pages"], lost), (page("theirs")["pages"], []))
         got, lost = team.merge(page("one"), page("1"), page())  # taken out there, reworded here
         self.assertEqual((got["pages"], lost), ({}, [("x.md", ["- 1"])]))
 
@@ -93,7 +94,7 @@ class TestMerge(unittest.TestCase):
                 (page("one"), page("one", "mine"), page("one", "theirs"), page("one", "theirs", "mine")),
                 (page("one"), page("one", "both", "mine"), page("one", "theirs", "both"), page("one", "theirs", "both", "mine")),
                 (page("one"), page("one", "mine"), page("1"), page("1", "mine")),  # beside a line only they changed
-                (page("one"), page("1"), page("one", "theirs"), page("theirs", "1")),  # ... or only I did
+                (page("one"), page("1"), page("one", "theirs"), page("1", "theirs")),  # ... or only I did
                 (page("one", "two"), page("one", "two", "mine"), page("one"), page("one", "mine")),  # they took one out
                 (f(), page("same", "mine"), page("same", "theirs"), page("same", "theirs", "mine"))):  # made on both sides
             got, lost = team.merge(base, mine, theirs)
@@ -115,24 +116,55 @@ class TestMerge(unittest.TestCase):
         for base, mine, theirs, left in (
                 (("- a",), ("- a", "", "Mine"), ("- a", "", "Theirs"), ("- a", "", "Theirs", "", "Mine")),
                 (("- a",), ("- a",) + make, ("- a",) + test, ("- a",) + test + make),
-                (("- a",), ("- a", "- b") + make, ("- a", "- b") + test, ("- a", "- b") + test + ("- b",) + make),
+                (("- a",), ("- a", "- b") + make, ("- a", "- b") + test, ("- a", "- b") + test + make),
                 (("- a",), ("- a", "cd app"), ("- a",) + make, ("- a",) + make + ("cd app",)),
                 (("- a",), ("- a",) + tilde, ("- a",) + make, ("- a",) + make + tilde),
                 (("- a",), ("- a",) + make, ("- b",), ("- b",) + make),  # beside a line only they changed
                 (("- a",), ("- b",), ("- a",) + make, ("- b",) + make),  # ... or only I did
                 (("- a",), make + ("- a",), ("- b",), make + ("- b",)),
-                (("- a",), ("- a", "- b", "", "```", "x", "```"), ("- a", "- b"), ("- a", "- b", "- b", "", "```", "x", "```")),
-                (block, block[:2] + ("run", "sleep 1", "```"), block[:2] + ("test", "sleep 1", "```"),
-                 block[:2] + ("test", "sleep 1", "run", "sleep 1", "```")),  # both inside one block
+                (("- a",), ("- a", "- b", "", "```", "x", "```"), ("- a", "- b"), ("- a", "- b", "", "```", "x", "```")),
                 ((), make, test, test + make)):
             got, lost = team.merge(page(*base), page(*mine), page(*theirs))
             self.assertEqual((got["pages"], lost), (page(*left)["pages"], []))
             self.assertEqual(team.merge(page(*theirs), got, got), (got, []))  # it settles
             self.assertEqual(team.merge(page(*theirs), page(*theirs), got), (got, []))
-        # a line they took out between my two additions does not come back with my block
+        # a line they took out between my two additions does not come back
         got, lost = team.merge(page("- a", "- gone"), page(*(("- a", "- b", "- gone") + make)), page("- c"))
-        self.assertEqual(got["pages"], page("- c")["pages"])
-        self.assertEqual(lost, [("x.md", ["- b"] + list(make))])
+        self.assertEqual((got["pages"], lost), (page(*(("- c", "- b") + make))["pages"], []))
+        # one block both changed is one line both changed: theirs stays, mine is left out whole
+        mine, theirs = block[:2] + ("run", "```"), block[:2] + ("test", "```")
+        got, lost = team.merge(page(*block), page(*mine), page(*theirs))
+        self.assertEqual((got["pages"], lost), (page(*theirs)["pages"], [("x.md", list(mine))]))
+
+    def merged(self, base, mine, theirs):
+        """(the page's lines, my lines left out) of the merge of three pages given as lines."""
+        got, lost = team.merge(*[f(pages={"x.md": "\n".join(("when: x",) + rows) + "\n"}) for rows in (base, mine, theirs)])
+        return tuple(got["pages"].get("x.md", "").split("\n")[1:-1]), [l for _, rows in lost for l in rows]
+
+    def test_a_line_one_side_took_out_never_comes_back(self):
+        base, gone, moved = ("- a", "- P", "- b", "- c"), ("- a", "- b", "- c"), ("- a", "- b", "- P")
+        self.assertEqual(self.merged(base, moved, gone), (("- a", "- b"), []))  # I moved it and took out another one
+        self.assertEqual(self.merged(base, gone, moved), (("- a", "- b"), []))
+        # in a code block it is the same line: mine is left out as a whole, theirs is without it
+        wrapped = ("- a", "- b", "```", "make", "- P", "```", "- c")
+        self.assertEqual(self.merged(base, wrapped, gone), (gone, ["```", "make", "- P", "```"]))
+        self.assertEqual(self.merged(base, gone, wrapped), (("- a", "- b", "```", "make", "```", "- c"), []))
+        # I took out the page, they went on with it
+        self.assertEqual(team.merge(f(pages={"x.md": "when: x\n- a\n- b\n"}), f(), f(pages={"x.md": "when: x\n- a\n- c\n"})),
+                         (f(pages={"x.md": "when: x\n- c\n"}), []))
+
+    def test_a_code_block_i_took_out_leaves_the_one_beside_it_whole(self):
+        old, new = ("```", "cd app", "", "old", "```"), ("```", "cd app", "", "make", "```")
+        for theirs, left in ((old + new, new), (new + old, new), (old + ("- b",) + new, ("- b",) + new)):
+            self.assertEqual(self.merged(("- a",) + old, ("- a",), ("- a",) + theirs), (("- a",) + left, []))
+            self.assertEqual(self.merged(("- a",) + old, ("- a",) + theirs, ("- a",)), (("- a",) + left, []))
+
+    def test_random_merges_keep_the_rules(self):
+        for seed in range(600):
+            pages = RandomPages(seed)
+            base = pages.page()
+            mine, theirs = pages.change(base), pages.change(base)
+            self.assertIsNone(wrong_merge(base, mine, theirs), (seed, base, mine, theirs))
 
     def test_a_when_line_changed_on_both_sides(self):
         def page(when, *lines):
@@ -159,7 +191,10 @@ class TestMerge(unittest.TestCase):
             rows = ["l%d" % i for i in range(n)]
             theirs = f(*rows, forgotten=[gone("l%d" % i, stamp(1)) for i in range(0, n, 2)])
             mine, new = f(*reversed(rows)), dict((key(r + " new"), {"was": key(r)}) for r in rows)
+            # pages where the same lines stand again and again
+            page = [l for i in range(n // 8) for l in ("- same", "", "- l%d" % i, "```", "make", "```", "- same", "- t%d" % (i % 9))]
             start = time.process_time()
+            team._merge_rows(page, page[3:] + ["- mine"], page[:-5:] + page[::-1])
             got = team.merge(f(), mine, theirs)[0]
             team._with_hidden(dict(got, memory=rows[1:]), theirs, {"memory.md": {0}})
             team._level(f(), mine, theirs)
@@ -210,6 +245,94 @@ class TestMerge(unittest.TestCase):
         other = f("b", "c", pages={"x.md": "when: x\n- one\n- two\n"}, forgotten=[gone("a", stamp(2))])
         once = team.merge(m, other, m)[0]
         self.assertEqual(team.merge(m, once, once)[0], once)
+
+
+class RandomPages(object):
+    """Pages and changes to them, from few lines, so that the same ones meet again."""
+    LINES = ["- a", "- b", "- c", "- d", "- e", "Text", "cd app", "make"]
+
+    def __init__(self, seed):
+        self.r, self.n = random.Random(seed), 0
+
+    def new(self):
+        """A line nobody has, or one of the few."""
+        self.n += 1
+        return "- new %d" % self.n if self.r.random() < 0.5 else self.r.choice(self.LINES)
+
+    def unit(self):
+        """A line, a blank one, or a code block."""
+        kind = self.r.random()
+        if kind < 0.6:
+            return [self.new()]
+        if kind < 0.75:
+            return [""]
+        mark = self.r.choice(["```", "```", "~~~"])
+        return [mark + self.r.choice(["", "sh"])] + [self.r.choice(["cd app", "make", "", self.new()])
+                                                     for _ in range(self.r.randint(1, 3))] + [mark]
+
+    def page(self):
+        return [self.unit() for _ in range(self.r.randint(0, 7))]
+
+    def change(self, page):
+        page = [list(u) for u in page]
+        for _ in range(self.r.randint(1, 4)):
+            at, what = self.r.randint(0, len(page)), self.r.random()
+            if what < 0.4 or at == len(page):
+                page.insert(at, self.unit())
+            elif what < 0.65:
+                del page[at]
+            elif what < 0.75:
+                page.insert(self.r.randint(0, len(page) - 1), page.pop(at))
+            elif what < 0.8 and len(page[at]) == 1 and page[at][0]:
+                page[at] = ["```"] + page[at] + ["```"]
+            elif len(page[at]) > 2:  # in a code block
+                i = self.r.randint(1, len(page[at]) - 2)
+                page[at][i:i + self.r.randint(0, 1)] = [self.new()]
+            else:
+                page[at] = [self.new()]
+        return page
+
+
+def wrong_merge(base, mine, theirs):
+    """What is wrong with the merge of three pages (lists of units), or None."""
+    def lines(page):
+        return [l for u in page for l in u]
+
+    def count(rows):
+        out = {}
+        for l in rows:
+            if l.strip() and l[:3] not in ("```", "~~~"):
+                out[l] = out.get(l, 0) + 1
+        return out
+
+    def text(rows):
+        return ("when: x\n" + "\n".join(rows)).rstrip("\n") + "\n"
+    rows = [lines(p) for p in (base, mine, theirs)]
+    got, lost = team.merge(*[f(pages={"x.md": text(r)}) for r in rows])
+    out = got["pages"].get("x.md", "when: x\n").rstrip("\n").split("\n")[1:]
+    left_out = [l for _, some in lost for l in some]
+    b, m, t, r = (count(x) for x in rows + [out])
+    plain = set(u[0] for u in base if len(u) == 1)
+    for who, here, there in (("they", m, t), ("I", t, m)):
+        for l in b:
+            # once more in a code block than the base had it: that one is new
+            if l in here and l not in there and r.get(l, 0) > (0 if l in plain else max(0, here[l] - b[l])):
+                return "%s took %r out and it is back" % (who, l)
+    for l in m:
+        if l not in b and l not in r and l not in left_out:
+            return "my %r is gone" % l
+    for l in t:
+        if l not in b and l not in r:
+            return "their %r is gone" % l
+    mark = None
+    for l in out:
+        if l[:3] in ("```", "~~~") and (mark is None or l == mark):
+            mark = l[:3] if mark is None else None
+    if mark:
+        return "a code block is open"
+    their = f(pages={"x.md": text(rows[2])})
+    if team.merge(their, got, their) != (got, []) or team.merge(their, got, got) != (got, []):
+        return "it does not settle"
 
 
 class TestTeamRecord(unittest.TestCase):
