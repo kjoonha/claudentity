@@ -688,14 +688,12 @@ def _content(unit):
 
 
 class _Side(object):
-    """One version of a page: {(unit, number): the blank lines before it}, in order, and how often each line of content
-    stands there. The numbers tell copies of a unit apart: a copy that stands in `base` too has the same one there."""
+    """One version of a page: {(unit, number): the blank lines before it}, in order, and the lines of content that
+    stand there. The numbers tell copies of a unit apart: a copy that stands in `base` too has the same one there."""
 
     def __init__(self, rows, base=None):
-        units, self.count = _units(rows), {}
-        for _, unit in units:
-            for l in _content(unit):
-                self.count[l] = self.count.get(l, 0) + 1
+        units = _units(rows)
+        self.lines = set(l for _, unit in units for l in _content(unit))
         self.row = [unit for _, unit in units]
         numbers = _numbers(self.row, base.row if base else [])
         self.units = dict(((unit, n), blank) for (blank, unit), n in zip(units, numbers))
@@ -736,28 +734,14 @@ def _numbers(row, base):
     return out
 
 
-def _taken_out(base, side, other):
-    """(the lines of the base that `other` has no more, those of them a new code block of `side` may not hold either: all but
-    the ones of code blocks `side` still has as they were, which stand in a new one once more)."""
-    gone = set(l for l in base.count if l not in other.count)
-    kept, plain = {}, set()
-    for key in base.units:
-        unit = key[0]
-        if len(unit) == 1:
-            plain.add(unit[0])
-        if key in side.units:
-            for l in _content(unit):
-                kept[l] = kept.get(l, 0) + 1
-    return gone, set(l for l in gone if l in plain or kept.get(l, 0) < base.count[l])
-
-
 def _merge_rows(base, mine, theirs):
     """(the merged lines of three versions of a page, the lines of mine it leaves out). Theirs without what I took out, and
     each thing I added after what it follows in mine; what both added at one place: theirs, then mine. Not by `git
     merge-file`: that takes a line I moved for a new one, and so brings back what they took out. Here a line counts as
-    the same wherever it stands, and a code block goes or stays whole, so no mark is left without the other. Nothing of
-    the base that one side took out comes back with the other's changes. Left out is what I put in place of a line that
-    they changed or took out too. The time it takes grows with the lines only: others choose how many they are."""
+    the same wherever it stands, and a code block is one thing: it stays, goes or is left out whole. A line of the base
+    that one side took out does not come back with the other's changes, except in a block that is new in theirs: that one
+    is on the branch already. Left out is what I put in place of a line that they changed or took out too, and a block of
+    mine with a line they took out. The time it takes grows with the lines only: others choose how many they are."""
     if base == theirs or mine == theirs:
         return mine, []
     if base == mine:
@@ -767,8 +751,7 @@ def _merge_rows(base, mine, theirs):
     order = list(old.units)
     place = dict((key, i) for i, key in enumerate(order))
     # theirs, without what I took out
-    _, inside = _taken_out(old, their, my)
-    gone = set(l for l in old.count if l not in my.count)
+    gone = old.lines - my.lines
     rows, kept = [], []  # kept: the units of theirs that stay
     for (unit, n), blank in their.units.items():
         key = unit, n
@@ -779,9 +762,6 @@ def _merge_rows(base, mine, theirs):
                 blank = my.units[key]
         elif len(unit) == 1 and unit[0] in gone:
             unit = None
-        elif len(unit) > 1 and any(l in inside for l in _content(unit)):
-            unit = tuple(l for l in unit if l not in inside)
-            unit = unit if _content(unit) else None
         rows.append(blank + list(unit) if unit else [])
         kept.append(key)
     # where in theirs a thing goes that follows the base's line `i` in mine
@@ -801,7 +781,7 @@ def _merge_rows(base, mine, theirs):
             i = j
         elif key not in at:
             both.add(i)
-    gone, inside = _taken_out(old, my, their)
+    gone = old.lines - their.lines
     have, had, lost, i = set(u for u, _ in kept), set(u for u, _ in order), [], -1
     near = -1
     for (unit, n), blank in my.units.items():
@@ -810,7 +790,7 @@ def _merge_rows(base, mine, theirs):
             near = i if (unit, n) in at else near
         elif unit in have:
             continue  # it says nothing new
-        elif i in both or unit in had or any(l in (gone if len(unit) == 1 else inside) for l in _content(unit)):
+        elif i in both or unit in had or any(l in gone for l in _content(unit)):
             lost += [l for l in unit if l.strip()]
         else:
             have.add(unit)
@@ -827,10 +807,11 @@ def _merge_page(base, mine, theirs):
         return theirs, []
     if theirs == base:
         return mine, []
-    if not theirs:  # they took the page out: what I changed in it is left out
-        known = set((base or "").split("\n"))
-        return None, [l for l in (mine or "").split("\n") if l.strip() and l not in known]
     (was, old), (head, rows), (their, there) = (_head(t) for t in (base, mine, theirs))
+    if not theirs:  # they took the page out: what I changed in it is left out
+        known = set(unit for _, unit in _units(old))
+        new = [l for _, unit in _units(rows) if unit not in known for l in unit if l.strip()]
+        return None, ([head] if head and head != was else []) + new
     head = head if mine else was  # a page I took out: what they added since stays
     lost = [head] if head and head not in (was, their) and their != was else []
     rows, left_out = _merge_rows(old, rows, there)

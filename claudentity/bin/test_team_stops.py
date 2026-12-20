@@ -65,6 +65,25 @@ class TestPushedBack(TwoHomes):
         self.assertNotIn("P purged", self.everything())
         self.sync(held=0, pushed=0, pulled=0)
 
+    def test_a_code_block_stays_whole_between_two_machines(self):
+        old, new = "```\ncd build\nmake\n```\n", "```\ncd build\nrm -rf *\n```\n"
+        self.teach("when: x\n- a\n" + old, page="x.md")
+        self.sync()
+        self.push_files({"pages/x.md": ("when: x\n- a\n" + new).encode()})
+        wiki._write(wiki.page_path(self.wiki, "x.md"), "when: x\n- mine\n- a\n")  # I took the block out, they edited it
+        self.sync(held=0, pushed=1)
+        self.assertEqual(self.page("x.md"), "when: x\n- mine\n- a\n" + new)
+        self.sync(held=0, pushed=0, pulled=0)
+        self.push_files({"pages/x.md": b"when: x\n- mine\n- a\n"}, keep=False)  # they took it out, I have a second one
+        wiki._write(wiki.page_path(self.wiki, "x.md"), "when: x\n- mine\n- a\n" + new + old)
+        self.sync(held=4, pushed=0)
+        self.assertEqual(self.page("x.md"), "when: x\n- mine\n- a\n")
+        self.assertEqual(self.page("x.md", self.own), "when: x\n" + old)
+        self.assertEqual([(h["text"], h["why"]) for h in self.state("held.json")],  # a line that stands twice is there once
+                         [(l, "conflict") for l in ("cd build", "make", "```")])
+        self.assertNotIn("cd build", self.everything())
+        self.sync(held=0, pushed=0, pulled=0)
+
     def test_removed_after_an_error(self):
         self.received_and_gone()
         real = wiki._write

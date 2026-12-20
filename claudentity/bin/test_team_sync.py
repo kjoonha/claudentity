@@ -145,19 +145,35 @@ class TestMerge(unittest.TestCase):
         base, gone, moved = ("- a", "- P", "- b", "- c"), ("- a", "- b", "- c"), ("- a", "- b", "- P")
         self.assertEqual(self.merged(base, moved, gone), (("- a", "- b"), []))  # I moved it and took out another one
         self.assertEqual(self.merged(base, gone, moved), (("- a", "- b"), []))
-        # in a code block it is the same line: mine is left out as a whole, theirs is without it
+        # in a code block it is the same line: mine is left out as a whole. Theirs stays whole: it is on the branch already
         wrapped = ("- a", "- b", "```", "make", "- P", "```", "- c")
         self.assertEqual(self.merged(base, wrapped, gone), (gone, ["```", "make", "- P", "```"]))
-        self.assertEqual(self.merged(base, gone, wrapped), (("- a", "- b", "```", "make", "```", "- c"), []))
+        self.assertEqual(self.merged(base, gone, wrapped), (wrapped, []))
         # I took out the page, they went on with it
         self.assertEqual(team.merge(f(pages={"x.md": "when: x\n- a\n- b\n"}), f(), f(pages={"x.md": "when: x\n- a\n- c\n"})),
                          (f(pages={"x.md": "when: x\n- c\n"}), []))
 
+    def test_a_code_block_is_kept_held_or_taken_out_whole(self):
+        old, new = ("```", "cd build", "make", "```"), ("```", "cd build", "rm -rf *", "```")
+        a = ("- a",)
+        self.assertEqual(self.merged(a + old, a, a + new), (a + new, []))  # I took it out, they edited it
+        self.assertEqual(self.merged(a + old, a, a + old + new), (a + new, []))
+        self.assertEqual(self.merged(a + old, a + new, a), (a, list(new)))  # they took it out, I edited it
+        self.assertEqual(self.merged(a + old, a + old + new, a), (a, list(new)))  # my old one is as it was
+        self.assertEqual(self.merged(a + old, a + old + ("cd build",), a), (a, ["cd build"]))
+        # they took out the whole page: what is new in mine is held, a block as a whole
+        self.assertEqual(team.merge(f(pages={"x.md": "when: x\n- a\n```\ncd build\nmake\n```\n"}),
+                                    f(pages={"x.md": "when: x\n- a\n```\ncd build\nrm -rf *\n```\n"}), f()),
+                         (f(), [("x.md", list(new))]))
+
     def test_a_code_block_i_took_out_leaves_the_one_beside_it_whole(self):
         old, new = ("```", "cd app", "", "old", "```"), ("```", "cd app", "", "make", "```")
-        for theirs, left in ((old + new, new), (new + old, new), (old + ("- b",) + new, ("- b",) + new)):
-            self.assertEqual(self.merged(("- a",) + old, ("- a",), ("- a",) + theirs), (("- a",) + left, []))
-            self.assertEqual(self.merged(("- a",) + old, ("- a",) + theirs, ("- a",)), (("- a",) + left, []))
+        for theirs, left in ((old + new, ()), (new + old, ()), (old + ("- b",) + new, ("- b",))):
+            whole = ("- a",) + (left + new)
+            self.assertEqual(self.merged(("- a",) + old, ("- a",), ("- a",) + theirs), (whole, []))
+            # the same by me: "cd app" is a line they took out
+            self.assertEqual(self.merged(("- a",) + old, ("- a",) + theirs, ("- a",)),
+                             (("- a",) + left, [l for l in new if l]))
 
     def test_random_merges_keep_the_rules(self):
         for seed in range(600):
@@ -298,39 +314,47 @@ def wrong_merge(base, mine, theirs):
     def lines(page):
         return [l for u in page for l in u]
 
-    def count(rows):
-        out = {}
-        for l in rows:
-            if l.strip() and l[:3] not in ("```", "~~~"):
-                out[l] = out.get(l, 0) + 1
-        return out
+    def said(rows):
+        return set(l for l in rows if l.strip() and l[:3] not in ("```", "~~~"))
 
-    def text(rows):
-        return ("when: x\n" + "\n".join(rows)).rstrip("\n") + "\n"
-    rows = [lines(p) for p in (base, mine, theirs)]
-    got, lost = team.merge(*[f(pages={"x.md": text(r)}) for r in rows])
-    out = got["pages"].get("x.md", "when: x\n").rstrip("\n").split("\n")[1:]
-    left_out = [l for _, some in lost for l in some]
-    b, m, t, r = (count(x) for x in rows + [out])
-    plain = set(u[0] for u in base if len(u) == 1)
-    for who, here, there in (("they", m, t), ("I", t, m)):
-        for l in b:
-            # once more in a code block than the base had it: that one is new
-            if l in here and l not in there and r.get(l, 0) > (0 if l in plain else max(0, here[l] - b[l])):
-                return "%s took %r out and it is back" % (who, l)
-    for l in m:
-        if l not in b and l not in r and l not in left_out:
-            return "my %r is gone" % l
-    for l in t:
-        if l not in b and l not in r:
-            return "their %r is gone" % l
-    mark = None
-    for l in out:
-        if l[:3] in ("```", "~~~") and (mark is None or l == mark):
-            mark = l[:3] if mark is None else None
+    def facts(page):  # a page without a line is none
+        return f(pages={"x.md": ("when: x\n" + "\n".join(lines(page))).rstrip("\n") + "\n"} if page else {})
+
+    def blocks(page):
+        return [u for u in page if len(u) > 1]
+    got, lost = team.merge(*[facts(p) for p in (base, mine, theirs)])
+    out, mark = [], None
+    for l in got["pages"].get("x.md", "when: x\n").rstrip("\n").split("\n")[1:]:
+        if mark:
+            out[-1].append(l)
+            mark = None if l == mark else mark
+        else:
+            out.append([l])
+            mark = l[:3] if l[:3] in ("```", "~~~") else None
     if mark:
         return "a code block is open"
-    their = f(pages={"x.md": text(rows[2])})
+    left_out = [l for _, some in lost for l in some]
+    b, m, t, r = (said(lines(p)) for p in (base, mine, theirs, out))
+    for l in r:
+        if l in b and l not in t:
+            return "they took %r out and it is back" % l
+        if l in b and l not in m and [l] in out:
+            return "I took %r out and it is back" % l
+    for u in blocks(out):
+        if u not in base + mine + theirs:
+            return "the block %r is nobody's" % u
+    for u in blocks(theirs):
+        if u not in base and u not in out:
+            return "their block %r is gone" % u
+    for u in blocks(mine):
+        held = [l for l in u if l.strip()]
+        if u not in base and u not in out and not any(left_out[i:i + len(held)] == held for i in range(len(left_out))):
+            return "my block %r is gone" % u
+    if m - b - r - set(left_out):
+        return "my %r is gone" % (m - b - r - set(left_out))
+    if t - b - r:
+        return "their %r is gone" % (t - b - r)
+    their = facts(theirs)
     if team.merge(their, got, their) != (got, []) or team.merge(their, got, got) != (got, []):
         return "it does not settle"
 
