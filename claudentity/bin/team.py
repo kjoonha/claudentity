@@ -1301,18 +1301,25 @@ def _screen_page(rows, added, why):
     return why
 
 
+_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+_HASH = re.compile(r"[0-9a-f]{7,64}")  # of a commit or a file
+_SHAPES = {"source": re.compile("|".join(prov.SOURCES)), "evidence": re.compile("|".join(prov.EVIDENCE)),
+           "learned": _TIME, "said": _TIME, "was": LINE_KEY}  # what these fields of a record may say
+
+
 def _screen_record(record, env):
-    """`record` without the paths, symbols and names in it that fail the check (`by` is who shares it: not checked)."""
+    """`record` without the paths, symbols and names in it that fail the check, and without the fields that are not what
+    claudentity writes there (`by` is who shares it: not checked)."""
     def ok(text):
         return not share.check(text, env)
-    out = dict(record)
+    out = dict((k, v) for k, v in record.items() if k not in _SHAPES or _SHAPES[k].fullmatch(v))
     if "repo" in out:
-        out["repo"] = dict((k, v) for k, v in out["repo"].items() if k == "slug" and not wiki.secret_problem(v) or ok(v))
+        out["repo"] = dict((k, v) for k, v in out["repo"].items() if (
+            _HASH.fullmatch(v) if k == "commit" else k == "slug" and not wiki.secret_problem(v) or ok(v)))
     if "files" in out:
-        out["files"] = [dict(x, symbols=[s for s in x.get("symbols") or [] if ok(s)]) for x in out["files"]
+        out["files"] = [dict(((k, v) for k, v in x.items() if k != "sha1" or _HASH.fullmatch(v)),
+                             symbols=[s for s in x.get("symbols") or [] if ok(s)]) for x in out["files"]
                         if ok(x["path"]) and not prov.OUTSIDE.search(x["path"])]
-    if not LINE_KEY.fullmatch(out.get("was") or ""):
-        out.pop("was", None)
     return out
 
 

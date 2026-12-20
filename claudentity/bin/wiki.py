@@ -168,25 +168,51 @@ _ENV_NAME = (r"(?:_PASSWORD|_PWD|_PASS|_TOKEN|_SECRET|_SECRET_KEY|_API_KEY|_ACCE
 _ANY_NAME = (r"(?:[_-](?:password|pwd|pass|token|secret(?:[_-]?key)?|api[_-]?key|private[_-]?key|access[_-]?key)|"
              r"(?-i:(?<=[a-z0-9])(?:Password|Pwd|Pass|Token|Secret|ApiKey|SecretKey|PrivateKey|AccessKey))|" + LB +
              r"(?:passwd|token|secret|private[_-]?key|api[ _-]?key|apikey))")
+# tokens of other services that start with letters of their own (the kinds gitleaks and detect-secrets know)
+SERVICE_TOKENS = (
+    r"AGE-SECRET-KEY-1[0-9A-Z]{50,}", r"LTAI[A-Za-z0-9]{16,}", r"AKCp[A-Za-z0-9]{60,}", r"AT[AC]TT3[A-Za-z0-9_=-]{40,}",
+    r"CLOJARS_[A-Za-z0-9]{40,}", r"dapi[0-9a-f]{32}", r"do[opr]_v1_[0-9a-f]{40,}", r"dckr_[po]at_[A-Za-z0-9_-]{20,}",
+    r"dp\.(?:pt|st|ct|sa|scim|audit)\.[A-Za-z0-9._-]{40,}", r"duffel_(?:live|test)_[A-Za-z0-9_=-]{40,}",
+    r"dt0[a-z][0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{60,}", r"EZ[AT]K[A-Za-z0-9]{50,}", r"FLWSECK(?:_TEST)?-[A-Za-z0-9]{12,}",
+    r"f(?:o1|m[12][ar]?)_[A-Za-z0-9_+/-]{40,}", r"fio-u-[A-Za-z0-9_=-]{40,}", r"GOCSPX-[A-Za-z0-9_-]{20,}",
+    r"gl(?:sa|c)_[A-Za-z0-9+/_=]{32,}", r"pat\.[A-Za-z0-9_-]{22}\.[0-9a-f]{24}\.[A-Za-z0-9]{20}", r"HRKU-[A-Za-z0-9_-]{30,}",
+    r"ico-[A-Za-z0-9]{32}", r"lin_(?:api|oauth)_[A-Za-z0-9]{32,}", r"[0-9a-f]{32}-us[0-9]{1,2}", r"key-[0-9a-f]{32}",
+    r"NR(?:AK|JS|II)-[A-Za-z0-9_-]{19,}", r"ntn_[A-Za-z0-9]{40,}", r"sha256~[A-Za-z0-9_-]{43}", r"p8e-[a-z0-9]{32}",
+    r"pplx-[A-Za-z0-9]{40,}", r"pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_=.-]{32,}", r"PMAK-[0-9a-f]{24}-[0-9a-f]{34}",
+    r"pnu_[a-z0-9]{36}", r"pul-[0-9a-f]{40}", r"rdme_[a-z0-9]{60,}", r"rubygems_[0-9a-f]{48}", r"tk-us-[A-Za-z0-9_-]{48}",
+    r"xkeysib-[0-9a-f]{60,}[A-Za-z0-9-]*", r"sntry[su]_[A-Za-z0-9+/=_-]{60,}", r"shippo_(?:live|test)_[0-9a-f]{40}",
+    r"shp(?:at|ca|pa|ss)_[0-9a-fA-F]{32}", r"xapp-[0-9]-[A-Z0-9]+-[0-9]+-[a-z0-9]{20,}", r"sq0(?:atp|csp)-[A-Za-z0-9_-]{22,}",
+    r"[0-9]{8,10}:AA[A-Za-z0-9_-]{32,}", r"[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,}", r"SK[0-9a-fA-F]{32}",
+    r"tfp_[A-Za-z0-9_=.-]{40,}", r"hv[sbr]\.[A-Za-z0-9_-]{24,}", r"ops_eyJ[A-Za-z0-9+/_=-]{50,}",
+    r"[A-Za-z0-9_~.]{3}[0-9]Q~[A-Za-z0-9_~.-]{31,}", r"[MNO](?=[A-Za-z_-]{0,25}[0-9])[A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}")
 SECRET_VALUES = [
     (re.compile(LB + r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "a GitHub token"),
     (re.compile(LB + r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"), "an API key (sk-...)"),
-    (re.compile(LB + r"(?:sk|rk)_live_[A-Za-z0-9]{16,}"), "a Stripe key"),
+    (re.compile(LB + r"(?:sk|rk)_(?:live|test|prod)_[A-Za-z0-9]{16,}"), "a Stripe key"),
     (re.compile(LB + r"whsec_[A-Za-z0-9]{24,}"), "a Stripe webhook secret"),
-    (re.compile(LB + r"(?:AKIA|ASIA)[0-9A-Z]{16}" + RB), "an AWS access key"),
+    (re.compile(LB + r"(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}" + RB), "an AWS access key"),
     (re.compile(LB + r"AIza[0-9A-Za-z_-]{35}" + RB), "a Google API key"),
     (re.compile(LB + r"ya29\.[A-Za-z0-9_-]{20,}"), "a Google OAuth token"),
-    (re.compile(LB + r"xox[abprs]-[A-Za-z0-9-]{10,}"), "a Slack token"),
+    (re.compile(LB + r"xox[abeoprs]-[A-Za-z0-9-]{10,}"), "a Slack token"),
     (re.compile(r"https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{16,}"), "a Slack webhook"),
     (re.compile(r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]{20,}"),
      "a Discord webhook"),
-    (re.compile(LB + r"glpat-[A-Za-z0-9_-]{20,}"), "a GitLab token"),
+    (re.compile(LB + r"gl(?:pat|rt|dt|cbt|ptt|ft|soat|agent|imt|oas)-[A-Za-z0-9_-]{20,}"), "a GitLab token"),
     (re.compile(LB + r"npm_[A-Za-z0-9]{36}" + RB), "an npm token"),
     (re.compile(LB + r"hf_[A-Za-z0-9]{30,}"), "a Hugging Face token"),
     (re.compile(LB + r"SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"), "a SendGrid key"),
     (re.compile(LB + r"pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{40,}"), "a PyPI token"),
     (re.compile(LB + r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"), "a JSON web token"),
-    (re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"), "a private key"),
+    (re.compile(LB + "(?:" + "|".join(SERVICE_TOKENS) + ")"), "a service's token"),
+    (re.compile(r"https://[a-z0-9-]{1,60}\.webhook\.office\.com/webhookb2/[A-Za-z0-9@/_-]{20,}"), "a Teams webhook"),
+    (re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----"), "a private key"),
+    # user:password for curl, unless the password is a placeholder
+    (re.compile(r"\bcurl\s(?:[^\n]{0,200}?\s)?(?:-[a-zA-Z]{0,9}u\s*|--user[ =]\s*)[\"']?[^\s\"':$<{]{1,100}:(?![$<*%{])[^\s\"']{3,}"),
+     "a password for curl"),
+    (re.compile(LB + r"machine\s+\S{1,200}\s+login\s+\S{1,100}\s+password\s+(?![$<*%{])\S{3,}"), "a password of a .netrc"),
+    (re.compile(r"\"auth\"\s*:\s*\"[A-Za-z0-9+/]{16,}={0,2}\""), "a registry's credential"),
+    (re.compile(LB + r"AccountKey=[A-Za-z0-9+/]{40,}"), "an Azure storage key"),
+    (re.compile(r"[?&]sig=[A-Za-z0-9%+/_-]{30,}"), "a signed URL"),
     # user:password@ in a URL, unless the password is a placeholder ($VAR, ${VAR}, <password>, ***, %s); a scheme
     # is 32 characters at most, which keeps a long `a.b.a.b...` linear and still finds `-postgres://` in a diff
     (re.compile(LB + r"[a-z][a-z0-9+.-]{0,31}://[^\s/:@]+:(?![$<*%{]|password@|pass@|secret@)[^\s/@]{3,}@", re.I),
@@ -300,6 +326,9 @@ def stamp(now=None):
 
 
 def log(wiki, label, note, now=None):
+    """A line in the wiki's log.md. It quotes lines that go, also one a person wrote a secret into: that is blanked."""
+    for pattern, _ in SECRET_VALUES:
+        note = pattern.sub("[secret]", note)
     line = "%s %s: %s\n" % (stamp(now), label, " ".join(note.split()))
     if not os.path.isdir(wiki):
         os.makedirs(wiki)

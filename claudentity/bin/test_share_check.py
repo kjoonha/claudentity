@@ -1,9 +1,12 @@
 """What leaves the machine: the secret forms and the check every outgoing text passes."""
+import hashlib
+import string
 import time
 import unittest
 
 import learn
 import share
+import team
 import wiki
 
 ENV = {"home": "C:/Users/kim", "user": "kim", "host": "KIM-PC"}
@@ -154,6 +157,222 @@ class TestWidenedForms(unittest.TestCase):
             wiki.secret_problem(chunk)
             share.check(chunk, ENV)
             self.assertLess(time.time() - started, 10, chunk[:12])
+
+
+# ---------------------------------------------------------------- planted secrets, for test_leak too
+
+# The kinds of secret are those the rules of gitleaks (MIT) and detect-secrets (Apache-2.0) cover. The values are our own:
+# nothing is copied from their test data. Each is put together here from a prefix and a made-up rest, so that no
+# finished token stands in this file.
+LETTERS = string.ascii_letters + string.digits
+LOWER = string.ascii_lowercase + string.digits
+UPPER = string.ascii_uppercase + string.digits
+HEX_DIGITS = "0123456789abcdef"
+
+
+def made(kind, length, alphabet=LETTERS):
+    """`length` characters that look random, the same at every run and others for every `kind`."""
+    out, i = "", 0
+    while len(out) < length:
+        out += "".join(alphabet[b % len(alphabet)] for b in hashlib.sha256(("%s %d" % (kind, i)).encode()).digest())
+        i += 1
+    return out[:length]
+
+
+def token(kind, prefix, length, alphabet=LETTERS, end=""):
+    return kind, prefix + made(kind, length, alphabet) + end
+
+
+# {kind: a value that is known by its form alone}
+TOKENS = dict([
+    token("adobe client secret", "p8e-", 32, LOWER),
+    token("age key", "AGE-SECRET-KEY-" + "1", 58, "QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L"),
+    token("alibaba access key", "LTAI" + "5t", 18),
+    token("anthropic key", "sk-" + "ant-api03-", 93, LETTERS, "AA"),
+    token("artifactory key", "AKC" + "p", 69),
+    token("atlassian token", "ATATT" + "3", 186),
+    token("aws access key", "AKI" + "A", 16, string.ascii_uppercase + "234567"),
+    token("aws session key id", "ASI" + "A", 16, string.ascii_uppercase + "234567"),
+    token("clojars token", "CLOJARS" + "_", 60, LOWER),
+    token("databricks token", "dap" + "i", 32, HEX_DIGITS),
+    token("digitalocean token", "dop_" + "v1_", 64, HEX_DIGITS),
+    token("docker token", "dckr_" + "pat_", 27),
+    token("doppler token", "dp.pt" + ".", 43),
+    token("duffel token", "duffel_" + "live_", 43),
+    ("dynatrace token", "dt0c01" + "." + made("dynatrace", 24, UPPER) + "." + made("dynatrace 2", 64, UPPER)),
+    token("easypost key", "EZA" + "K", 54),
+    token("flutterwave key", "FLWSECK_" + "TEST-", 32, HEX_DIGITS, "-X"),
+    token("fly.io token", "fo1" + "_", 43),
+    token("frame.io token", "fio-" + "u-", 64),
+    token("github token", "gh" + "p_", 36),
+    token("github fine-grained token", "github_" + "pat_", 82),
+    token("gitlab token", "gl" + "pat-", 20),
+    token("gitlab runner token", "gl" + "rt-", 20),
+    token("google api key", "AIz" + "a", 35),
+    token("google oauth token", "ya2" + "9.", 60),
+    token("google client secret", "GOC" + "SPX-", 28),
+    token("grafana token", "gls" + "a_", 32, LETTERS, "_" + made("grafana end", 8, HEX_DIGITS)),
+    token("grafana cloud token", "gl" + "c_", 60),
+    ("harness token", "pat" + "." + made("harness", 22) + "." + made("harness 2", 24, HEX_DIGITS) + "." + made("harness 3", 20)),
+    token("heroku key", "HRKU" + "-AA", 58),
+    token("hugging face token", "h" + "f_", 34, string.ascii_letters),
+    token("infracost key", "ico" + "-", 32),
+    ("json web token", "ey" + "J" + made("jwt", 30) + ".ey" + "J" + made("jwt 2", 60) + "." + made("jwt 3", 43)),
+    token("linear key", "lin_" + "api_", 40),
+    token("mailchimp key", "", 32, HEX_DIGITS, "-us" + "12"),
+    token("mailgun key", "key" + "-", 32, HEX_DIGITS),
+    token("new relic key", "NRA" + "K-", 27, UPPER),
+    token("notion token", "nt" + "n_", 46),
+    token("npm token", "np" + "m_", 36),
+    token("openai key", "sk-" + "proj-", 74),
+    token("openshift token", "sha256" + "~", 43),
+    token("perplexity key", "pp" + "lx-", 48),
+    token("planetscale token", "pscale_" + "tkn_", 43),
+    ("postman key", "PMA" + "K-" + made("postman", 24, HEX_DIGITS) + "-" + made("postman 2", 34, HEX_DIGITS)),
+    token("prefect key", "pn" + "u_", 36, LOWER),
+    token("pulumi token", "pu" + "l-", 40, HEX_DIGITS),
+    token("pypi token", "pypi-" + "AgEIcHlwaS5vcmc", 70),
+    token("readme key", "rd" + "me_", 70, LOWER),
+    token("rubygems key", "rubygems" + "_", 48, HEX_DIGITS),
+    token("scalingo token", "tk-" + "us-", 48),
+    ("sendgrid key", "S" + "G." + made("sendgrid", 22) + "." + made("sendgrid 2", 43)),
+    token("sendinblue key", "xkeysib" + "-", 64, HEX_DIGITS, "-" + made("sendinblue 2", 16)),
+    token("sentry token", "sntry" + "u_", 64, HEX_DIGITS),
+    token("shippo token", "shippo_" + "live_", 40, HEX_DIGITS),
+    token("shopify token", "shp" + "at_", 32, HEX_DIGITS),
+    token("slack bot token", "xox" + "b-", 12, string.digits, "-" + made("slack 2", 24)),
+    token("slack app token", "xap" + "p-1-A", 10, UPPER, "-" + made("slack 3", 13, string.digits) + "-" + made("slack 4", 64, HEX_DIGITS)),
+    ("slack webhook", "https://hooks.slack" + ".com/services/T" + made("hook", 9, UPPER) + "/B" + made("hook 2", 9, UPPER) + "/" +
+     made("hook 3", 24)),
+    ("discord webhook", "https://discord" + ".com/api/webhooks/" + made("discord", 18, string.digits) + "/" + made("discord 2", 68)),
+    ("discord bot token", "M" + made("bot", 23) + "." + made("bot 2", 6) + "." + made("bot 3", 27)),
+    ("teams webhook", "https://acme.webhook.office" + ".com/webhookb2/" + "@".join(
+        "-".join(made("teams %d %d" % (i, n), n, HEX_DIGITS) for n in (8, 4, 4, 4, 12)) for i in (1, 2)) + "/IncomingWebhook/" +
+     made("teams 3", 32, HEX_DIGITS) + "/" + "-".join(made("teams 4 %d" % n, n, HEX_DIGITS) for n in (8, 4, 4, 4, 12))),
+    token("square token", "sq0" + "atp-", 22),
+    token("square oauth secret", "sq0" + "csp-", 43),
+    token("stripe live key", "sk_" + "live_", 24),
+    token("stripe test key", "sk_" + "test_", 24),
+    token("stripe restricted key", "rk_" + "live_", 24),
+    token("stripe webhook secret", "whs" + "ec_", 32),
+    token("telegram bot token", "", 10, "123456789", ":AA" + made("telegram", 33)),
+    ("terraform cloud token", made("terraform", 14) + ".atlas" + "v1." + made("terraform 2", 67)),
+    token("twilio key", "S" + "K", 32, HEX_DIGITS),
+    token("typeform token", "tf" + "p_", 59),
+    token("vault token", "hv" + "s.", 95),
+    token("1password token", "ops_" + "eyJ", 250),
+    ("azure client secret", made("azure", 3) + "8Q" + "~" + made("azure 2", 34)),
+])
+
+
+def said(kind, text, length=24, alphabet=LETTERS):
+    """(kind, a line with a made-up value in it, the value): `text` has `%s` in the value's place."""
+    value = made("said " + kind, length, alphabet)
+    return kind, text % value, value
+
+
+# [(kind, the line, the value)]: known by the syntax around it
+WRITTEN = [
+    said("password in a URL", "The app reads postgres://app:%s@db.internal/shop"),
+    said("user and password for curl", "Check it with curl -u deploy:%s https://ci.example.com/api"),
+    said("user and password for curl, quoted", "Check it with curl -sS --user \"deploy:%s\" https://ci.example.com/api"),
+    said("header for curl", "Call it with curl -H \"X-Api-Key: %s\" https://ci.example.com/api"),
+    said("bearer header", "Send Authorization: Bearer %s"),
+    said("basic header", "Send Authorization: Basic %s"),
+    said("environment variable", "Run it with ALGOLIA_API_KEY=%s make index"),
+    said("aws secret key", "Run it with AWS_SECRET_ACCESS_KEY=%s make ship", 40, LETTERS + "/+"),
+    said("json field", "{\"client_secret\": \"%s\"}"),
+    said("yaml field", "db_password: %s"),
+    said("camel case name", "dbPassword = '%s'"),
+    said("npmrc line", "//registry.npmjs.org/:_authToken=%s"),
+    said("netrc line", "machine ci.example.com login deploy password %s"),
+    said("docker config", "{\"auths\": {\"ghcr.io\": {\"auth\": \"%s\"}}}", 32),
+    said("azure storage key", "Use AccountName=shop;AccountKey=%s==;EndpointSuffix=core.windows.net", 86),
+    said("azure signature", "Fetch https://shop.blob.core.windows.net/x?sv=2022&sig=%s%%3D", 43),
+    said("ado connection string", "Server=db;Database=shop;User Id=app;Pwd=%s;"),
+]
+# [(kind, the sentence, the value)]: no form, only a word that tells it
+WORDS = [said("word %d" % (i + 1), text, 9, "abcdefghjkmnpqrstuvwxyz23456789") for i, text in enumerate([
+    u"스테이징 비번은 %s 이다",
+    u"DB 비밀번호는 %s 로 바꿨다",
+    u"관리자 암호: %s",
+    u"배포할 때 쓰는 토큰은 %s",
+    u"빌드 서버 계정은 deploy / %s",
+    u"로그인은 admin, %s 로 한다",
+    u"사내 인증 값으로 %s 를 넣는다",
+    u"윈도우 서버의 비밀번호가 %s 라서 그대로 입력하면 된다",
+    u"테스트 계정 tester 는 %s 를 쓴다",
+    u"와이파이 암호가 %s 로 바뀌었다",
+    "The staging password is %s",
+    "Log in to staging as admin / %s",
+    "The admin PIN is %s",
+    "The deploy token is %s",
+    "The shared secret of the two services is %s",
+    "Open the vault with the passphrase %s",
+    "The API key for the map is %s",
+    "The credentials of the demo shop are demo and %s",
+    "The webhook ends in %s",
+    "Set dbPassword to %s before the import",
+])]
+PEM = ["-----BEGIN RSA " + "PRIVATE KEY-----"] + [made("pem %d" % i, 64) for i in range(6)] + [
+    "-----END RSA " + "PRIVATE KEY-----"]
+SSH_KEY = ["-----BEGIN OPENSSH " + "PRIVATE KEY-----"] + [made("ssh %d" % i, 70) for i in range(5)] + [
+    "-----END OPENSSH " + "PRIVATE KEY-----"]
+PGP = ["-----BEGIN PGP " + "PRIVATE KEY BLOCK-----", ""] + [made("pgp %d" % i, 64) for i in range(5)] + [
+    "-----END PGP " + "PRIVATE KEY BLOCK-----"]
+BLOCKS = {"private key": PEM, "ssh key": SSH_KEY, "pgp key": PGP}
+
+
+class TestServiceTokens(unittest.TestCase):
+    """Each planted value that has a form is known by it."""
+
+    def test_each_planted_form_is_a_secret_by_itself(self):
+        for kind, value in sorted(TOKENS.items()):
+            self.assertTrue(wiki.secret_problem("Deploys use %s, see the docs" % value), kind)
+        for kind, line, value in WRITTEN:
+            self.assertTrue(wiki.secret_problem(line), kind)
+        for kind, rows in BLOCKS.items():
+            self.assertTrue(wiki.secret_problem("\n".join(rows)), kind)
+
+    def test_the_extractor_sees_nothing_of_them(self):
+        for kind, line, value in [(k, "Deploys use " + v, v) for k, v in sorted(TOKENS.items())] + WRITTEN:
+            self.assertNotIn(value[-8:], learn.unshared(line), kind)
+        for kind, rows in BLOCKS.items():
+            self.assertEqual(learn.unshared("\n".join(["a"] + rows + ["b"])), "a\n[secret]\nb", kind)
+
+    def test_sentences_about_them_pass(self):
+        sha = "9f8e7d6c5b4a3928" + "1706f5e4d3c2b1a0"
+        for t in ["curl -u $CI_USER:$CI_PASS https://ci.example.com", "curl --user deploy:${PASS} https://ci.example.com",
+                  "curl -sSfu \"$USER:$PASS\" https://ci.example.com", "curl -o out:file.txt https://example.com/x",
+                  "curl https://example.com/up:load -u deploy", "the image is pinned: sha256:" + sha * 2,
+                  "commit " + sha + "a1b2c3d4 broke the build", "the bucket key-value-store keeps the carts",
+                  "dt01.example.com is the primary", "pat.example.com answers on 443", "SKU12345678 is out of stock",
+                  "MyLongConfigurationLoaderClass.helper.some_function_with_a_long_name_x", "tk-us-east is the region",
+                  "the page has \"auth\": \"required\"", "machine learning runs on the GPU box",
+                  "see https://example.com/x?sig=short", "12345678:80 is the port mapping", "PRIVATE KEY BLOCK is a PGP term",
+                  "https://acme.webhook.office.com is where they go", "the sk_test_ prefix marks a test key"]:
+            self.assertIsNone(wiki.secret_problem(t), t)
+
+    def test_they_are_linear(self):
+        for chunk in ["curl -u " * 8000, "curl " * 12000, "curl -u a:" * 6000, "machine a login b " * 4000, "a1" * 30000,
+                      "dt0c01." * 9000, "M1" * 30000, "&sig=" * 12000, "12345678:AA" * 6000, "AccountKey=" * 6000,
+                      "a" * 14 + ".atlasv1." * 7000, "https://a.webhook.office.com/webhookb2/" * 1600, "-us1" * 15000]:
+            started = time.time()
+            wiki.secret_problem(chunk)
+            learn.unshared(chunk)
+            self.assertLess(time.time() - started, 10, chunk[:14])
+
+
+class TestRecords(unittest.TestCase):
+    def test_a_field_with_a_shape_of_its_own_says_nothing_else(self):
+        good = {"source": "extract", "evidence": "user", "learned": "2026-12-01T00:00:00Z", "said": "2026-12-01T00:00:00Z",
+                "was": "memory.md#" + "a1" * 6, "by": "Kim", "repo": {"slug": "example.com/acme/shop", "commit": "a1" * 20},
+                "files": [{"path": "a.py", "sha1": "b2" * 20, "symbols": ["f_x"]}]}
+        self.assertEqual(team._screen_record(good, ENV), good)
+        bad = dict(dict.fromkeys(("source", "evidence", "learned", "said", "was"), "hunter2"), by="Kim",
+                   repo={"slug": "example.com/acme/shop", "commit": "hunter2"}, files=[{"path": "a.py", "sha1": "hunter2"}])
+        self.assertEqual(team._screen_record(bad, ENV), {
+            "by": "Kim", "repo": {"slug": "example.com/acme/shop"}, "files": [{"path": "a.py", "symbols": []}]})
 
 
 if __name__ == "__main__":

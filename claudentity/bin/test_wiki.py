@@ -325,6 +325,13 @@ class TestKeys(Base):
         self.assertFalse(hasattr(wiki, "keys_of") or hasattr(wiki, "clean_keys"))
         wiki.write(d, "b.md", "when: w\nkeys: " + ", ".join(["abcdefghij"] * 25) + "\n- a fact\n", "new", "t", "n")
 
+    def test_the_log_quotes_no_secret(self):
+        d = self.tmp_dir("log")
+        wiki._write(os.path.join(d, "memory.md"), "- Use DB_PASSWORD=" + "Tr0ub4dor&3 here\n- Other\n")  # written by hand
+        wiki.memory_remove(d, "memory", "Use DB", "learn")
+        self.assertNotIn("Tr0ub4dor", self.text(d, "log.md"))
+        self.assertIn("removed: Use DB[secret] here", self.text(d, "log.md"))
+
     def tmp_dir(self, name):
         d = os.path.join(self.home, name)
         os.makedirs(d)

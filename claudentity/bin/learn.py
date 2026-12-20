@@ -128,7 +128,8 @@ def block_text(content):
 # what the user wrapped in <private>...</private> never reaches the extractor (an unclosed tag hides the rest)
 PRIVATE = re.compile(r"<private>(.*?)(?:</private>|\Z)", re.S | re.I)
 # a private key whole, its body too (the secret pattern alone names only its first line)
-PEM_KEY = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z]+ )*PRIVATE KEY-----|\Z)", re.S)
+PEM_KEY = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----.*?"
+                     r"(?:-----END (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----|\Z)", re.S)
 PRIVATE_MIN = 3  # a wrapped text shorter than this is not looked for elsewhere: it would blank common words
 
 
