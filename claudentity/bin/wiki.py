@@ -123,11 +123,36 @@ INJECTION = [
 # the secret patterns use ASCII boundaries instead.
 LB = r"(?<![A-Za-z0-9_])"
 RB = r"(?![A-Za-z0-9_])"
-# a value in an assignment (`DB_PASSWORD=...`): 8 or more characters with a letter among them, not a placeholder
-# ($VAR, ${VAR}, <password>, *** or %s), not a call (`getToken()`, `os.getenv(...)`), not a dotted name
-# (`settings.PASSWORD`), not a type (`Optional[str]`)
-VALUE = (r"[\"']?(?![$<*%{(]|[A-Za-z_][\w.]*\()(?![A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?:[\s\"'`,;)\]}>]|\Z))"
-         r"(?=[^\s\"'`,;()\[\]{}<>]*[A-Za-z])[^\s\"'`,;()\[\]{}<>]{8,}(?![^\s\"'`,;)\]}>])")
+# Values in an assignment (`DB_PASSWORD=...`). Quoted: everything up to the matching closing quote (an escaped
+# quote in JSON inside a string too) or the line's end, 8 characters or more with a letter among them. Unquoted:
+# 8 to 300 characters (longer ones whole) with a letter, ending at a delimiter. Neither is a placeholder ($VAR,
+# ${VAR}, <password>, *** or %s), a call (`getToken()`, `os.getenv(...)`), a dotted name (`settings.PASSWORD`,
+# `process.env.X`) or a type (`Optional[str]`). Every part is bounded, so a long line is read in linear time.
+_V = r"[^\s\"'`,;()\[\]{}<>]"
+_NOT_VALUE = r"(?![$<*%{(]|[A-Za-z_][\w.]*\()(?![A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?:[\s\"'`,;)\]}>]|\Z))"
+_OPEN = r"(?P<q>\\?[\"'])"
+
+
+def _value(strong):
+    """`strong`: an unquoted value must hold a digit too (a lower-case name is often code, not an environment variable)."""
+    digit = r"(?=" + _V + r"{0,300}\d)" if strong else ""
+    quoted = (_OPEN + r"(?![$<*%{])(?![A-Za-z_][\w.]*\()(?=(?:(?!(?P=q))[^\n]){0,300}?[A-Za-z])"
+              r"(?:(?!(?P=q))[^\n]){8,}")
+    plain = (_NOT_VALUE + r"(?=" + _V + r"{0,300}[A-Za-z])" + digit + r"(?:" + _V + r"{8,300}(?![^\s\"'`,;)\]}>])|"
+             + _V + r"{301,})")
+    return r"(?:" + quoted + r"|" + plain + r")"
+
+
+VALUE, VALUE_STRONG = _value(False), _value(True)
+_ASSIGN = r"(?:\\?[\"'])?[ \t]*[=:][ \t]*"
+# the names environment variables have: DB_PASSWORD, GITHUB_TOKEN, DJANGO_SECRET_KEY, AWS_SECRET_ACCESS_KEY, PGPASSWORD
+_ENV_NAME = (r"(?:_PASSWORD|_PWD|_PASS|_TOKEN|_SECRET|_SECRET_KEY|_API_KEY|_ACCESS_KEY|_PRIVATE_KEY|" + LB +
+             r"(?:PGPASSWORD|PASSWORD|TOKEN|SECRET|PRIVATE_KEY|API_KEY|SECRET_KEY))")
+# the same in lower, mixed and camel case (db_password, Db_Password, dbPassword, "api key"): often code, so the value
+# must look like one (a digit, or a quoted literal): `next_token = self.peek` and `max_tokens=4096` pass
+_ANY_NAME = (r"(?:[_-](?:password|pwd|pass|token|secret(?:[_-]?key)?|api[_-]?key|private[_-]?key|access[_-]?key)|"
+             r"(?-i:(?<=[a-z0-9])(?:Password|Pwd|Pass|Token|Secret|ApiKey|SecretKey|PrivateKey|AccessKey))|" + LB +
+             r"(?:passwd|token|secret|private[_-]?key|api[ _-]?key|apikey))")
 SECRET_VALUES = [
     (re.compile(LB + r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "a GitHub token"),
     (re.compile(LB + r"sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}"), "an API key (sk-...)"),
@@ -147,21 +172,20 @@ SECRET_VALUES = [
     (re.compile(LB + r"pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{40,}"), "a PyPI token"),
     (re.compile(LB + r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"), "a JSON web token"),
     (re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----"), "a private key"),
-    # user:password@ in a URL (a scheme starts after no scheme character: linear on `a.b.a.b...`), unless the password is a placeholder ($VAR, ${VAR}, <password>, ***, %s)
-    (re.compile(r"(?<![A-Za-z0-9_+.-])[a-z][a-z0-9+.-]*://[^\s/:@]+:(?![$<*%{]|password@|pass@|secret@)[^\s/@]{3,}@", re.I),
+    # user:password@ in a URL, unless the password is a placeholder ($VAR, ${VAR}, <password>, ***, %s); a scheme
+    # is 32 characters at most, which keeps a long `a.b.a.b...` linear and still finds `-postgres://` in a diff
+    (re.compile(LB + r"[a-z][a-z0-9+.-]{0,31}://[^\s/:@]+:(?![$<*%{]|password@|pass@|secret@)[^\s/@]{3,}@", re.I),
      "a password in a URL"),
-    # password = hunter2, api_key: 1a2b..., unless it names a variable or a placeholder
+    # password = hunter2, api_key: 1a2b..., unless it names a variable or a placeholder; the name may be quoted (JSON)
     (re.compile(LB + r"(?:password|passwd|pwd|api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)"
-                r"\s*(?:=|:|\bis\b)\s*[\"']?(?![$<*%{(]|\w+\(|xxx|your|the\b|in\b|from\b|set\b|stored\b|kept\b|read\b)"
-                r"[^\s\"'`.\[\](){}]{6,}(?![^\s\"'`.\[\](){}])(?![.\[(]\w)", re.I),
+                r"(?:\\?[\"'])?\s*(?:=|:|\bis\b)\s*(?:" + _OPEN.replace("q", "q1") + r"(?![$<*%{]|xxx|your|the\b|in\b|from\b|set\b|stored\b|kept\b|read\b)"
+                r"(?:(?!(?P=q1))[^\n]){6,}|"
+                r"[\"']?(?![$<*%{(]|\w+\(|xxx|your|the\b|in\b|from\b|set\b|stored\b|kept\b|read\b)"
+                r"[^\s\"'`.\[\](){}]{6,}(?![^\s\"'`.\[\](){}])(?![.\[(]\w))", re.I),
      "a password or key"),
-    # DB_PASSWORD=..., STRIPE_TOKEN: ..., PGPASSWORD=...: the names environment variables have (upper case: in
-    # lower case this is code, `next_token = self.peek`)
-    (re.compile(r"(?:_PASSWORD|_PWD|_TOKEN|_SECRET|_API_KEY|" + LB + r"PGPASSWORD)[\"']?[ \t]*[=:][ \t]*" + VALUE),
-     "a password or token in an assignment"),
-    # "api key: 1a2b..." in words; a digit tells a key from prose ("the API key: required")
-    (re.compile(LB + r"api[ _-]?key[ \t]*[=:][ \t]*(?=[\"']?[^\s\"'`]*\d)" + VALUE, re.I), "an API key"),
-    (re.compile(LB + r"Authorization[ \t]*[=:][ \t]*[\"']?(?:Bearer|Basic)[ \t]+" + VALUE, re.I),
+    (re.compile(_ENV_NAME + _ASSIGN + VALUE), "a password or token in an assignment"),
+    (re.compile(_ANY_NAME + _ASSIGN + VALUE_STRONG, re.I), "a password or token in an assignment"),
+    (re.compile(LB + r"Authorization(?:\\?[\"'])?[ \t]*[=:][ \t]*(?:\\?[\"'])?(?:Bearer|Basic)[ \t]+" + VALUE, re.I),
      "an Authorization header's credential"),
 ]
 

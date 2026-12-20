@@ -11,12 +11,15 @@ import wiki
 _KOREAN = u"비밀번호|비번|암호|토큰|인증|계정|로그인"
 _ENGLISH = (r"passwords?|passwd|passphrase|pwd|(?-i:PIN)|secrets?|credentials?|tokens?|bearer|webhooks?|"
             r"api[ _-]?keys?|(?:private|shared|access)[ _-]?keys?|basic[ _-]auth|log[ _-]?in")
-WORDS = re.compile(u"(?:%s)|(?<![A-Za-z0-9])(?:%s)(?![A-Za-z0-9])" % (_KOREAN, _ENGLISH), re.I)
+# a name inside a camelCase name (dbPassword, stripeToken) and `_PASS` (DB_PASS) count too; "bypass" does not
+_CAMEL = r"(?-i:(?<=[a-z0-9])(?:Password|Passwd|Pwd|Pass|Token|Secret|Credential|Key)s?(?![a-z]))"
+WORDS = re.compile(u"(?:%s)|(?<![A-Za-z0-9])(?:%s)(?![A-Za-z0-9])|%s|(?<=[A-Za-z0-9])[_-]pass(?![A-Za-z0-9])"
+                   % (_KOREAN, _ENGLISH, _CAMEL), re.I)
 
 _NOT_WORD = r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])"
 PLACES = [
-    (re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/](?![\\/])"), "a drive path"),
-    (re.compile(r"(?<![A-Za-z0-9_.~-])/(?:home|Users)/[^\s/]"), "a home folder path"),
+    (re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:(?:\\|/(?!/))"), "a drive path"),
+    (re.compile(r"(?:(?<![A-Za-z0-9_.~])|(?<=\s-[A-Za-z]))(?:/mnt/[A-Za-z]|/[A-Za-z])?/(?:home|Users)/[^\s/]"), "a home folder path"),
     (re.compile(r"(?<![\d.])(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}(?!\d|\.\d)"),
      "a private IP address"),
     (re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"),
