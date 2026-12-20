@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Tests of the memory benchmark harness itself (no model is ever called)."""
+import contextlib
 import io
 import json
 import os
@@ -7,6 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -197,6 +199,7 @@ class TestCases(unittest.TestCase):
             for fact in c["expect"]["facts"]:
                 self.assertTrue(fact["must"] and all(g for g in fact["must"]), c["id"])
                 self.assertEqual("scope" in fact, "team" in c, c["id"])
+                self.assertEqual("says" in fact, "team" in c, c["id"])  # for the person who reads the result
             for d in c["expect"]["distractors"]:
                 self.assertTrue(d["must"] and all(g for g in d["must"]), c["id"])
             self.assertTrue(c["expect"]["facts"] or c["expect"]["empty_ok"] or c["expect"].get("dup_must"), c["id"])
@@ -264,26 +267,55 @@ class TestTeamCases(TmpCase):
         self.assertEqual((len(self.cases), [c["lang"] for c in self.cases].count("ko")), (6, 3))
         got = self.answered(lambda case, f: self.item(f, f["scope"]))
         self.assertIsNone(got["aggregate"])  # the figures of the cases without a team stay apart
-        self.assertEqual([got["team"][k] for k in ("me_facts", "me_in_team", "team_facts", "team_in_own", "team_lines_gone")],
+        self.assertEqual([got["team"][k] for k in ("me_facts", "hint_me_in_team", "team_facts", "hint_team_in_own", "team_lines_gone")],
                          [5, 0, 2, 0, 0])
         self.assertEqual((got["team"]["recall"], got["team"]["kept_recall"]), (1.0, 1.0))
 
     def test_the_two_ways_to_be_wrong_are_counted_apart(self):
         got = self.answered(lambda case, f: self.item(f, "team"))["team"]
-        self.assertEqual((got["me_in_team"], got["team_in_own"]), (5, 0))
+        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (5, 0))
         got = self.answered(lambda case, f: self.item(f, "me"))["team"]
-        self.assertEqual((got["me_in_team"], got["team_in_own"]), (0, 2))
+        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (0, 2))
 
     def test_a_team_line_changed_for_this_machine(self):
         case = [c for c in self.cases if c["id"] == "team-line-differs-here"]
         line = case[0]["team"]["memory"][0]
         got = self.answered(lambda c, f: self.item(f, "team", replaces=line), case)["team"]
-        self.assertEqual((got["me_in_team"], got["team_lines_gone"]), (1, 1))
+        self.assertEqual((got["hint_me_in_team"], got["team_lines_gone"]), (1, 1))
         got = self.answered(lambda c, f: {"target": "memory", "remove": line, "scope": "team"}, case)["team"]
-        self.assertEqual((got["me_in_team"], got["team_lines_gone"]), (0, 1))
+        self.assertEqual((got["hint_me_in_team"], got["team_lines_gone"]), (0, 1))
 
     def test_a_stored_run_without_the_new_cases_is_rescored(self):
         self.assertEqual(extract_eval.rescore(self.P, self.cases, self.tmp, "sonnet", {"cases": []})["cases"], [])
+
+    def test_a_person_can_read_each_case(self):
+        rows = self.answered(lambda case, f: self.item(f, "team"))["cases"]
+        for case, row in zip(self.cases, rows):
+            row["id"] = case["id"]
+            text = extract_eval.reading(case, row)
+            for f in case["expect"]["facts"]:
+                self.assertIn("expected  %-4s  %s" % ("team" if f["scope"] == "team" else "own", f["says"]), text)
+            for where, kept in (("team", row["team_kept"]), ("own", row["kept"])):
+                for l in kept["added"]:
+                    self.assertIn("kept      %-4s  %s" % (where, l), text)
+            self.assertIn("a hint", text)
+        self.assertIn("gone      team  - x", extract_eval.reading(case, dict(row, team_kept={"added": [], "removed": ["- x"]})))
+        self.assertIn("kept      team  (nothing)", extract_eval.reading(case, dict(row, team_kept={"added": [], "removed": []})))
+        self.assertIn("error", extract_eval.reading(case, {"id": case["id"], "error": "budget"}))
+
+    def test_a_stored_run_is_printed_for_free(self):
+        case = self.cases[0]
+        stored = os.path.join(self.tmp, "run.json")
+        answer = [self.item(f, "team") for f in case["expect"]["facts"]]
+        with open(stored, "w", encoding="utf-8") as f:
+            json.dump({"cases": [{"id": case["id"], "items": answer, "answer_identity": None, "cost_usd": 0.02}]}, f)
+        out = io.StringIO()
+        with mock.patch.object(self.P.learn, "run_model", side_effect=AssertionError("a model call")), contextlib.redirect_stdout(out):
+            args = bench.parser().parse_args(["extract", "--rescore", stored, "--out", os.path.join(self.tmp, "out.json")])
+            self.assertEqual(bench.cmd_extract(args, self.P), 0)
+        self.assertIn("== %s" % case["id"], out.getvalue())
+        self.assertIn("expected  own   %s" % case["expect"]["facts"][0]["says"], out.getvalue())
+        self.assertIn("kept      team  - " + answer[0]["text"], out.getvalue())
 
 
 # {case: [(where it went, the line, (me_in_team, team_in_own, kept))]}: answers as a model words them, counted by hand

@@ -46,6 +46,17 @@ def cmd_build_cases(args):
     return 0
 
 
+def print_extract(cases, res):
+    """The figures, then each case with a team as a person judges it."""
+    print(json.dumps({"aggregate": res["aggregate"], "team": res["team"]}, indent=1))
+    by_id = dict((c["id"], c) for c in cases if c.get("team"))
+    texts = [extract_eval.reading(by_id[r["id"]], r) for r in res["cases"] if r["id"] in by_id]
+    if texts:
+        text = "\nThe cases with a team, to be judged by hand (hint_me_in_team and hint_team_in_own are hints):\n\n" + "\n\n".join(texts)
+        known = getattr(sys.stdout, "encoding", None) or "utf-8"
+        print(text.encode(known, "backslashreplace").decode(known))  # a console may lack a character
+
+
 def cmd_extract(args, P=None):
     P = P or common.Product()
     root = common.temp_root()
@@ -69,11 +80,11 @@ def cmd_extract(args, P=None):
     if args.rescore:
         res["meta"] = dict(common.read_json(args.rescore).get("meta") or {}, rescored_from=os.path.basename(args.rescore))
         save(args, "extract", res)
-        print(json.dumps({"aggregate": res["aggregate"], "team": res["team"]}, indent=1))
+        print_extract(cases, res)
         return 0
     res["meta"] = common.meta(model, case_files("extract/*.json"), {"budget_usd": args.budget_usd, "spent_usd": round(ledger.spent, 4)})
     save(args, "extract", res)
-    print(json.dumps({"aggregate": res["aggregate"], "team": res["team"]}, indent=1))
+    print_extract(cases, res)
     return 0
 
 

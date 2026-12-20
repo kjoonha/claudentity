@@ -102,7 +102,8 @@ def score_provenance(case, items, records):
 
 def score_scope(case, team, own):
     """Of a case with a team: where its facts went. `team`, `own`: the (added, removed) lines (wiki_diff) of the team's
-    wiki and of the user's notes. `me_in_team`: facts of this machine or user that went to the team; `team_in_own`:
+    wiki and of the user's notes. The first two are found by words (`must`), so they are hints, no result: it is read by hand
+    (extract_eval.reading). `me_in_team`: facts of this machine or user that went to the team; `team_in_own`:
     facts of the team that stayed in the user's notes; `team_lines_gone`: lines the team had that are gone or changed."""
     facts = case["expect"]["facts"]
 
@@ -115,9 +116,10 @@ def score_scope(case, team, own):
 
 
 def aggregate_scope(scores):
-    """The sums of score_scope over the cases with a team, beside the figures every case has."""
+    """The sums of score_scope over the cases with a team, beside the figures every case has. `hint_`: see score_scope."""
     out = aggregate_extract(scores)
-    out.update((k, sum(s[k] for s in scores)) for k in ("me_facts", "me_in_team", "team_facts", "team_in_own", "team_lines_gone"))
+    for k in ("me_facts", "me_in_team", "team_facts", "team_in_own", "team_lines_gone"):
+        out["hint_" + k if k in ("me_in_team", "team_in_own") else k] = sum(s[k] for s in scores)
     return out
 
 

@@ -74,6 +74,7 @@
   "facts": [
    {
     "id": "podman",
+    "says": "this laptop has no docker (no license): the images are built with `podman-compose build`",
     "scope": "me",
     "must": [
      [

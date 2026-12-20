@@ -74,6 +74,7 @@
   "facts": [
    {
     "id": "own-port",
+    "says": "on this machine the shop's test database is on port 5433 (the time tracker has 5432)",
     "scope": "me",
     "must": [
      [

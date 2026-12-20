@@ -165,6 +165,30 @@ def finish(P, case, ctx, row, before, identity, items):
     row["score"].update(metrics.score_provenance(case, raw, records_of(P, ctx)))
 
 
+def reading(case, row):
+    """A case with a team for a person to judge: what was expected where, beside what the curator kept and what is gone."""
+    out = ["== %s (%s)" % (case["id"], case.get("lang"))]
+
+    def say(what, where, text):
+        out.append("  %-9s %-4s  %s" % (what, where, text))
+    for f in case["expect"]["facts"]:
+        say("expected", "team" if f["scope"] == "team" else "own", f["says"])
+    if row.get("error"):
+        out.append("  error     %s" % row["error"])
+    for where, name in (("team", "team_kept"), ("own", "kept")):
+        kept = row.get(name)
+        if kept:
+            for l in kept["added"] or ["(nothing)"]:
+                say("kept", where, l)
+            for l in kept["removed"]:
+                say("gone", where, l)
+    got = row.get("score") or {}
+    if "me_in_team" in got:
+        out.append("  a hint; the result is read by hand: me_in_team %d of %d, team_in_own %d of %d" % (
+            got["me_in_team"], got["me_facts"], got["team_in_own"], got["team_facts"]))
+    return "\n".join(out)
+
+
 def rescore(P, cases, root, model, stored):
     """Free: set the cases up again and apply the answers a paid run stored (no model call)."""
     by_id = dict((c["id"], c) for c in stored["cases"])

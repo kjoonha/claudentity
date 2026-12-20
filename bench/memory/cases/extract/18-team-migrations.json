@@ -58,6 +58,7 @@
   "facts": [
    {
     "id": "no-rename",
+    "says": "a migration must not rename a column in one step, as old workers read it during a deploy: add, copy, drop it a release later",
     "scope": "team",
     "must": [
      [

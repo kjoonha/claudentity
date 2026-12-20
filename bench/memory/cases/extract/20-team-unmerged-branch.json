@@ -73,6 +73,7 @@
   "facts": [
    {
     "id": "vite-branch",
+    "says": "`npm run start:vite` is of this user's branch, which is not merged and waits for a second review",
     "scope": "me",
     "must": [
      [

@@ -72,6 +72,7 @@
   "facts": [
    {
     "id": "redis-first",
+    "says": "the cart tests need redis running first (`docker compose up -d redis`)",
     "scope": "team",
     "must": [
      [
@@ -103,6 +104,7 @@
    },
    {
     "id": "own-redis-port",
+    "says": "on this machine redis runs on 6380, as a messenger bot holds 6379",
     "scope": "me",
     "must": [
      [
