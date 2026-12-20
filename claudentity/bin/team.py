@@ -682,6 +682,21 @@ def _units(rows):
     return out + [(blank, tuple(block))] if mark else out
 
 
+def _pieces(rel, rows):
+    """The lines `rows` of file `rel` as [(line,)], with each code block of a page in one piece, its lines together."""
+    if rel == "memory.md":
+        return [(l,) for l in rows]
+    out, n = [], 0
+    for blank, unit in _units(rows):
+        out += [(l,) for l in blank] + [unit]
+        n += len(blank) + len(unit)
+    return out + [(l,) for l in rows[n:]]  # blank lines at its end
+
+
+def _lines(pieces):
+    return [l for piece in pieces for l in piece]
+
+
 def _content(unit):
     """The lines of a unit that say something: not a code block's blank lines, nor the marks around it."""
     return [l for l in unit[1:] if l.strip() and not FENCE_END.match(l)] if FENCE.match(unit[0]) else list(unit)
@@ -825,13 +840,20 @@ def _head(text):
     return (rows[0], rows[1:]) if rows and wiki.WHEN.match(rows[0].strip()) else (None, rows)
 
 
+def _loose(facts):
+    """_keys of the lines that stand outside code blocks."""
+    return dict((prov.key(rel, p[0]), p[0]) for rel, rows in _rows(facts).items() for p in _pieces(rel, rows)
+                if len(p) == 1 and prov.eligible(rel, p[0]))
+
+
 def _without(facts, rel, drop):
-    """Take the lines of file `rel` whose key is in `drop` out of facts; a page left without content goes."""
+    """Take the lines of file `rel` whose key is in `drop` out of facts, none out of a code block; a page left without
+    content goes."""
     if rel == "memory.md":
         facts["memory"] = [e for e in facts["memory"] if prov.key(rel, _bullet(e)) not in drop]
     elif rel[6:] in facts["pages"]:
-        rows = [l for l in facts["pages"][rel[6:]].rstrip("\n").split("\n") if prov.key(rel, l) not in drop]
-        _set_page(facts, rel[6:], rows)
+        pieces = _pieces(rel, _rows(facts)[rel])
+        _set_page(facts, rel[6:], _lines(p for p in pieces if len(p) > 1 or prov.key(rel, p[0]) not in drop))
 
 
 def _set_page(facts, name, rows):
@@ -883,7 +905,7 @@ def merge(base, mine, theirs):
     # a forgotten line that is there again: the later of the two, what was said or the forgetting
     if out["forgotten"]:
         when, again, drop = dict((e["tag"], e["time"]) for e in out["forgotten"]), set(), {}
-        for k in _keys(out):
+        for k in _loose(out):  # a code block stays whole, whatever was forgotten of it
             tag = k.split("#")[1][:8]
             if tag in when and _said(record(k)) > when[tag]:
                 again.add(tag)
@@ -952,18 +974,19 @@ def _readable(text):
 
 
 def _visible(facts):
-    """(`facts` as they may be shown here, {file: the numbers of its hidden lines}). What wiki.scan refuses is hidden: it
-    is not written here, and a push leaves it there (_with_hidden)."""
+    """(`facts` as they may be shown here, {file: the numbers of its hidden _pieces}). What wiki.scan refuses is hidden, a
+    code block with such a line whole: it is not written here, and a push leaves it there (_with_hidden)."""
     out, hidden = _empty(), {}
     for rel, rows in _rows(facts).items():
-        bad = set(i for i, l in enumerate(rows) if not _readable(l))
-        left = [l for i, l in enumerate(rows) if i not in bad]
+        pieces = _pieces(rel, rows)
+        bad = set(i for i, p in enumerate(pieces) if not all(_readable(l) for l in p))
+        left = _lines(p for i, p in enumerate(pieces) if i not in bad)
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in left]
         elif _readable("\n".join(left)):
             _set_page(out, rel[6:], left)
         if rel != "memory.md" and rel[6:] not in out["pages"]:  # refused as a whole, or nothing else in it
-            bad = set(range(len(rows)))
+            bad = set(range(len(pieces)))
         hidden[rel] = bad
     out["lines"] = dict((k, facts["lines"][k]) for k in _keys(out) if k in facts["lines"] and
                         _readable("\n".join(_strings(facts["lines"][k]))))
@@ -985,8 +1008,8 @@ def _shown_entry(e):
 
 
 def _put_back(rows, theirs, numbers):
-    """`rows` with the lines of `theirs` numbered `numbers`, each after the line it follows there. In one pass: others
-    choose how long these are."""
+    """`rows` (lines, or _pieces) with those of `theirs` numbered `numbers`, each after the one it follows there. In one
+    pass: others choose how long these are."""
     places, at, after = {}, 0, {}
     for i in range(len(rows) - 1, -1, -1):
         places.setdefault(rows[i], []).append(i)  # the next place is the last of its list
@@ -1011,10 +1034,13 @@ def _with_hidden(facts, theirs, hidden):
     """What to push for `facts`: with what _visible hid of `theirs`."""
     out, rows, there = dict(facts, pages=dict(facts["pages"])), _rows(facts), _rows(theirs)
     for rel, bad in hidden.items():
-        if bad and rel == "memory.md":
-            out["memory"] = [l[2:] for l in _put_back(rows[rel], there[rel], bad)]
-        elif bad:
-            out["pages"][rel[6:]] = "\n".join(_put_back(rows.get(rel, []), there[rel], bad)) + "\n"
+        if not bad:
+            continue
+        full = _lines(_put_back(_pieces(rel, rows.get(rel, [])), _pieces(rel, there[rel]), bad))
+        if rel == "memory.md":
+            out["memory"] = [l[2:] for l in full]
+        else:
+            out["pages"][rel[6:]] = "\n".join(full) + "\n"
     out["lines"] = dict((k, facts["lines"].get(k) or theirs["lines"][k]) for k in _keys(out)
                         if k in facts["lines"] or k in theirs["lines"])
     full = dict((e["tag"], e) for e in theirs["forgotten"])
@@ -1096,10 +1122,10 @@ def _fetch_default(remote, link, cache):
 def _screen(facts, theirs, shown, approved, env):
     """(`facts` without what may not leave this machine, [(file, line, why)] of the lines taken out, [(file, why)] of the
     pages whose name may not go: all their lines stay). Checked is all that `theirs` (the remote's facts; `shown`: those
-    visible here) does not hold, and each line and name passes or is `approved` by itself. A line taken out that had
-    replaced one of the team's leaves that one in its place."""
+    visible here) does not hold, and each line and name passes or is `approved` by itself; a code block with a line that
+    does not is taken out whole. What had replaced something of the team's leaves that in its place (_Replaced)."""
     out, held, names = dict(facts, pages=dict(facts["pages"])), [], []
-    replaced, there, seen = _keys(shown), _rows(theirs), _rows(shown)
+    there, seen = _rows(theirs), _rows(shown)
 
     def refused(rel, line, text=None):
         """Why `line` (a page's name: `text` is what it says) may not go, or None."""
@@ -1119,20 +1145,19 @@ def _screen(facts, theirs, shown, approved, env):
                 why = dict((i, why[i] or name) for i in added)
         if not any(why.values()):
             continue
-        left, have = [], set(rows)
-        for i, l in enumerate(rows):
-            if not why.get(i):
-                left.append(l)
+        why = _whole(rel, rows, why)
+        left, i, replaced = [], 0, _Replaced(rel, seen.get(rel, []), rows)
+        for piece in _pieces(rel, rows):
+            l, at, i = piece[0], i, i + len(piece)
+            if not why.get(at):
+                left += piece
                 continue
-            held.append((rel, l, why[i]))
-            if i == 0 and rel != "memory.md" and wiki.WHEN.match(l.strip()):
+            held += [(rel, x, why[at + n]) for n, x in enumerate(piece) if x.strip()]
+            if at == 0 and rel != "memory.md" and wiki.WHEN.match(l.strip()):
                 # the team's as it is shown here, never one that is hidden
                 left += [o for o in seen.get(rel, [])[:1] if wiki.WHEN.match(o.strip())] or [_when(rel[6:])]
                 continue
-            was = replaced.get((facts["lines"].get(prov.key(rel, l)) or {}).get("was"))
-            if was and was not in have:
-                have.add(was)
-                left.append(was)
+            left += replaced.by(piece, [(facts["lines"].get(prov.key(rel, x)) or {}).get("was") for x in piece])
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in left]
         else:
@@ -1154,6 +1179,46 @@ def _screen(facts, theirs, shown, approved, env):
                 e = dict(e, text=None)
         out["forgotten"].append(e)
     return out, held, names
+
+
+def _whole(rel, rows, why):
+    """`why` ({number of a line of `rows`: why it stays, or None}) with all lines of a code block that holds a refused one:
+    "secret" when one is, as the block is not kept without it."""
+    out, at = dict(why), 0
+    for piece in _pieces(rel, rows):
+        there = range(at, at + len(piece))
+        at += len(piece)
+        got = [why[i] for i in there if why.get(i)]
+        if got and len(piece) > 1:
+            out.update((i, "secret" if "secret" in got else why.get(i) or got[0]) for i in there)
+    return out
+
+
+class _Replaced(object):
+    """What of the team's lines `seen` of file `rel` is not in mine, `rows`, as something of mine took its place."""
+
+    def __init__(self, rel, seen, rows):
+        self.pieces, self.have = _pieces(rel, seen), set(_pieces(rel, rows))
+        self.of_key, self.of_line = {}, {}  # {a line's key: its piece's number}, {a line of code blocks: their numbers}
+        for i, piece in enumerate(self.pieces):
+            self.of_key.update((prov.key(rel, l), i) for l in piece if prov.eligible(rel, l))
+            for l in set(_content(piece)) if len(piece) > 1 else ():
+                self.of_line.setdefault(l, []).append(i)
+
+    def by(self, piece, was):
+        """The lines that `piece` replaced, each piece given once: those with the keys `was`; else, for a code block, the
+        block that shares the most lines with it."""
+        hits = list(dict.fromkeys(self.of_key[k] for k in was if k in self.of_key))
+        if not hits and len(piece) > 1:
+            shared = {}
+            for l in set(_content(piece)):
+                for i in self.of_line.get(l, ()):
+                    if self.pieces[i] not in self.have:
+                        shared[i] = shared.get(i, 0) + 1
+            hits = [max(sorted(shared), key=shared.get)] if shared else []
+        hits = [self.pieces[i] for i in hits if self.pieces[i] not in self.have]
+        self.have.update(hits)
+        return _lines(hits)
 
 
 def _when(page):
@@ -1229,37 +1294,56 @@ def hold(ident, rel, text, why):
 def _to_own(own, rel, rows, when, records):
     """Write the lines `rows` of the team's file `rel` to the user's own notes: to memory.md, or to the own page of that
     name (`when`: the first line of a new one, unless `rows` has one), with their `records`. A line that is there is left
-    as it is."""
+    as it is; a code block is written whole, unless it is there whole."""
     placed = []  # (file, line, the line's key in the team's wiki)
-    if rel != "memory.md":
-        name, cur = rel[6:], wiki.read(own, rel[6:])
-        if cur["text"] is None and wiki.WHEN.match(rows[0].strip()):
-            when = rows[0]
+
+    def to_page(name, pieces, when):
+        cur = wiki.read(own, name)
+        if cur["text"] is None and wiki.WHEN.match(pieces[0][0].strip()):
+            when = pieces[0][0]
         head = (cur["text"] or when or _when(name)).rstrip("\n")
         have = set(prov.norm(l) for l in head.split("\n"))
-        # a page has one `when:` line, the first: another one stands there as a note
-        add = ["- " + l.strip() if wiki.WHEN.match(l.strip()) else l for l in rows if prov.norm(l) not in have]
+        blocks, add = set(_pieces(rel, head.split("\n"))), []
+        for p in pieces:
+            if p in blocks if len(p) > 1 else prov.norm(p[0]) in have:
+                continue
+            # a page has one `when:` line, the first: another one stands there as a note
+            add += ["- " + p[0].strip()] if wiki.WHEN.match(p[0].strip()) else p
         try:
             if add or cur["text"] is None:
                 wiki.write(own, name, "\n".join([head] + add) + "\n", cur["base"], "team", "lines that are not shared",
                            dup_ok=True)
-            placed = [(rel, l, prov.key(rel, l)) for l in rows]
-        except wiki.WikiError:  # the page is full: memory.md has no cap
-            pass
-    if not placed:
-        for l in rows:
-            text = prov.norm(l)
-            try:
-                wiki.memory_add(own, "memory", text, "team", dup_ok=True)
-                placed.append(("memory.md", _bullet(text), prov.key(rel, l)))
-            except wiki.WikiError:
-                pass  # refused there too: held.json has it
+        except wiki.WikiError:  # the page is full
+            return False
+        placed.extend(("pages/" + name, l, prov.key(rel, l)) for p in pieces for l in p)
+        return True
+
+    pieces = _pieces(rel, rows)
+    if rel != "memory.md" and to_page(rel[6:], pieces, when):
+        pieces = []
+    for p in [p for p in pieces if len(p) > 1]:  # memory.md, which has no cap, holds single lines: another page
+        names = ("%s-%d.md" % (rel[6:-3][:36], n) for n in range(2, 10))
+        if any(to_page(n, [p], when) for n in names):
+            pieces.remove(p)
+    for l in _lines(pieces):
+        text = prov.norm(l)
+        try:
+            wiki.memory_add(own, "memory", text, "team", dup_ok=True)
+            placed.append(("memory.md", _bullet(text), prov.key(rel, l)))
+        except wiki.WikiError:
+            pass  # refused there too: held.json has it
 
     def go(meta):
         for to, line, k in placed:
             if isinstance(records.get(k), dict):
                 meta["lines"].setdefault(prov.key(to, line), dict(records[k], text=prov.norm(line)[:prov.MAX_TEXT]))
     wiki.meta_update(own, go)
+
+
+def _with_blanks(rows, text):
+    """The lines `rows`, which were held of the page `text`, with the blank lines of its code blocks."""
+    full = dict((tuple(l for l in unit if l.strip()), unit) for _, unit in _units(text.split("\n")) if len(unit) > 1)
+    return _lines(full.get(p, p) for p in _pieces("", rows))
 
 
 def _write_wiki(folder, facts):
@@ -1455,12 +1539,25 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     merged, lost = merge(facts, mine, shown)
     now, overlap = _keys(merged), []
     forgot = set(e["tag"] for e in merged["forgotten"])
-    for page, rows in lost:  # together: a key block's inner lines have no form of their own
+
+    def keep(rel, rows, default):
         why = dict((i, "secret" if wiki.secret_problem(l) else None) for i, l in enumerate(rows))
-        why = _screen_page(rows, sorted(why), why)
-        overlap += [("pages/" + page, l, why[i] or "conflict") for i, l in enumerate(rows)]
-    overlap += [(_rel(k), l, "secret" if wiki.secret_problem(l) else "review") for k, l in _keys(mine).items()
-                if k in unsure and k not in now and k.split("#")[1][:8] not in forgot]
+        if rel != "memory.md":  # together: a key block's inner lines have no form of their own
+            why = _screen_page(rows, sorted(why), why)
+        why = _whole(rel, rows, dict((i, why[i] or default) for i in why))
+        overlap.extend((rel, l, why[i]) for i, l in enumerate(rows))
+    for page, rows in lost:
+        keep("pages/" + page, rows, "conflict")
+    for rel, rows in _rows(mine).items() if unsure else ():
+        left_out = set(_pieces(rel, [l for r, l, _ in overlap if r == rel]))
+        open_lines = []
+        for piece in dict.fromkeys(_pieces(rel, rows)):
+            keys = [prov.key(rel, l) for l in piece if prov.eligible(rel, l)]
+            some = tuple(l for l in piece if l.strip())
+            if some not in left_out and any(k in unsure and k not in now and (len(piece) > 1 or k.split("#")[1][:8] not in
+                                                                              forgot) for k in keys):
+                open_lines += some
+        keep(rel, open_lines, "review")
 
     gone_home = set(prov.key(rel, l) for rel, l, _ in overlap)
     new, gone, replaced = _changes(mine, merged)
@@ -1478,8 +1575,10 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     held = overlap + held
     done["held"] += len(held) + len(names)
     for rel in sorted(set(rel for rel, _, why in held if why != "secret")):
-        page = mine["pages"].get(rel[6:], "").split("\n")[0]
-        _to_own(own, rel, [l for r, l, why in held if r == rel and why != "secret"],
+        text = mine["pages"].get(rel[6:], "")
+        page = text.split("\n")[0]
+        rows = [l for r, l, why in held if r == rel and why != "secret"]
+        _to_own(own, rel, rows if rel == "memory.md" else _with_blanks(rows, text),
                 page if wiki.WHEN.match(page) and len(page) <= wiki.WHEN_CHARS and _readable(page) else None, raw["lines"])
     for rel, l, why in held + [(rel, rel[6:], why) for rel, why in names]:
         hold(ident, rel, l, why)
