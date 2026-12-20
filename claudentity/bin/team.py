@@ -1680,8 +1680,9 @@ def _apply_default(name, own, folder, default):
         text = "".join(_bullet(e) + "\n" for e in default["rules"])
         if (wiki.read_text(os.path.join(folder, "rules.md")) or "") != text:
             wiki._write(os.path.join(folder, "rules.md"), text)
+    if "rules" in default or "soul" in default:
         import teamcmd
-        teamcmd.rules_came(name, default["rules"])
+        teamcmd.rules_came(name, default)
 
 
 def _receive(name, ident, link, base, unsure, author, roots, came, default, done):

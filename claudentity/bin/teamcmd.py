@@ -243,17 +243,18 @@ def same(row, kind, text):
     return (row["kind"], row["text"]) == (kind, text)
 
 
-def want(ident, kind, text, session=None):
-    """Note that a change of the team's rules or soul is to be proposed; whether it is new, or waits still. One thing is
-    proposed once; one that was refused only when a command asks again. For a caller that holds the records lock."""
+def want(ident, kind, text, session=None, state="waiting", again=False):
+    """Note that a change of the team's rules or soul is to be proposed (`state` "review": when the user asks for it);
+    whether it is new, or waits still. One thing is proposed once: again when a command asks for one that was refused or
+    waits for review, or (`again`) for one whose pull request was closed. For a caller that holds the records lock."""
     rows = proposals(ident)
     for r in rows:
-        if same(r, kind, text) and (session or r.get("state") != "refused"):
+        if same(r, kind, text) and not again and (session or r.get("state") not in ("refused", "review")):
             return r.get("state") in ("waiting", "open")
     rows = [r for r in rows if not same(r, kind, text)]
-    keep(ident, rows + [{"kind": kind, "text": text, "state": "waiting", "branch": None, "url": None, "time": wiki.stamp(),
+    keep(ident, rows + [{"kind": kind, "text": text, "state": state, "branch": None, "url": None, "time": wiki.stamp(),
                          "session": session}])
-    return True
+    return state == "waiting"
 
 
 def update(ident, row, **fields):
@@ -294,20 +295,28 @@ def send_row(name, ident, remote, row):
     update(ident, row, state="sent", url=got["url"], error=None)
 
 
-def rules_came(name, rules):
-    """The approved `rules` of the team of identity `name` came. One that the user had proposed is theirs alone no more: its
-    line leaves their own rules.md, and what is merged leaves the list. For a caller that holds the records lock."""
+def rules_came(name, default):
+    """The default branch's rules and soul came (`default`: team._fetch_default's; one it has not is not known). A rule that
+    this user proposed is theirs alone no more: its line leaves their own rules.md (one they had before stays theirs), and
+    what is merged leaves the list. For a caller that holds the records lock."""
     import learn
     own, ident = core.identity_wiki_path(name), core.identities()[name]
+    rules, soul, rows = default.get("rules"), default.get("soul"), proposals(ident)
+    mine = set(r["text"] for r in rows if r["kind"] == "add")
 
     def tidy():
         lines = wiki._lines(own, "rules")
-        left = [l for l in lines if not (l.startswith("- ") and prov.norm(l) in rules)]
+        left = [l for l in lines if not (l.startswith("- ") and prov.norm(l) in rules and prov.norm(l) in mine)]
         if left != lines:
             wiki._save_memory(own, "rules", lines, left, "team", "now a rule of the team: %d" % (len(lines) - len(left)), None)
-    learn.aside("taking out an own rule that is the team's now", learn.tracked, own, None, tidy)
-    rows, about = proposals(ident), wiki.soul_about(own)
-    left = [r for r in rows if not (r["text"] == about if r["kind"] == "soul" else (r["text"] in rules) == (r["kind"] == "add"))]
+    if rules is not None and mine:
+        learn.aside("taking out an own rule that is the team's now", learn.tracked, own, None, tidy)
+
+    def merged(r):
+        if r["kind"] == "soul":
+            return soul is not None and r["text"] == soul
+        return rules is not None and (r["text"] in rules) == (r["kind"] == "add")
+    left = [r for r in rows if not merged(r)]
     if left != rows:
         learn.aside("the list of proposals", keep, ident, left)
 
@@ -332,14 +341,20 @@ def send_waiting(name, ident, link, cwd):
                 send_row(name, ident, remote, row)
             except (team.TeamError, Stop) as e:
                 core.log_feedback("team", "a proposal to the team of %s did not go: %s" % (name, e))
-                if isinstance(e, Stop) or e.unsent and not isinstance(e, team.Rejected):
+                if isinstance(e, team.AuthError):  # access may come back: it waits, and the session is told once
+                    if session and not row.get("told"):
+                        update(ident, row, told=True)
+                        learn.tell(session, "proposing the change of the rules to the team failed, as the repository refuses "
+                                            "this user; the next sync tries again (claudentity team status)")
+                elif isinstance(e, Stop) or e.unsent and not isinstance(e, team.Rejected):
                     update(ident, row, state="refused", error=str(e))
                     if session:
-                        learn.tell(session, "the rule holds for you; proposing it to the team failed (claudentity team status)")
+                        learn.tell(session, "%sproposing it to the team failed (claudentity team status)" % (
+                            "the rule holds for you; " if row["kind"] == "add" else ""))
                 continue
             if session and row["state"] == "sent":
-                learn.tell(session, "proposed your rule to the team: %s" % (row["url"] or "branch " + row["branch"]))
-    except (team.TeamError, core.StateError, OSError) as e:
+                learn.tell(session, "proposed the change of the rules to the team: %s" % (row["url"] or "branch " + row["branch"]))
+    except (team.TeamError, core.StateError, OSError, wiki.WikiError) as e:
         core.log_feedback("team", "proposals to the team of %s wait: %s" % (name, e))
 
 
@@ -347,20 +362,26 @@ PROPOSED = ("The team's rules and soul change when the pull request is merged in
             "the user makes it from the branch on the repository's site.")
 
 
-def propose_now(name, ident, link, kind, text):
+def propose_now(name, ident, link, kind, text, again=False):
     """Propose one thing for a command: {"branch", "url"}, with "already" when that was done before; None when the default
-    branch says it already."""
+    branch says it already. `again`: anew, as its pull request was closed."""
     import team
+
+    def row_now():
+        return next((r for r in proposals(ident) if same(r, kind, text)), None)
     with core.locked():
         still(name, ident, link)
-        want(ident, kind, text)
-        row = next(r for r in proposals(ident) if same(r, kind, text))
-    if row["state"] == "sent":
-        return {"branch": row["branch"], "url": row["url"], "already": True}
+        want(ident, kind, text, again=again)
     with core.locked("team-" + ident, team.LOCK_WAIT):
-        update(ident, row, session=None)  # now the user asks for it
         remote = at(ident, link["url"], os.getcwd())
         remote.fetch()
+        with core.locked():
+            row = row_now()  # a sync or another command may have sent it meanwhile
+        if row is None:  # the default branch had it: done
+            return None
+        if row["state"] == "sent":
+            return {"branch": row["branch"], "url": row["url"], "already": True}
+        update(ident, row, session=None)  # now the user asks for it
         send_row(name, ident, remote, row)
     return {"branch": row["branch"], "url": row["url"]} if row["state"] == "sent" else None
 
@@ -400,7 +421,7 @@ def team_rule(args):
         out["holds"] = "the rule holds for you now, and for the team when the pull request is merged"
     out["rule"] = text
     try:
-        out["proposed"] = propose_now(name, ident, link, args.action, text)
+        out["proposed"] = propose_now(name, ident, link, args.action, text, args.again)
     except (team.TeamError, core.StateError, Stop) as e:
         raise not_proposed(e, rule=text, holds=out["holds"])
     return out
@@ -738,9 +759,20 @@ def the_pointer(cwd):
     return got
 
 
+def not_borrowed(there):
+    """Stop when an identity is linked to the team that the pointer `there` names by its id, in another repository: a pointer
+    that anybody may have written does not stand for that team."""
+    for name in sorted(core.identities()):
+        link = core.team_link(name)
+        if link and link["team"] == there["id"] and address(link["url"]) != address(there["url"]):
+            raise Stop("this project's .claudentity/team.json names the team of identity %s by its id, but another repository "
+                       "(%s, not %s): it is not that team. Nothing changed" % (name, there["url"], link["url"]))
+
+
 def decline(args):
     """`claudentity team decline`."""
     there = the_pointer(where(args))
+    not_borrowed(there)
     with core.locked():
         set_declined(there["id"])
     return {"declined": there["id"], "name": there["name"], "url": there["url"],
@@ -756,6 +788,7 @@ def join(args):
     there, ids = the_pointer(cwd), core.identities(strict=True)
     if there["version"] > team.VERSION:
         raise Stop("the team's data has a newer format (%d) than this claudentity knows: update claudentity" % there["version"])
+    not_borrowed(there)
     mine = [n for n in sorted(ids) if (core.team_link(n) or {}).get("team") == there["id"]]
     if mine:
         return {"identity": mine[0], "team": there["id"], "url": there["url"], "already": True}
@@ -845,6 +878,12 @@ def leave(args):
     import teamnotes
     ids = core.identities()
     ident = ids.get(args.identity)
+    state = making(ident) if ident else {}
+    if state:  # its facts are at the remote: leaving would strand them there
+        raise Stop("a `claudentity team create` of identity %s did not end: run the same command again to finish it. To give the "
+                   "team up instead, delete the branch %s%s of %s at its host, then the folder %s" % (
+                       args.identity, team_branch(), " and the branch " + state["branch"] if state.get("branch") else "",
+                       state.get("url"), prov.fwd(core.team_dir(ident))))
     if ident and not core.team_link(args.identity) and os.path.isdir(core.team_dir(ident)):
         with core.locked("team-" + ident, team.LOCK_WAIT):  # an earlier run, or a `team create`, stopped
             return {"identity": args.identity, "left": None, "copy_deleted": teamnotes.drop_folder(core.team_dir(ident))}
@@ -874,10 +913,16 @@ def leave(args):
             set_declined(link["team"])  # opening the project does not ask at once whether to join
             os.remove(os.path.join(own, core.TEAM_FILE))
         out["copy_deleted"] = teamnotes.drop_folder(core.team_dir(ident))
-    out["own"] = len(team._keys(teamnotes.facts_of(own)))
+    out.update(own=len(team._keys(teamnotes.facts_of(own))), declined=link["team"])
     out["note"] = ("The identity is the user's alone again: nothing is shared or received. What was shared stays with the team. "
-                   "The `unsent` lines were never sent; they are in the own notes now.")
+                   "The `unsent` lines were never sent; they are in the own notes now. The team is not offered again when the "
+                   "project is opened: `claudentity team join` in a checkout of it joins it again.")
     return out
+
+
+def team_branch():
+    import team
+    return team.BRANCH
 
 
 def count(rows):
@@ -997,6 +1042,13 @@ def held_back(e, env):
     return needs([(rel, l, "the check holds it: it names a secret, a login or this machine") for rel, l, _ in e.rows], env)
 
 
+def held_kind(line, env):
+    """The kind of share.check that holds `line` back, or None. A word or env line passes when it is named; a secret never."""
+    import share
+    found = share.check(line, env)
+    return found and found[0]
+
+
 def candidates(lines, env):
     """An entry for each of the `lines` [(file, line)], to choose from."""
     import share
@@ -1027,10 +1079,14 @@ def named(args, notes, rules, env):
             raise Stop("no line of the own notes has the tag %s: see `claudentity team held`. Nothing was shared" % ", ".join(unknown))
         return tags
     piece = " ".join(args.text.split())
-    hits = [x for x in lines if prov.norm(x[1]) == piece] or [x for x in lines if piece in prov.norm(x[1])]
+    whole = [x for x in lines if prov.norm(x[1]) == piece]
+    hits = whole or [x for x in lines if piece in prov.norm(x[1])]
     tags = set(teamnotes.tag_of(*x) for x in hits)
-    if len(tags) == 1:
+    if len(tags) == 1 and (whole or not any(held_kind(l, env) in ("word", "env") for _, l in hits)):
         return tags
+    if len(tags) == 1:  # naming it lets it pass the check: by its tag or all its words, never by a piece of them
+        raise Stop("that line is held back from the team (see `what`): name it by its tag (--tags) or give all of its text, once "
+                   "the user has read it. Nothing was shared", candidates=candidates(hits, env))
     if not hits and any(piece in l for l in rules):
         raise Stop(A_RULE)
     docs = [recall.Doc(str(i), "own", prov.norm(l), "") for i, (_, l) in enumerate(lines)] if not hits else []
@@ -1121,6 +1177,11 @@ def restore(args):
                    forgotten=[as_forgotten(x) for x in hits])
     owner, e = hits[0]  # the team's, when it is on both lists
     if learn.team_forgotten_path(owner):
+        if piece not in (e["text"], e["tag"]) and held_kind(e["text"], None) in ("word", "env"):  # naming it lets it pass: never a piece of it
+            import share
+            found = share.check(e["text"])
+            raise Stop("that fact is held back from the team (see `what`): give its tag or all of its text, once the user has read "
+                       "it. Nothing was restored", candidates=[dict(as_forgotten(hits[0]), why=found[0], what=found[1])])
         return restore_team(name, ident, link, owner, e)
     return restore_own(name, ident, owner, e)
 

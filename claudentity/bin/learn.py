@@ -1067,6 +1067,36 @@ def offer_rule(identity, ident, item, cwd, session):
     return teamcmd.want(ident, "add", text, session)
 
 
+def rule_change(identity, ident, item, cwd, session):
+    """A spoken removal or change (`replaces`) of a rule that is the team's, not the user's own: the removal is proposed by
+    the next sync, and the team's rule holds until it is merged. None when the item names no rule of the team's, or an own
+    one at least as well: it goes on as ever. Else what became of it: "queued", "known" (proposed before), "review" (the
+    team's link says the user decides: `rules remove --team` proposes it), or why it is left alone. `cwd`: as in route."""
+    link = core.team_link(identity)
+    piece = " ".join(str(item.get("replaces") if item.get("text") else item.get("remove") or "").split())
+    if not link or not piece:
+        return None
+    w = core.wiki
+
+    def level(rows):
+        return 2 if piece in rows else int(any(piece in e for e in rows))
+    theirs = [" ".join(e.split()) for e in w.memory_entries(core.team_wiki(identity), "rules")]
+    hits = [e for e in theirs if e == piece] or [e for e in theirs if piece in e]
+    if not hits or level([" ".join(e.split()) for e in w.memory_entries(core.identity_wiki_path(identity), "rules")]) >= level(theirs):
+        return None
+    import team  # only for a linked identity
+    import teamcmd
+    why = "me" if item.get("scope") != "team" else "folder" if not team.eligible(link, cwd) else \
+        "more than one rule of the team holds it" if len(hits) > 1 else None
+    if why:
+        note("left alone, a rule of the team's (%s): %s" % (why, json.dumps(item, ensure_ascii=False)[:200]))
+        return why
+    if link.get("auto") is not True:
+        teamcmd.want(ident, "remove", hits[0], session, state="review")
+        return "review"
+    return "queued" if teamcmd.want(ident, "remove", hits[0], session) else "known"
+
+
 HELD = "the list of lines held back from the team"
 
 
@@ -1554,6 +1584,15 @@ def apply_entry(entry):
                 note("dropped, no identity for session %s: %s" % (entry.get("session"), json.dumps(item, ensure_ascii=False)[:200]))
                 continue
             extra, why = {}, None
+            if there and who != SHARED and item.get("target") == "rules" and (removing or isinstance(item.get("replaces"), str)):
+                took = aside("proposing a change of the team's rules", rule_change, identity, ident, item, cwd, entry.get("session"))
+                if took == "queued":
+                    _changed[identity] = cwd
+                if took and removing:
+                    continue
+                if took:  # the new rule is the user's at once, and offered to the team as any other
+                    item = dict(item)
+                    item.pop("replaces")
             try:
                 folder, item, why = route(identity, item, cwd)
                 if folder is None:
@@ -3321,6 +3360,7 @@ def add_parser(sub):
     ru.add_argument("text", nargs="*")
     ru.add_argument("--identity", help="the identity (`shared`: the rules for every identity); the only one when there is just one")
     ru.add_argument("--team", action="store_true", help="add, remove: propose it to the identity's team, as a pull request")
+    ru.add_argument("--again", action="store_true", help="with --team: propose it anew, as its pull request was closed")
     ru.set_defaults(func=lambda args: cmd_rules(args))
     ls.add_parser("status", help="whether learning is on, the excluded folders and today's cost") \
         .set_defaults(func=lambda args: cmd_learn_set("status", None))

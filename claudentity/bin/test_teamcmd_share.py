@@ -32,6 +32,15 @@ class TestShare(Commands):
         self.assertNotIn(WORD, self.own_facts())
         self.sync(pushed=0, held=0)  # it stays approved
 
+    def test_a_piece_of_text_never_lets_a_held_line_pass(self):
+        self.know(WORD)
+        got = self.ask("share", "deploy", code=1)
+        self.assertEqual([(c["tag"], c["why"]) for c in got["candidates"]], [(self.tag(WORD), "word")])
+        self.assertNotIn(self.tag(WORD), team._approved(self.id("shop")))
+        self.assertEqual((self.there(), self.own_facts()), ("- " + LINT, [WORD]))
+        self.ask("share", "--tags", self.tag(WORD))
+        self.assertIn(WORD, self.there())
+
     def test_no_match_or_more_than_one_gives_the_candidates(self):
         self.know("The db port is 5433", "The web port is 8080", LUNCH)
         got = self.ask("share", "port is", code=1)
@@ -103,6 +112,15 @@ class TestRestore(Commands):
         self.sync("b")
         self.assertEqual(sorted(self.facts()), sorted([LINT, WORD]))
         self.assertIn("error", self.ask("restore", "make lint", code=1))  # it is on the list no more
+
+    def test_a_piece_of_text_restores_no_held_line(self):
+        self.joined(LINT, WORD)
+        self.assertEqual(self.cli("forget", WORD, "--identity", "shop"), 0, self.err)
+        got = self.ask("restore", "deploy", code=1)
+        self.assertEqual([(c["tag"], c["why"]) for c in got["candidates"]], [(self.tag(WORD), "word")])
+        self.assertEqual(self.facts(), [LINT])
+        self.ask("restore", WORD)
+        self.assertEqual(sorted(self.facts()), sorted([LINT, WORD]))
 
     def test_a_dropped_text_cannot_be_restored(self):
         self.joined(LINT, WORD)

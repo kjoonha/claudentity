@@ -226,6 +226,19 @@ class TestCreate(Commands):
         self.assertEqual(json.loads(got["pointer"]["text"]), json.loads(self.run_git(srv, "show", "trunk:.claudentity/team.json")))
         self.sync(pushed=0)
 
+    def test_create_stopped_after_making_the_default_branch(self):
+        srv = self.bare_repo("team.git", OTHER)
+        self.know(LINT)
+        with mock.patch.object(teamnotes, "push_first", side_effect=team.TeamError("the connection was lost")):
+            self.create(self.tag(LINT), more=["--repo", OTHER], code=1)
+        self.assertEqual((core.team_link("shop"), self.own_facts()), (None, [LINT]))
+        self.assertIn(".claudentity/team.json", self.run_git(srv, "ls-tree", "-r", "--name-only", "main"))
+        got = self.create(self.tag(LINT), more=["--repo", OTHER])
+        self.assertIsNone(got["proposed"])
+        self.assertEqual(json.loads(self.run_git(srv, "show", "main:.claudentity/team.json"))["id"], got["team"])
+        self.assertEqual(self.run_git(srv, "show", "claudentity:memory.md"), "- " + LINT)
+        self.assertEqual(self.own_facts(), [])
+
     def test_create_with_repo_leaves_only_the_pointer_for_the_project(self):
         srv = self.bare_repo("team.git", OTHER)
         self.run_git(None, "clone", "-q", self.srv, self.path("seed"))

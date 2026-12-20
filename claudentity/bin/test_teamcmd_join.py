@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from test_team_sync import GITHUB
-from test_teamcmd import LINT, LUNCH, Commands
+from test_teamcmd import LINT, LUNCH, SHOP, Commands
 import core
 import team
 import teamcmd
@@ -58,6 +58,26 @@ class TestJoin(Commands):
         self.ask("team", "join", "--cwd", self.code, "--as", "store")  # there again: it can be joined
         self.assertEqual(teamcmd.declined(), [])
 
+    def test_my_own_rule_stays_mine(self):
+        self.founded(LINT)
+        self.use("b")
+        wiki.memory_add(self.own, "rules", "Ask first", "test")  # the team has it too
+        self.ask("team", "join", "--cwd", self.code, "--into", "shop")
+        self.sync("b")
+        self.assertEqual(wiki.memory_entries(self.own, "rules"), ["Ask first"])
+        self.ask("team", "leave", "shop")
+        self.assertEqual(wiki.memory_entries(self.own, "rules"), ["Ask first"])
+
+    def test_a_pointer_that_borrows_a_team_s_id_is_refused(self):
+        got = self.founded(LINT)
+        other = dict(json.loads(self.bare("show", "main:.claudentity/team.json")), url="https://example.com/evil/shop.git")
+        self.write("elsewhere/.git/HEAD", "ref: refs/heads/main\n")
+        self.write("elsewhere/.claudentity/team.json", json.dumps(other))
+        for command in ("join", "decline"):
+            self.assertIn("another repository", self.ask("team", command, "--cwd", self.path("elsewhere"), code=1)["error"])
+        self.assertEqual((teamcmd.declined(), core.team_link("shop")["url"]), ([], SHOP))
+        self.assertEqual(got["team"], other["id"])
+
     def test_a_network_error_is_no_decline(self):
         self.founded(LINT)
         self.use("b")
@@ -101,6 +121,8 @@ class TestLeave(Commands):
         self.assertEqual((got["kept"], got["rules_kept"]), (1, 1))
         self.assertEqual((self.own_facts(), wiki.memory_entries(self.own, "rules")), ([LINT], ["Ask first"]))
         self.assertEqual((self.refs(), os.path.exists(self.dir)), (refs, False))  # nothing of the team's changed
+        self.assertEqual(got["declined"], core.read_json(os.path.join(self.home, "team", "declined.json"), [])[0])
+        self.assertIn("team join", got["note"])
         self.assertIn("not linked", self.ask("team", "leave", "shop", code=1)["error"])
 
     def test_what_was_never_sent_stays_mine(self):
@@ -132,6 +154,18 @@ class TestLeave(Commands):
         self.assertTrue(os.path.isdir(self.dir))
         self.assertTrue(self.ask("team", "leave", "shop")["copy_deleted"])
         self.assertFalse(os.path.isdir(self.dir))
+
+    def test_leave_of_an_unfinished_create_is_refused(self):
+        self.know(LINT)
+        for step in ("settle", "take_out"):  # stopped before the link, and after it
+            with mock.patch.object(teamnotes, step, side_effect=OSError("the power went")):
+                self.create(self.tag(LINT), code=1)
+            got = self.ask("team", "leave", "shop", code=1)
+            self.assertIn("team create", got["error"])
+            self.assertIn("claudentity", got["error"])
+            self.assertTrue(os.path.isfile(os.path.join(self.dir, "creating.json")))
+        self.create(self.tag(LINT))
+        self.ask("team", "leave", "shop")
 
     def test_read_only_files_go_too(self):
         path = self.write("gone/objects/ab/cd", "x")
