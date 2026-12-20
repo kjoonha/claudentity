@@ -145,7 +145,9 @@ def _run(args, env, cwd=None, input=None):
 AUTH = re.compile(
     r"authentication failed|could not read (?:username|password)|permission denied \(|permission to \S+ denied"
     r"|access denied|host key verification failed|returned error: 40[13]\b|repository not found|repository '.*' not found"
-    r"|could not be found or you don't have permission|does not appear to be a git repository", re.I)
+    r"|\bunauthorized\b|not allowed to (?:push|pull|upload|download)"
+    r"|(?:could not be found|does not exist),? or you (?:don't|do not) have permission"
+    r"|does not appear to be a git repository", re.I)
 MAX_SAID = 1000  # characters of git's and the remote's words an error holds
 
 
@@ -193,11 +195,16 @@ def user_name(cwd):
 
 BRANCH = "claudentity"  # the branch of the team's facts
 EMAIL = "noreply@claudentity.invalid"  # of every commit: the user's own address is not shared
-NAME = "team"  # the remote's name; not "origin", for which a user's own configuration may hold settings
+# The remote's name. git adds the URLs of a remote of the same name in the user's configuration to ours, and would push
+# the facts there too: a name nobody gives a remote
+NAME = "claudentity-team-store"
+WHOLE = "claudentity.whole"  # set in the bare repository: its server gives no single object (_git_or_whole)
 FACTS, DEFAULT = "refs/claudentity/facts", "refs/claudentity/default"  # what the last fetch found
 SHA = re.compile(r"[0-9a-f]{40}")
 CONFIG = ("commit.gpgSign=false", "push.gpgSign=false", "push.pushOption=", "gc.auto=0", "maintenance.auto=false",
-          "color.ui=false", "color.remote=false", "i18n.commitEncoding=UTF-8")
+          "color.ui=false", "color.remote=false", "i18n.commitEncoding=UTF-8",
+          "core.protectNTFS=false")  # nothing is checked out: names Windows cannot have (aux.c) are no problem
+NO_OBJECT = re.compile(r"unadvertised object|not our ref")
 REFUSED = re.compile(r"^!\t[^\t]*\t\[([^\]]*)\](?: \((.*)\))?", re.M)  # of push --porcelain
 LOST_LOCK = re.compile(r"cannot lock ref|failed to update ref|failed to lock|incorrect old value|reference already exists")
 NOT_LOST = re.compile(r"; cannot create '|Permission denied|No space left")  # the ref cannot be written at all
@@ -206,8 +213,8 @@ NOT_LOST = re.compile(r"; cannot create '|Permission denied|No space left")  # t
 def _check_rel(rel):
     """TeamError unless `rel` is a plain path inside a repository."""
     parts = rel.split("/") if isinstance(rel, str) else [""]
-    if (any(p in ("", ".", "..") or p.lower() == ".git" for p in parts) or re.match(r"[A-Za-z]:", rel)
-            or re.search(r"[\\\x00-\x1f\x7f\ud800-\udfff]", rel)):
+    if (any(p in ("", ".", "..") or p.lower().rstrip(" .") in (".git", "git~1") for p in parts)
+            or re.search(r"[:\\\x00-\x1f\x7f\ud800-\udfff]", rel)):
         raise TeamError("not a path inside the team's repository")
 
 
@@ -221,6 +228,7 @@ class Remote(object):
         self.author = _author(author)
         self._options = None  # git's options and environment, once the repository is there (_prepare)
         self._environ = None
+        self._whole = False  # whether the default branch comes with its files' content
 
     # ---- git
 
@@ -254,19 +262,27 @@ class Remote(object):
         # hooks a configuration names (git 2.54 and later) run whatever core.hooksPath says
         for name in sorted(set(k[len("hook."):].rsplit(".", 1)[0] for k in config if k.startswith("hook."))):
             options += ["-c", "hook.%s.enabled=false" % name]
+        self._whole = config.get(WHOLE) == "true"
         if config.get(key) != self.url:
-            for args in (["init", "-q", "--bare", "--template="], ["config", "--replace-all", key, self.url]):
+            steps = [["init", "-q", "--bare", "--template="], ["config", "--replace-all", key, self.url]]
+            if key in config:  # what was fetched is another repository's
+                steps[1:1] = [["update-ref", "-d", FACTS], ["update-ref", "-d", DEFAULT],
+                              ["config", "--replace-all", WHOLE, "false"]]
+                self._whole = False
+            for args in steps:
                 p = _run(options + args, env, self.path)
                 if p.returncode:
                     raise _failed(args, p.stderr.decode("utf-8", "replace"))
-        # ssh may not ask either. A command of the user's own stays as it is (GIT_SSH too: GIT_SSH_COMMAND would win)
+        # ssh may not ask either. A command or program (GIT_SSH) of the user's own runs as it is, without BatchMode: not
+        # every one knows the option, and GIT_SSH_COMMAND would replace it
         if "core.sshcommand" not in config and not env.get("GIT_SSH_COMMAND") and not env.get("GIT_SSH"):
             env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
         self._options, self._environ = options, env
 
     def _config(self, options, env):
         """{key: value} of the settings that matter here, the user's own included."""
-        args = ["config", "-z", "--get-regexp", r"^(remote\.%s\.url|core\.sshcommand|hook\..*\.(command|event))$" % NAME]
+        args = ["config", "-z", "--get-regexp",
+                r"^(remote\.%s\.url|claudentity\.whole|core\.sshcommand|hook\..*\.(command|event))$" % NAME]
         p = _run(options + args, env, self.path)
         if p.returncode not in (0, 1):  # 1: none is set
             raise _failed(args, p.stderr.decode("utf-8", "replace"))
@@ -303,13 +319,36 @@ class Remote(object):
         if target == "refs/heads/" + BRANCH:  # the first branch of a new repository: no rules come from there
             head = None
         for ref, source, want, how in ((FACTS, "refs/heads/" + BRANCH, facts, ["--no-filter"]),
-                                       (DEFAULT, "HEAD", head, ["--depth", "1", "--filter=blob:none"])):
+                                       (DEFAULT, "HEAD", head, ["--depth", "1", "--no-filter" if self._whole
+                                                                else "--filter=blob:none"])):
             have = self._commit_at(ref)
             if want and want != have:
-                self._git(["fetch", "-q", "--no-tags", "--no-recurse-submodules"] + how
-                          + [NAME, "+%s:%s" % (source, ref)])
+                self._fetch_ref(source, ref, how)
             elif have and not want:
                 self._git(["update-ref", "-d", ref])
+
+    def _fetch_ref(self, source, ref, how):
+        self._git(["fetch", "-q", "--no-tags", "--no-recurse-submodules"] + how + [NAME, "+%s:%s" % (source, ref)])
+
+    def _git_or_whole(self, args):
+        """The result of `git <args>`, which may ask the remote for a file's content. Some servers filter but then give
+        no single object: from such a one the default branch is fetched again with its files, now and from now on."""
+        p = self._git(args, codes=None)
+        if p.returncode == 0 or self._whole or not NO_OBJECT.search(p.stderr.decode("utf-8", "replace")):
+            return p
+        have = self._commit_at(DEFAULT)
+        if have:
+            # without the ref git does not tell the server that it has the commit, so all of it comes
+            # (--refetch does this too, from git 2.36)
+            self._git(["update-ref", "-d", DEFAULT])
+            try:
+                self._fetch_ref("HEAD", DEFAULT, ["--depth", "1", "--no-filter"])
+            except TeamError:
+                self._git(["update-ref", DEFAULT, have])
+                raise
+            self._git(["config", "--replace-all", WHOLE, "true"])
+            self._whole = True
+        return self._git(args, codes=None)
 
     def _commit_at(self, ref):
         return self._out(["rev-parse", "-q", "--verify", ref], codes=(0, 1)) or None
@@ -330,16 +369,24 @@ class Remote(object):
             what, _, name = row.partition(b"\t")
             if what.startswith(b"100"):  # not a symbolic link (120000), a submodule (160000) or a folder (040000)
                 try:
-                    out[name.decode("utf-8")] = what.split()[2].decode("ascii")
-                except UnicodeDecodeError:
-                    pass  # no file of claudentity's
+                    rel = name.decode("utf-8")
+                    _check_rel(rel)
+                except (UnicodeDecodeError, TeamError):
+                    continue  # no file of claudentity's, and maybe one that leads out of a folder it is joined to
+                out[rel] = what.split()[2].decode("ascii")
         return out
 
     def read(self, commit, rel):
         """The content of the regular file `rel`, or None. May ask the remote for it (the default branch's files)."""
         _check_rel(rel)
         blob = self._files(commit, rel).get(rel)
-        return self._git(["cat-file", "blob", blob]).stdout if blob else None
+        if not blob:
+            return None
+        args = ["cat-file", "blob", blob]
+        p = self._git_or_whole(args)
+        if p.returncode:
+            raise _failed(args, p.stderr.decode("utf-8", "replace"))
+        return p.stdout
 
     def names(self, commit, folder):
         """The names of the regular files directly in `folder` ("" is the top), sorted."""
@@ -390,12 +437,12 @@ class Remote(object):
         self._check_commit(commit)
         args = ["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no", NAME,
                 "%s:refs/heads/%s" % (commit, branch)]
-        p = self._git(args, codes=None)
+        p = self._git_or_whole(args)
         text = p.stderr.decode("utf-8", "replace")
         if p.returncode == 0:
             return "\n".join(_remote_said(text))
         refused = REFUSED.search(p.stdout.decode("utf-8", "replace"))
-        if not refused:
+        if not refused or NO_OBJECT.search(text):  # git here could not make what it sends: no refusal
             raise _failed(args, text)
         kind, why = refused.group(1), refused.group(2) or ""
         if kind == "rejected" and why in ("fetch first", "non-fast-forward"):

@@ -645,9 +645,12 @@ class TestRemote(GitBase):
         self.assertIs(type(e.exception), team.TeamError)
 
     def test_a_rule_commit_changes_one_file_of_the_default_branch(self):
-        for allowed in ("true", "false"):  # a server without --filter too
+        # a server without --filter too, and one that filters but gives no single object later (protocol 0)
+        for allowed, protocol in (("true", "2"), ("false", "2"), ("true", "0")):
             self.bare("config", "uploadpack.allowFilter", allowed)
-            remote, branch = self.remote_at("filter-" + allowed), "rules-" + allowed
+            self.config("[protocol]\n\tversion = %s\n" % protocol)
+            branch = "rules-%s-%s" % (allowed, protocol)
+            remote = self.remote_at(branch)
             remote.fetch()
             base = remote.default_commit()
             self.assertEqual(base, self.bare("rev-parse", "main"))
@@ -661,6 +664,48 @@ class TestRemote(GitBase):
             self.assertEqual(remote.read(base, ".claudentity/rules.md"), b"- Ask first\n")
             self.assertEqual(remote.read(base, "app.py"), b"print(2)\n")
 
+    def test_a_server_that_gives_no_single_object(self):
+        self.config("[protocol]\n\tversion = 0\n")
+        self.remote.fetch()
+        base = self.remote.default_commit()
+        self.assertEqual(self.remote.read(base, ".claudentity/rules.md"), b"- Ask first\n")
+        self.assertEqual(self.remote.default_commit(), base)
+        work = self.path("work")
+        self.run_git(None, "clone", "-q", self.url, work)
+        self.write("work/.claudentity/rules.md", "- Two\n")
+        self.commit_all(work, "three")
+        self.run_git(work, "push", "-q", "origin", "HEAD:main")
+        again = self.remote_at("mine")  # it is remembered: the next commit comes with its files
+        again.fetch()
+        os.rename(self.srv, self.path("away.git"))
+        self.assertEqual(again.read(again.default_commit(), ".claudentity/rules.md"), b"- Two\n")
+
+    def test_a_failed_download_of_the_files_keeps_the_default_commit(self):
+        self.config("[protocol]\n\tversion = 0\n")
+        self.remote.fetch()
+        base = self.remote.default_commit()
+        real = core.run_timed
+
+        def run(argv, *a, **kw):
+            if "fetch" in argv:
+                raise OSError("no connection")
+            return real(argv, *a, **kw)
+        with mock.patch.object(core, "run_timed", run):
+            with self.assertRaises(team.TeamError):
+                self.remote.read(base, "app.py")
+        self.assertEqual(self.remote.default_commit(), base)
+        self.assertEqual(self.remote.read(base, "app.py"), b"print(2)\n")
+
+    def test_names_windows_cannot_have_do_not_stop_a_rule_commit(self):
+        blob = self.bare("rev-parse", "main:app.py")
+        tree = subprocess.run(["git", "mktree", "-z"], cwd=self.srv, check=True, stdout=subprocess.PIPE, input=(
+            "100644 blob %s\taux.c\x00" % blob + "100644 blob %s\tend \x00" % blob).encode("ascii")).stdout.decode().strip()
+        self.bare("update-ref", "refs/heads/main", self.bare("commit-tree", tree, "-m", "x"))
+        self.remote.fetch()
+        c = self.remote.commit({".claudentity/rules.md": b"- x\n"}, self.remote.default_commit(), True, "claudentity: rules")
+        self.remote.push(c, "rules")
+        self.assertEqual(self.bare("diff", "--name-only", "main", "rules"), ".claudentity/rules.md")
+
     def test_a_commit_adds_changes_and_deletes(self):
         one = self.remote.commit({"memory.md": b"- a\r\n", "pages/a.md": b"a", "pages/b.md": b"b"}, None, False, "x")
         two = self.remote.commit({"pages/a.md": None, "pages/none.md": None, "pages/c.md": b"c"}, one, True, "x")
@@ -672,7 +717,7 @@ class TestRemote(GitBase):
 
     def test_what_a_commit_refuses(self):
         for rel in ("/etc/x", "C:/x", "c:x", "../x", "a/../x", "a\\b", ".git/config", "a/.GIT/x", "", ".", "a//b", "a/",
-                    "a\nb", "a\0b", u"\ud800"):
+                    "a\nb", "a\0b", u"\ud800", "pages/c:x", "a/.git ./x", "GIT~1/x"):
             with self.assertRaises(team.TeamError, msg=repr(rel)):
                 self.remote.commit({rel: b"x"}, None, False, "x")
 
@@ -725,6 +770,7 @@ class TestRemote(GitBase):
         self.remote.fetch()
         self.run_git(None, "init", "-q", "--bare", "--template=", self.path("empty.git"))
         moved = self.remote_at("mine", self.file_url(self.path("empty.git")))
+        self.assertEqual((moved.facts_commit(), moved.default_commit()), (None, None))  # not the old repository's
         moved.fetch()
         self.assertEqual((moved.facts_commit(), moved.default_commit()), (None, None))
 
@@ -733,18 +779,32 @@ class TestRemote(GitBase):
         env = dict(os.environ, GIT_INDEX_FILE=self.path("index"))
         rows = [("120000", blob, "pages/link.md"), ("160000", self.bare("rev-parse", "main"), "pages/sub"),
                 ("100644", blob, u"pages/한글 [x].md"), ("100755", blob, "pages/run.md"), ("100644", blob, "pages/deep/x.md"),
-                ("120000", blob, "memory.md")]
-        subprocess.run(["git", "update-index", "-z", "--index-info"], cwd=self.srv, env=env, check=True,
+                ("120000", blob, "memory.md"), ("100644", blob, "pages/a\nb.md"),
+                ("100644", blob, "pages/ok.md")]
+        subprocess.run(["git", "-c", "core.protectNTFS=false", "update-index", "-z", "--index-info"], cwd=self.srv, env=env, check=True,
                        input="".join("%s %s\t%s\0" % r for r in rows).encode("utf-8"))
         tree = subprocess.check_output(["git", "write-tree"], cwd=self.srv, env=env).decode().strip()
         self.bare("update-ref", "refs/heads/claudentity", self.bare("commit-tree", tree, "-m", "x"))
         self.remote.fetch()
         c = self.remote.facts_commit()
-        self.assertEqual(sorted(self.remote.names(c, "pages")), ["run.md", u"한글 [x].md"])
+        self.assertEqual(sorted(self.remote.names(c, "pages")), ["ok.md", "run.md", u"한글 [x].md"])
         self.assertEqual(self.remote.read(c, u"pages/한글 [x].md"), b"print(2)\n")
         for rel in ("pages/link.md", "pages/sub", "pages/sub/x", "pages", "memory.md", "none.md", "pages/*.md"):
             self.assertIsNone(self.remote.read(c, rel), rel)
         self.assertEqual(self.remote.names(c, "memory.md"), [])
+
+    def test_names_that_lead_out_of_a_folder_are_not_there(self):
+        blob = self.bare("rev-parse", "main:app.py")
+
+        def tree(*rows):  # as a hand-made push may hold it: mktree checks no name
+            return subprocess.run(["git", "mktree", "-z"], cwd=self.srv, check=True, stdout=subprocess.PIPE,
+                                  input="".join("%s\x00" % r for r in rows).encode("ascii")).stdout.decode().strip()
+        pages = tree(*("100644 blob %s\t%s" % (blob, n) for n in ("..\\..\\evil.md", "a\nb.md", "c:x.md", "ok.md")))
+        self.bare("update-ref", "refs/heads/claudentity",
+                  self.bare("commit-tree", tree("040000 tree %s\tpages" % pages), "-m", "x"))
+        self.assertIn("evil.md", self.bare("ls-tree", "-r", "claudentity"))
+        self.remote.fetch()
+        self.assertEqual(self.remote.names(self.remote.facts_commit(), "pages"), ["ok.md"])
 
     def test_a_lock_a_killed_git_left(self):
         self.remote.fetch()
@@ -859,6 +919,15 @@ class TestRemoteUser(GitBase):
                 with open(os.path.join(folder, n), "rb") as f:
                     self.assertNotIn(TOKEN.encode("ascii"), f.read(), n)
 
+    def test_a_remote_of_the_users_configuration_gets_nothing(self):
+        self.run_git(None, "init", "-q", "--bare", "--template=", self.path("theirs.git"))
+        theirs = self.file_url(self.path("theirs.git"))
+        self.config("".join("[remote \"%s\"]\n\turl = %s\n\tpushurl = %s\n" % (n, theirs, theirs)
+                            for n in ("origin", "team", "claudentity")))
+        self.round_trip()
+        self.assertEqual(self.run_git(self.path("theirs.git"), "for-each-ref"), "")
+        self.assertIn("claudentity", self.bare("for-each-ref"))
+
     def network_env(self):
         seen = []
         real = core.run_timed
@@ -909,6 +978,9 @@ class TestRemoteErrors(GitBase):
         for text in ("git@example.invalid: Permission denied (publickey).\n", "ERROR: Repository not found.\n",
                      "Host key verification failed.\n",
                      "remote: The project you were looking for could not be found or you don't have permission to view it.\n",
+                     "remote: You are not allowed to push code to this project.\n", "remote: Unauthorized\n",
+                     "fatal: repository x does not exist, or you do not have permission to access it\n",
+                     "remote: The repository does not exist or you do not have permissions to view it.\n",
                      "fatal: could not read Username for 'https://example.invalid': terminal prompts disabled\n",
                      "fatal: Authentication failed for 'https://example.invalid/x/'\n",
                      "fatal: unable to access 'https://example.invalid/x/': The requested URL returned error: 403\n"):
@@ -947,7 +1019,8 @@ class TestRemoteErrors(GitBase):
             self.assertIn("example.invalid/x", str(e))
 
     def test_a_push_refused_by_the_server(self):
-        self.server_hook("pre-receive", "echo 'Permission denied (protected branch): ask the owners' >&2\n"
+        self.server_hook("pre-receive", "echo 'Unauthorized: You are not allowed to push code to this project' >&2\n"
+                                        "echo 'Permission denied (protected branch): ask the owners' >&2\n"
                                         "echo 'see https://kim:%s@example.com/help' >&2\nexit 1\n" % TOKEN)
         with self.assertRaises(team.TeamError) as e:
             self.remote.push(self.fact(), "claudentity")
