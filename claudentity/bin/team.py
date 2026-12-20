@@ -130,9 +130,11 @@ def eligible(link, cwd):
     roots = link["roots"] if isinstance(link.get("roots"), list) else []
     left = [r for r in roots if not (isinstance(r, str) and os.path.isdir(r) and shows(r))]
     if left != roots:
+        import learn
         for name in core.identities():
             if core.team_link(name) == link:
-                core.write_json_atomic(os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), dict(link, roots=left))
+                learn.aside("dropping a merged checkout of %s" % name, core.write_json_atomic,
+                            os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), dict(link, roots=left))
         link["roots"] = left
     if not isinstance(cwd, str) or not os.path.isabs(cwd) or not os.path.isdir(cwd):
         return False
@@ -1349,16 +1351,25 @@ def hold(ident, rel, text, why):
     core.write_json_atomic(_state(ident, "held.json"), rows + [entry])
 
 
-def unhold(ident, before, after):
-    """Drop from held.json the lines that are gone from the own notes (`before`, `after`: their prov.texts): they do not
-    wait to be shared any more. For a caller that holds the records lock."""
+def held_gone(ident, before, after):
+    """The entries of held.json whose lines are gone from the own notes (`before`, `after`: their prov.texts)."""
     was, now = (set(prov.norm(l) for text in side.values() for l in text.splitlines()) for side in (before, after))
+    rows = core.read_json(_state(ident, "held.json"), [])
+    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("text"), str) and r["text"] in was - now] \
+        if isinstance(rows, list) else []
+
+
+def change_held(ident, gone, back=()):
+    """Take the entries `gone` out of held.json, as their lines do not wait to be shared any more, and put `back` those
+    whose lines are in the own notes again. For a caller that holds the records lock."""
     path = _state(ident, "held.json")
     rows = core.read_json(path, [])
-    if isinstance(rows, list):
-        left = [r for r in rows if not (isinstance(r, dict) and isinstance(r.get("text"), str) and r["text"] in was - now)]
-        if left != rows:
-            core.write_json_atomic(path, left)
+    rows = rows if isinstance(rows, list) else []
+    left = [r for r in rows if r not in gone]
+    tags = set(r.get("tag") for r in left if isinstance(r, dict))
+    left += [r for r in back if isinstance(r, dict) and r.get("tag") not in tags]
+    if left != rows:
+        core.write_json_atomic(path, left)
 
 
 def _approved(ident):
@@ -1665,7 +1676,8 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
         learn.forget_links(ident, learn.team_owner(ident), None, None, tags=tags)
 
     kept, held, names = _screen(merged, theirs, shown, _approved(ident), share.machine())
-    _note_both(ident, facts, mine, shown, kept)  # before base.json says that it came
+    # before base.json says that it came
+    learn.aside("noting what a teammate learned too", _note_both, ident, facts, mine, shown, kept)
     held = overlap + held
     done["held"] += len(held) + len(names)
     for rel in sorted(set(rel for rel, _, why in held if why != "secret")):

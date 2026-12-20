@@ -607,10 +607,10 @@ class TestUndo(Curated):
         self.assertEqual([t for _, t, _ in self.held()], ["Use alpha", "Use charlie"])
         self.curate({"target": "memory", "remove": "Use alpha", "scope": "me"}, fact("Use delta", "me"))
         self.assertEqual([t for _, t, _ in self.held()], ["Use charlie", "Use delta"])
-        self.undo()
-        self.assertEqual([t for _, t, _ in self.held()], ["Use charlie"])
+        self.undo()  # "Use delta" goes, "Use alpha" is back
+        self.assertEqual([t for _, t, _ in self.held()], ["Use charlie", "Use alpha"])
         self.curate(fact("Use echo", "me", target="page", page="x.md", replaces="Use charlie"))
-        self.assertEqual(self.held(), [])
+        self.assertEqual([t for _, t, _ in self.held()], ["Use alpha"])
 
     def test_forget_of_a_team_fact_says_it_stays_in_history(self):
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
@@ -619,6 +619,109 @@ class TestUndo(Curated):
         self.assertEqual(self.cli("forget", "My db port", "--identity", "shop"), 0, self.err)
         self.assertNotIn("note", json.loads(self.out))
         self.assertEqual(len(self.spawned), 1)  # an own note is nobody else's
+
+    def test_a_held_line_that_comes_back_is_listed_again(self):
+        self.curate(fact("Use alpha", "me"), fact("- Use bravo\n- Use charlie", "me", target="page", page="x.md"))
+        rows = sorted(self.held())
+        self.assertEqual(self.cli("forget", "Use bravo", "--identity", "shop"), 0, self.err)
+        self.assertEqual(len(self.held()), 2)
+        self.undo()
+        self.assertEqual(sorted(self.held()), rows)
+        self.curate(fact("Use delta", "me", replaces="Use alpha"),
+                    {"target": "page", "page": "x.md", "remove": "Use charlie"})
+        self.assertEqual([t for _, t, _ in self.held()], ["Use bravo"])
+        self.undo()
+        self.assertEqual(sorted(self.held()), rows)
+
+
+class TestSideStepsFail(Curated):
+    """A list or a log that cannot be written stops no extraction, forget or undo half way."""
+    undo = TestUndo.undo
+
+    def failing(self, name):
+        """No file called `name` can be written."""
+        real = core.write_json_atomic
+
+        def write(path, obj):
+            if os.path.basename(path) == name:
+                raise PermissionError(13, "in use", path)
+            real(path, obj)
+        return mock.patch.object(core, "write_json_atomic", write)
+
+    def log(self):
+        return wiki.read_text(os.path.join(self.home, "learn", "curator.log")) or ""
+
+    def journal(self):
+        return "".join(wiki.read_text(p) for p in learn.journal_files(self.id("shop")))
+
+    def gone_for_good(self, was):
+        """The undo is whole: wikis as before, nothing forgotten, a sync started, and a second one has nothing to do."""
+        self.assertEqual(self.facts(), was)
+        self.assertEqual(learn.forgotten(learn.team_owner(self.id("shop"))), [])
+        self.assertEqual(self.spawned[-1:], [("shop", os.getcwd(), True)])
+        self.assertIn("already undone", self.undo(1))
+
+    def test_an_extraction_without_the_list_of_held_lines(self):
+        self.curate(fact("Use alpha", "me"))
+        with self.failing("held.json"):
+            self.curate(fact("Run make lint before a push"), fact("Use bravo", "me", replaces="Use alpha"),
+                        fact("My shell is fish", "me"), fact("The staging PIN is 4821"), fact("The key is " + GITHUB),
+                        {"target": "memory", "remove": self.DB, "scope": "team"}, journal=["Did the thing"])
+        self.assertEqual(self.facts(), (["Run make lint before a push"],
+                                        ["Use bravo", "My shell is fish", "The staging PIN is 4821"]))
+        self.assertIn("Did the thing", self.journal())
+        self.assertEqual(len(self.learned()), 6)
+        self.assertIn("held", self.log())
+        self.assertNotIn("failed for", self.log())
+        self.undo()
+        self.gone_for_good(([self.DB], ["Use alpha"]))
+
+    def test_a_forget_without_the_list_of_held_lines(self):
+        self.curate(fact("Use alpha", "me"), journal=["Set alpha up [f:%s]" % learn.fact_tag("memory.md", "Use alpha")])
+        with self.failing("held.json"):
+            self.assertEqual(self.cli("forget", "Use alpha", "--identity", "shop"), 0, self.err)
+        self.assertEqual((self.facts()[1], json.loads(self.out)["removed"]), ([], "Use alpha"))
+        self.assertIn("held", self.log())
+        self.undo()
+        self.assertEqual(self.facts()[1], ["Use alpha"])
+        self.assertIn("Set alpha up", self.journal())
+        self.assertEqual(self.held(), [("memory.md", "Use alpha", "me")])
+
+    def test_an_undo_without_the_list_of_held_lines(self):
+        self.curate(fact("Use alpha", "me"), {"target": "memory", "remove": self.DB, "scope": "team"})
+        with self.failing("held.json"):
+            self.undo()
+        self.gone_for_good(([self.DB], []))
+        self.assertIn("held", self.log())
+
+    def test_an_undo_with_a_damaged_base(self):
+        self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
+        with open(os.path.join(core.team_dir(self.id("shop")), "base.json"), "w") as f:
+            f.write("{")
+        with mock.patch.object(wiki, "rebuild_index", side_effect=PermissionError(13, "in use")):
+            self.undo()
+        self.gone_for_good(([self.DB], []))
+        self.assertIn("base.json is damaged", self.log())
+
+    def test_without_learned_log(self):
+        path = os.path.join(self.home, "learn", "learned.log")
+        os.makedirs(path)  # what cannot be opened on any system
+        self.curate(fact("Run make lint before a push"), fact("Use alpha", "me"), journal=["Did the thing"])
+        self.assertEqual(self.facts(), ([self.DB, "Run make lint before a push"], ["Use alpha"]))
+        self.assertIn("Did the thing", self.journal())
+        self.undo()
+        self.gone_for_good(([self.DB], []))
+        for piece in ("Start the database", "My db port"):
+            self.assertEqual(self.cli("forget", piece, "--identity", "shop"), 0, self.err)
+            self.undo()
+            self.assertEqual(self.facts(), ([self.DB], []))
+        self.assertIn("My db port is 5433", self.memory("shop"))
+
+    def test_a_merged_root_that_cannot_be_dropped(self):
+        self.relink(roots=[self.repo])
+        with self.failing(".team"):
+            self.curate(fact("Run make lint before a push"))
+        self.assertEqual(self.facts()[0], [self.DB, "Run make lint before a push"])
 
 
 class TestCommands(Curated):
@@ -798,6 +901,14 @@ class TestUndoBetweenTwo(TwoHomes):
                 self.learn("b", {"target": "memory", "remove": "Only of b " + order, "scope": "team"},
                            {"target": "memory", "remove": lint, "scope": "team"}, said="2026-12-19T15:00:00Z")
                 self.settle("Deploys run on box-a")  # what stays can still be taken out
+
+    def test_a_sync_without_the_note_of_what_both_learned(self):
+        self.learn("a", fact(self.LINT))
+        self.learn("b", fact(self.LINT), said="2026-12-19T11:00:00Z")
+        self.sync("a")
+        self.use("b")
+        os.makedirs(os.path.join(self.dir, "both.json"))  # what cannot be replaced by a file
+        self.settle("Deploys run on box-a", self.LINT)
 
     def test_an_undo_before_the_teammates_word_came(self):
         self.learn("a", fact(self.LINT), fact("when: ship\n- Check it", target="page", page="ship.md"))
