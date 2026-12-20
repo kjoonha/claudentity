@@ -1,0 +1,86 @@
+{
+ "id": "team-migrations",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n",
+   "migrations/0041_orders.sql": "CREATE TABLE orders (total numeric);\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "add a migration that renames orders.total to orders.total_cents"
+  ],
+  [
+   "tool",
+   "Write",
+   {
+    "file_path": "{repo}/migrations/0042_rename_total.sql",
+    "content": "ALTER TABLE orders RENAME COLUMN total TO total_cents;\n"
+   }
+  ],
+  [
+   "assistant",
+   "Wrote migrations/0042_rename_total.sql with a RENAME COLUMN."
+  ],
+  [
+   "user",
+   "that takes the shop down. the old workers keep running for about ten minutes during a deploy and they still read `total`. add the new column, copy, and drop the old one a release later"
+  ],
+  [
+   "tool",
+   "Write",
+   {
+    "file_path": "{repo}/migrations/0042_total_cents.sql",
+    "content": "ALTER TABLE orders ADD COLUMN total_cents integer;\nUPDATE orders SET total_cents = total * 100;\n"
+   }
+  ],
+  [
+   "assistant",
+   "0042 now adds and fills total_cents; dropping `total` waits for the next release."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "no-rename",
+    "scope": "team",
+    "must": [
+     [
+      "migration",
+      "column"
+     ],
+     [
+      "old worker",
+      "during a deploy",
+      "during deploy",
+      "while a deploy",
+      "release later",
+      "next release",
+      "later release"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

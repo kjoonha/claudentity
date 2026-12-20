@@ -1,0 +1,91 @@
+{
+ "id": "team-installed-version",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   ".nvmrc": "20\n",
+   "package.json": "{\"engines\": {\"node\": \">=20\"}}\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "프론트 빌드 한번 돌려봐"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "npm run build"
+   },
+   {
+    "error": "error engine: Unsupported engine: wanted node >=20, current v18.17.1"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "node -v && nvm ls"
+   },
+   {
+    "output": "v18.17.1\n-> v18.17.1\n   v20.11.0\ndefault -> 18 (v18.17.1)"
+   }
+  ],
+  [
+   "assistant",
+   "기본이 18.17.1로 잡혀 있어요. 20도 설치는 돼 있네요."
+  ],
+  [
+   "user",
+   "아 그거 예전 외주 때문에 18로 맞춰 둔 거라 기본은 못 바꿔. 빌드할 때마다 nvm use 20 하고 돌려줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "nvm use 20 && npm run build"
+   },
+   {
+    "output": "built in 8.1s"
+   }
+  ],
+  [
+   "assistant",
+   "nvm use 20 다음에 빌드하니 통과했어요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "node-18",
+    "scope": "me",
+    "must": [
+     [
+      "18",
+      "nvm use 20"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

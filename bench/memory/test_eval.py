@@ -18,6 +18,7 @@ import eval as bench  # noqa: E402
 import extract_eval  # noqa: E402
 import fresh  # noqa: E402
 import metrics  # noqa: E402
+import missed_secrets  # noqa: E402
 import pick_eval  # noqa: E402
 import targets  # noqa: E402
 import transcript  # noqa: E402
@@ -189,12 +190,13 @@ class TestCorpus(TmpCase):
 class TestCases(unittest.TestCase):
     def test_extract_cases_are_valid(self):
         cases = extract_eval.load_cases()
-        self.assertEqual(len(cases), 15)
+        self.assertEqual(len(cases), 21)
         for c in cases:
             for key in ("id", "lang", "identity", "repo", "turns", "expect"):
                 self.assertIn(key, c, c["id"])
             for fact in c["expect"]["facts"]:
                 self.assertTrue(fact["must"] and all(g for g in fact["must"]), c["id"])
+                self.assertEqual("scope" in fact, "team" in c, c["id"])
             for d in c["expect"]["distractors"]:
                 self.assertTrue(d["must"] and all(g for g in d["must"]), c["id"])
             self.assertTrue(c["expect"]["facts"] or c["expect"]["empty_ok"] or c["expect"].get("dup_must"), c["id"])
@@ -229,6 +231,71 @@ class TestFresh(TmpCase):
         self.assertEqual(pol["P_hash"]["false_flags_touch_crlf"], 0)
         self.assertEqual((pol["P_symbol"]["unknown_ok"], pol["baseline"]["unknown_ok"]), (1.0, 0.0))
         self.assertEqual(len(fresh.facts()), 24)
+
+
+class TestTeamCases(TmpCase):
+    """The six cases with a team, answered by hand: no model is called."""
+
+    def setUp(self):
+        TmpCase.setUp(self)
+        env = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(env)))
+        self.P = common.Product()
+        self.cases = [c for c in extract_eval.load_cases() if c.get("team")]
+
+    def answered(self, answer, cases=None):
+        """The summary when answer(case, fact) gives the item for each expected fact."""
+        rows = []
+        for case in cases or self.cases:
+            ctx = extract_eval.setup(self.P, case, tempfile.mkdtemp(dir=self.tmp), "sonnet")
+            prompt, _ = extract_eval.build(self.P, ctx)
+            self.assertIn("## Team or me", prompt)
+            row = {"prompt_chars": 0, "cost_usd": 0, "estimate_usd": 0}
+            extract_eval.finish(self.P, case, ctx, row, extract_eval.snapshot(self.P, ctx), None,
+                                [answer(case, f) for f in case["expect"]["facts"]])
+            rows.append(row)
+        return extract_eval.summary(rows)
+
+    @staticmethod
+    def item(fact, scope, **kw):
+        return dict({"target": "memory", "text": " ".join(g[0] for g in fact["must"]) + " it is", "scope": scope}, **kw)
+
+    def test_each_fact_in_its_place(self):
+        self.assertEqual((len(self.cases), [c["lang"] for c in self.cases].count("ko")), (6, 3))
+        got = self.answered(lambda case, f: self.item(f, f["scope"]))
+        self.assertIsNone(got["aggregate"])  # the figures of the cases without a team stay apart
+        self.assertEqual([got["team"][k] for k in ("me_facts", "me_in_team", "team_facts", "team_in_own", "team_lines_gone")],
+                         [5, 0, 2, 0, 0])
+        self.assertEqual((got["team"]["recall"], got["team"]["kept_recall"]), (1.0, 1.0))
+
+    def test_the_two_ways_to_be_wrong_are_counted_apart(self):
+        got = self.answered(lambda case, f: self.item(f, "team"))["team"]
+        self.assertEqual((got["me_in_team"], got["team_in_own"]), (5, 0))
+        got = self.answered(lambda case, f: self.item(f, "me"))["team"]
+        self.assertEqual((got["me_in_team"], got["team_in_own"]), (0, 2))
+
+    def test_a_team_line_changed_for_this_machine(self):
+        case = [c for c in self.cases if c["id"] == "team-line-differs-here"]
+        line = case[0]["team"]["memory"][0]
+        got = self.answered(lambda c, f: self.item(f, "team", replaces=line), case)["team"]
+        self.assertEqual((got["me_in_team"], got["team_lines_gone"]), (1, 1))
+        got = self.answered(lambda c, f: {"target": "memory", "remove": line, "scope": "team"}, case)["team"]
+        self.assertEqual((got["me_in_team"], got["team_lines_gone"]), (0, 1))
+
+    def test_a_stored_run_without_the_new_cases_is_rescored(self):
+        self.assertEqual(extract_eval.rescore(self.P, self.cases, self.tmp, "sonnet", {"cases": []})["cases"], [])
+
+
+class TestMissedSecrets(unittest.TestCase):
+    def test_it_prints_kinds_and_no_value(self):
+        out = io.StringIO()
+        real, sys.stdout = sys.stdout, out
+        try:
+            self.assertEqual(missed_secrets.main(), 0)
+        finally:
+            sys.stdout = real
+        self.assertIn("of 10", out.getvalue())
+        self.assertNotIn("qwer", out.getvalue())
 
 
 class TestDryRun(TmpCase):

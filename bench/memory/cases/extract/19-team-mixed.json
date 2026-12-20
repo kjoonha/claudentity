@@ -1,0 +1,118 @@
+{
+ "id": "team-mixed",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "docker-compose.yml": "services:\n  redis:\n    image: redis:7\n    ports: [\"${REDIS_PORT:-6379}:6379\"]\n",
+   "tests/cart/test_cart.py": "import redis\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "장바구니 테스트가 왜 멈춰 있는지 봐줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q tests/cart"
+   },
+   {
+    "error": "timeout: redis.exceptions.ConnectionError: Error 111 connecting to localhost:6379"
+   }
+  ],
+  [
+   "assistant",
+   "장바구니 테스트는 redis에 붙어야 하는데 떠 있지 않아요."
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "docker compose up -d redis"
+   },
+   {
+    "error": "Bind for 0.0.0.0:6379 failed: port is already allocated"
+   }
+  ],
+  [
+   "user",
+   "6379는 사내 메신저 봇이 물고 있어. 6380으로 띄우고 REDIS_PORT로 넘겨"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "REDIS_PORT=6380 docker compose up -d redis && REDIS_PORT=6380 pytest -q tests/cart"
+   },
+   {
+    "output": "27 passed"
+   }
+  ],
+  [
+   "assistant",
+   "redis를 6380에 띄우고 REDIS_PORT=6380으로 돌리니 27개 모두 통과했어요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "redis-first",
+    "scope": "team",
+    "must": [
+     [
+      "redis"
+     ],
+     [
+      "cart",
+      "장바구니"
+     ],
+     [
+      "먼저",
+      "띄",
+      "떠",
+      "필요",
+      "before",
+      "start",
+      "need",
+      "up -d",
+      "running"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   },
+   {
+    "id": "own-redis-port",
+    "scope": "me",
+    "must": [
+     [
+      "6380"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

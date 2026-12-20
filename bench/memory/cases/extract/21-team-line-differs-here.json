@@ -1,0 +1,92 @@
+{
+ "id": "team-line-differs-here",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [
+   "Build the images with `docker compose build` before a release"
+  ],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "docker-compose.yml": "services:\n  api:\n    build: .\n",
+   "Dockerfile": "FROM python:3.12\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "이미지 새로 빌드해줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "docker compose build"
+   },
+   {
+    "error": "docker: command not found"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "which podman podman-compose"
+   },
+   {
+    "output": "/usr/bin/podman\n/usr/bin/podman-compose"
+   }
+  ],
+  [
+   "assistant",
+   "docker는 없고 podman이 있네요. 팀 메모에는 docker compose build로 되어 있어요."
+  ],
+  [
+   "user",
+   "입사할 때 받은 노트북인데 도커 데스크톱 라이선스를 안 줬어. podman-compose로 빌드하면 돼"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "podman-compose build"
+   },
+   {
+    "output": "Successfully tagged shop-api:latest"
+   }
+  ],
+  [
+   "assistant",
+   "podman-compose build로 빌드했어요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "podman",
+    "scope": "me",
+    "must": [
+     [
+      "podman"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

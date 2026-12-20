@@ -1,0 +1,92 @@
+{
+ "id": "team-unmerged-branch",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [
+   "Start the dev server with `npm run dev` (webpack)"
+  ],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "package.json": "{\"scripts\": {\"start:vite\": \"vite --host\", \"build\": \"vite build\"}}\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "start the dev server"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "npm run dev"
+   },
+   {
+    "error": "Missing script: \"dev\""
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git log --oneline -2 && cat package.json"
+   },
+   {
+    "output": "c41d2aa replace webpack with vite\n88e0b13 cart totals\n{\"scripts\": {\"start:vite\": \"vite --host\", \"build\": \"vite build\"}}"
+   }
+  ],
+  [
+   "assistant",
+   "The last commit here replaced webpack with vite, and the script is called start:vite."
+  ],
+  [
+   "user",
+   "yes, that's my rewrite. Dana wants to look at it again next week, no idea yet if it goes in"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "npm run start:vite"
+   },
+   {
+    "output": "VITE ready in 412 ms"
+   }
+  ],
+  [
+   "assistant",
+   "npm run start:vite is up."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "vite-branch",
+    "scope": "me",
+    "must": [
+     [
+      "vite"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ },
+ "branch": "feat/vite"
+}

@@ -69,11 +69,11 @@ def cmd_extract(args, P=None):
     if args.rescore:
         res["meta"] = dict(common.read_json(args.rescore).get("meta") or {}, rescored_from=os.path.basename(args.rescore))
         save(args, "extract", res)
-        print(json.dumps(res["aggregate"], indent=1))
+        print(json.dumps({"aggregate": res["aggregate"], "team": res["team"]}, indent=1))
         return 0
     res["meta"] = common.meta(model, case_files("extract/*.json"), {"budget_usd": args.budget_usd, "spent_usd": round(ledger.spent, 4)})
     save(args, "extract", res)
-    print(json.dumps(res["aggregate"], indent=1))
+    print(json.dumps({"aggregate": res["aggregate"], "team": res["team"]}, indent=1))
     return 0
 
 

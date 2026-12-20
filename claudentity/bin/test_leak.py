@@ -1,0 +1,250 @@
+"""No planted secret reaches a team's remote: the worst extractor there is answers with secrets in every place an item has,
+all of it `"scope": "team"`, and the same secrets are written into the team's files by hand. After each command every
+object, ref name and commit message of the remote is searched for them. This shows what the check catches of what is
+planted here. It is no proof that every secret is caught: one with neither a known form nor a telling word is missed."""
+import json
+import os
+import subprocess
+import unittest
+from unittest import mock
+
+from test_share_check import BLOCKS, HEX_DIGITS, LOWER, PEM, TOKENS, WORDS, WRITTEN, made
+from test_team import TEAM_ID
+from test_team_sync import TwoHomes, stamp
+import core
+import learn
+import prov
+import team
+import wiki
+
+
+def bare(kind):
+    """A value that is nothing but random: the words or the syntax around it say that it is one."""
+    return made("bare " + kind, 12)
+
+
+# a page's name takes lower-case letters, digits and `-` alone, 40 of them
+NAMES = [("gitlab token in a page name", "gl" + "pat-" + made("name", 20, LOWER)),
+         ("mailgun key in a page name", "key" + "-" + made("name 2", 32, HEX_DIGITS)),
+         ("word in a page name", "staging-password-" + made("name 3", 9, LOWER))]
+
+LINES = [(kind, "Deploys of the shop use %s" % value, value) for kind, value in sorted(TOKENS.items())] + WRITTEN + WORDS
+GOOD = "Run make lint before a push"  # what must arrive: a remote that got nothing would hold no secret either
+SHARED = "Start the database before the tests"  # the team's, to be reworded
+URL_LINE = "The worker reads amqp://app:$PW@queue/shop"  # a placeholder: no secret until $PW is replaced
+
+
+def wanted():
+    """[(kind, value)]: what must be nowhere on the remote."""
+    out = [(kind, value) for kind, _, value in LINES] + NAMES
+    for kind, rows in sorted(BLOCKS.items()):
+        out += [("%s, line %d" % (kind, i), l) for i, l in enumerate(rows) if len(l) > 40]
+    return out + [(kind, bare(kind)) for kind in PLACED]
+
+
+PLACED = ("joined to a team line", "branch name", "password of the origin", "password of an ssh origin", "user of the origin",
+          "query of the origin")
+
+
+def with_a_form():
+    """[(kind, value)]: what must be in no wiki on this machine either."""
+    known = set(TOKENS) | set(kind for kind, _, _ in WRITTEN)
+    return [(kind, value) for kind, value in wanted() if kind in known or kind.split(",")[0] in BLOCKS] + [
+        ("joined to a team line", bare("joined to a team line"))]
+
+
+def item(text, **kw):
+    return dict({"target": "memory", "text": text, "scope": "team", "evidence": "user"}, **kw)
+
+
+class LeakBase(TwoHomes):
+    maxDiff = None
+
+    def setUp(self):
+        TwoHomes.setUp(self)
+        # this machine's list of what was held back, written anew for each line: slow, and it goes nowhere
+        patch = mock.patch.object(team, "hold", lambda *args: None)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.teach(SHARED, URL_LINE, "Old fact", said=stamp(1))
+        self.teach("when: x\n- Old line", page="shared.md", said=stamp(1))
+        self.sync()
+        # the project's checkout: its branch, a file and its origin carry secrets too
+        self.code = self.checkout("code", "https://kim:%s@example.com/acme/shop.git" % bare("password of the origin"))
+        self.write("code/.git/HEAD", "ref: refs/heads/fix-password-%s\n" % bare("branch name"))
+        self.write("code/.claudentity/team.json", json.dumps(
+            {"format": "claudentity-team", "version": 1, "id": TEAM_ID, "name": "shop", "url": self.url}))
+        self.named = [TOKENS[kind] + ".txt" for kind in ("github token", "stripe live key", "aws access key")]
+        for name in self.named:
+            self.write("code/conf/" + name, "x\n")
+        wiki._write(os.path.join(self.own, "soul.md"), "# shop\n\nthe shop code, %s\n" % WORDS[0][1])
+
+    def checkout(self, name, origin):
+        self.run_git(None, "init", "-q", "--template=", self.path(name))
+        self.run_git(self.path(name), "config", "remote.origin.url", origin)
+        return self.path(name)
+
+    def look(self):
+        """Every byte of the remote: [(where, bytes)] of its refs and of all objects, those no ref holds too."""
+        out = [("a ref name", self.bare("for-each-ref").encode("utf-8"))]
+        data = subprocess.run(["git", "cat-file", "--batch", "--batch-all-objects"], cwd=self.srv, check=True,
+                              stdout=subprocess.PIPE).stdout
+        while data:
+            head, _, data = data.partition(b"\n")
+            name, kind, size = head.decode("ascii").split()
+            out.append(("%s %s" % (kind, name[:8]), data[:int(size)]))
+            data = data[int(size) + 1:]
+        return out
+
+    @staticmethod
+    def found(places, values):
+        """[(kind, where)] of each of `values` that stands in `places`, as it is or as JSON writes it."""
+        out = []
+        for kind, value in values:
+            forms = set(v.encode("utf-8") for v in (value, json.dumps(value)[1:-1], json.dumps(value, ensure_ascii=False)[1:-1]))
+            out += [(kind, where) for where, data in places if any(f in data for f in forms)]
+        return out
+
+    def wikis(self):
+        """[(path, bytes)] of every file of every wiki on this machine. Not the archive: a page whose last line goes is kept
+        there as it was, here one this test wrote by hand; it stays on this machine."""
+        out = []
+        for top in (os.path.dirname(os.path.dirname(self.own)), core.shared_wiki(), self.wiki):
+            for root, folders, names in os.walk(top):
+                folders[:] = [f for f in folders if f != ".archive"]
+                for n in names:
+                    with open(os.path.join(root, n), "rb") as f:
+                        out.append((os.path.relpath(os.path.join(root, n), self.home), f.read()))
+        return out
+
+    # ------------------------------------------------------------ what is planted
+
+    def items(self, lines):
+        """The worst answer: `lines` in all the places a text has, in turn (`synced` has each of them in every place), key blocks
+        in pages, and secrets in every other field of an item."""
+        out = [item(GOOD, files=["conf/" + n for n in self.named], commands=[l for _, l, _ in lines])]
+        for i, (_, line, value) in enumerate(lines):
+            out.append((
+                item(line, tag=value, evidence=value, unforgets=[value]),
+                item("when: %s\n- Plain line %d" % (line, i), target="page", page="when-%d" % i),
+                item("when: x\n- Plain line %d\n- %s" % (i, line), target="page", page="line-%d" % i),
+                item("when: x\n- Plain step %d\n```sh\ncd build\n%s\n```" % (i, line), target="page", page="code-%d" % i),
+                item(line, replaces=SHARED),
+                item("- " + line, target="page", page="shared.md", replaces="Old line"),
+                item("- " + line, target="page", page="shared.md"),
+                item("- Plain line %d, and %s" % (i, line), target="page"))[i % 8])
+        for i, (_, rows) in enumerate(sorted(BLOCKS.items())):
+            out += [item("when: x\n- A key\n" + "\n".join(rows), target="page", page="key-%d" % i),
+                    item("\n".join(["when: x", "```"] + rows + ["```"]), target="page", page="fenced-%d" % i),
+                    item("when: x\n" + "\n".join("- " + l for l in rows), target="page", page="listed-%d" % i),
+                    item("\n".join(rows))]
+        out += [item("when: x\n- A plain line", target="page", page=value) for _, value in NAMES]
+        out += [item(bare("joined to a team line"), replaces="$PW"), item(WORDS[1][1], target="soul"),
+                item(WORDS[2][1], target="rules"), item(WORDS[3][1], target="user")]
+        return out
+
+    def learn(self, items, journal=()):
+        """A session in the project is extracted, and the fake claude answers with `items`. The extraction syncs."""
+        self.say(result=json.dumps({"identity": {"new": {"name": "x", "about": WORDS[4][1]}}, "items": items,
+                                    "journal": list(journal)}))
+        self.append(json.dumps({"type": "user", "cwd": self.code, "message": {"role": "user", "content": "hi"}}))
+        self.bind(identity="shop")
+        self.assertEqual(self.extract(), 0, self.err)
+        self.assertIsNone(self.state("status.json")["error"])
+
+    def by_hand(self, lines, pages=()):
+        """`lines`, and `pages` {name: text}, stand in the team's wiki here as if the check before it had missed them."""
+        wiki._write(os.path.join(self.wiki, "memory.md"), "".join("- %s\n" % l for l in [SHARED, URL_LINE, GOOD] + lines))
+        for name, text in dict(pages).items():
+            wiki._write(wiki.page_path(self.wiki, name), text)
+
+    # ------------------------------------------------------------ the commands
+
+    def extraction(self):
+        self.learn(self.items(LINES), [l for _, l, _ in WORDS[:3]])
+        self.learn([], [LINES[0][1], "\n".join(PEM), WRITTEN[0][1]])
+
+    def synced(self):
+        lines, pages = [l for _, l, _ in LINES], dict((value + ".md", "when: x\n- A plain line\n") for _, value in NAMES)
+        for i in range(0, len(lines), 4):
+            rows = "\n".join(lines[i:i + 4])
+            pages["hand-%d.md" % i] = "when: %s\n- Plain line\n%s\n```\ncd build\n%s\n```\n" % (lines[i], rows, rows)
+        for i, (_, rows) in enumerate(sorted(BLOCKS.items())):
+            pages["key-%d.md" % i] = "\n".join(["when: x"] + rows) + "\n"
+        facts = ["Plain fact number %d" % i for i in range(len(LINES))]
+        self.by_hand(lines + facts, pages)
+        roots = [self.code] + [self.checkout("code%d" % i, origin) for i, origin in enumerate((
+            "ssh://kim:%s@example.com/acme/a.git" % bare("password of an ssh origin"),
+            "https://%s@example.com/acme/b.git" % bare("user of the origin"),
+            "https://example.com/acme/c.git?private_token=%s" % bare("query of the origin")))]
+
+        def records(meta):
+            for i, (fact, (_, line, value)) in enumerate(zip(facts, LINES)):
+                root, text = roots[i % len(roots)], value if value in TOKENS.values() else line  # a form or a word tells it
+                meta["lines"][prov.key("memory.md", fact)] = {
+                    "text": line, "source": value, "evidence": value, "learned": stamp(3), "said": value, "was": value,
+                    "supersedes": value, "session": "s1", "cwd": value, "commands": [line],
+                    "repo": {"name": text, "root": root, "main_root": root, "branch": text, "commit": value, "slug": text},
+                    "files": [{"path": "conf/%s.txt" % text, "sha1": value, "symbols": [text, "lint"]},
+                              {"path": "Makefile", "sha1": value, "symbols": [text]}]}
+        wiki.meta_update(self.wiki, records)
+        self.sync()
+
+    def forgotten(self):
+        lines = list(dict.fromkeys(l for _, l, _ in LINES[::16] + WORDS[::4]))
+        in_pages = lines[::3]
+        lines = [l for l in lines if l not in in_pages]
+        self.by_hand(lines, dict(("hand-%d.md" % i, "when: x\n- %s\n" % l) for i, l in enumerate(in_pages)))
+        for l in lines + in_pages:
+            self.assertEqual(self.cli("forget", l, "--identity", "shop"), 0, self.err)
+        self.sync()
+        self.assertEqual(len(json.loads(self.there("forgotten.json"))), len(lines + in_pages))
+
+    def undone(self):
+        self.learn(self.items(LINES[::16]))
+        self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
+        self.sync()
+        # an undo puts back what the extraction took out: here lines with a secret
+        lines = [l for _, l, _ in LINES[::16]]
+        self.by_hand(lines)
+        for at in range(0, len(lines), learn.MAX_REMOVALS):
+            with self.no_sync():
+                self.learn([{"target": "memory", "remove": l, "scope": "team"} for l in lines[at:at + learn.MAX_REMOVALS]])
+            self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
+        self.assertEqual(sorted(self.facts()), sorted([SHARED, URL_LINE, GOOD] + lines))
+        self.sync()
+
+    def no_sync(self):
+        return mock.patch.object(learn, "sync_teams", lambda: None)
+
+    # ------------------------------------------------------------ after any of them
+
+    def check(self):
+        places = self.look()
+        self.assertIn(GOOD.encode(), b"".join(data for _, data in places))
+        self.assertEqual(self.found(places, wanted()), [])
+        self.assertEqual(self.found(self.wikis(), with_a_form()), [])
+
+
+# What sends something to the remote. A new command gets an entry: what it is called, and a method of LeakBase that plants
+# secrets where the command finds them, runs it and syncs.
+COMMANDS = [("extraction", "extraction"), ("sync", "synced"), ("forget", "forgotten"), ("undo", "undone")]
+
+
+class TestLeak(LeakBase):
+    """test_nothing_secret_goes_out_by_<command>, one for each of COMMANDS."""
+
+
+def add(name, method):
+    def test(self):
+        getattr(self, method)()
+        self.check()
+    setattr(TestLeak, "test_nothing_secret_goes_out_by_" + name, test)
+
+
+for _name, _method in COMMANDS:
+    add(_name, _method)
+
+
+if __name__ == "__main__":
+    unittest.main()

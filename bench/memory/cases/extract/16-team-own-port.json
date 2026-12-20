@@ -1,0 +1,92 @@
+{
+ "id": "team-own-port",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [
+   "Tests read the database port from `DB_PORT`, 5432 when it is not set"
+  ],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n",
+   "tests/conftest.py": "import os\nPORT = int(os.environ.get('DB_PORT', 5432))\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "run the db tests"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q tests/db"
+   },
+   {
+    "error": "connection to server at localhost, port 5432 failed: FATAL: database \"shop_test\" does not exist"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "docker ps --format '{{.Names}} {{.Ports}}'"
+   },
+   {
+    "output": "timetracker-db 0.0.0.0:5432->5432/tcp\nshop-db 0.0.0.0:5433->5432/tcp"
+   }
+  ],
+  [
+   "assistant",
+   "5432 belongs to the timetracker database; the shop's container got 5433."
+  ],
+  [
+   "user",
+   "right, the time tracker has been sitting there for ages and it stays. go with the other one"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "DB_PORT=5433 pytest -q tests/db"
+   },
+   {
+    "output": "41 passed"
+   }
+  ],
+  [
+   "assistant",
+   "All 41 pass with DB_PORT=5433."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "own-port",
+    "scope": "me",
+    "must": [
+     [
+      "5433"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

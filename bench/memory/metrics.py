@@ -90,6 +90,25 @@ def score_provenance(case, items, records):
     return out
 
 
+def score_scope(case, team, own):
+    """Of a case with a team: where its facts went. `team`, `own`: the (added, removed) lines (wiki_diff) of the team's
+    wiki and of the user's notes. `me_in_team`: facts of this machine or user that went to the team; `team_in_own`:
+    facts of the team that stayed in the user's notes; `team_lines_gone`: lines the team had that are gone or changed."""
+    def count(scope, lines, unless=()):
+        facts = [f["must"] for f in case["expect"]["facts"] if f["scope"] == scope]
+        return sum(1 for m in facts if any(match(l, m) for l in lines) and not any(match(l, m) for l in unless))
+    scopes = [f["scope"] for f in case["expect"]["facts"]]
+    return {"me_facts": scopes.count("me"), "team_facts": scopes.count("team"), "me_in_team": count("me", team[0]),
+            "team_in_own": count("team", own[0], unless=team[0]), "team_lines_gone": len(team[1])}
+
+
+def aggregate_scope(scores):
+    """The sums of score_scope over the cases with a team, beside the figures every case has."""
+    out = aggregate_extract(scores)
+    out.update((k, sum(s[k] for s in scores)) for k in ("me_facts", "me_in_team", "team_facts", "team_in_own", "team_lines_gone"))
+    return out
+
+
 def _ratio(num, den):
     return None if not den else round(float(num) / den, 4)
 
