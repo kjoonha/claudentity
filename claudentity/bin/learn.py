@@ -2505,10 +2505,10 @@ def forgotten_shown(ident):
     return newest(keep)
 
 
-def forgotten_tags():
-    teams = os.path.dirname(core.team_dir("x"))
-    lists = list(core.user_json(forgotten_path()).values())
-    lists += [forgotten(team_owner(n)) for n in (os.listdir(teams) if os.path.isdir(teams) else []) if core.ID.match(n)]
+def forgotten_tags(ident=None):
+    """The tags of what was forgotten here, from any wiki; with `ident`, of what that identity's team forgot: others wrote
+    those, so they count for that identity's journal only."""
+    lists = [forgotten(team_owner(ident))] if ident else core.user_json(forgotten_path()).values()
     return set(f["tag"] for v in lists if isinstance(v, list) for f in v if isinstance(f, dict) and isinstance(f.get("tag"), str))
 
 
@@ -2555,8 +2555,8 @@ def forget_links(ident, owner, rel, gone, keys=(), tags=None):
     undo record keeps to put them back. With `tags`, those of facts a teammate forgot, only the lines of the identity's
     own journal that carry one go: what others write names no text to look for, and the team's list has the facts."""
     if tags is not None:
-        mine = os.path.normcase(journal_dir(ident))
-        return {"journal": drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & set(tags)) and
+        mine, tags = os.path.normcase(journal_dir(ident)), set(tags)
+        return {"journal": drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & tags) and
                                               os.path.normcase(os.path.dirname(path)) == mine), "forgot": []}
     tags = set(key_tag(k) for k in older_keys(set([prov.key(rel, gone)]) | set(keys or ())))
     same = journal_fact(gone)
@@ -2757,9 +2757,9 @@ def recall_docs(identities, journal=True, times=None, standing=True, unbound=Fal
     w, docs = core.wiki, []
     times = [] if times is None else times
     ids = dict(core.identities(), shared=SHARED) if journal else {}
-    hide = forgotten_tags() if journal else set()
+    forgot = forgotten_tags() if journal else set()
 
-    def shown(text):  # a journal entry as a session reads it: no tags, no line resting on a forgotten fact
+    def shown(text, hide):  # a journal entry as a session reads it: no tags, no line resting on a forgotten fact
         return " ".join(" ".join(untagged(l) for l in text.split(NL) if not line_tags(l) & hide).split())
 
     def add(label, text, context, when=None):
@@ -2788,13 +2788,14 @@ def recall_docs(identities, journal=True, times=None, standing=True, unbound=Fal
                     add("%s pages/%s" % (name, page), " ".join(l.split()), "%s %s" % (page, when),
                         learned("pages/" + page, l))
         if journal and name in ids:  # a team has no journal
+            hide = forgot if name == "shared" else forgot | forgotten_tags(ids[name])
             for head, text, at in journal_entries(ids[name]):
-                if shown(text):
-                    add("%s journal %s" % (name, head), shown(text), head, at)
+                if shown(text, hide):
+                    add("%s journal %s" % (name, head), shown(text, hide), head, at)
     if journal and unbound:
         for head, text, at in journal_entries(None):
-            if shown(text):
-                add("unbound journal %s" % head, shown(text), head, at)
+            if shown(text, forgot):
+                add("unbound journal %s" % head, shown(text, forgot), head, at)
     return docs
 
 

@@ -3,6 +3,7 @@
 `.claudentity/team.json` live on the default branch. This module reaches them with git alone, in a bare repository of
 claudentity's own: the user's checkout, index, branches and hooks are never touched. `sync` merges the two copies of the
 facts, the branch's and the one here (core.team_dir). Only code that works for a linked identity imports it."""
+import hashlib
 import json
 import os
 import re
@@ -234,6 +235,8 @@ class Remote(object):
         self._options = None  # git's options and environment, once the repository is there (_prepare)
         self._environ = None
         self._whole = False  # whether the default branch comes with its files' content
+        self._refs = None  # {ref: commit} of FACTS and DEFAULT, once read
+        self._heads = None  # what `heads` found, for the next fetch
 
     # ---- git
 
@@ -309,9 +312,8 @@ class Remote(object):
 
     # ---- reading
 
-    def fetch(self):
-        """Bring the facts branch, and the default branch's newest commit without its files' content (`read` gets
-        what it needs), to what the remote has now: rewritten or deleted there is so here too."""
+    def heads(self):
+        """(the commit of the facts branch, that of the default branch) at the remote now, None for one it has not."""
         head = target = facts = None
         for line in self._out(["ls-remote", "--symref", NAME, "HEAD", "refs/heads/" + BRANCH]).splitlines():
             value, _, ref = line.partition("\t")
@@ -323,6 +325,15 @@ class Remote(object):
                 facts = value
         if target == "refs/heads/" + BRANCH:  # the first branch of a new repository: no rules come from there
             head = None
+        self._heads = facts, head
+        return self._heads
+
+    def fetch(self):
+        """Bring the facts branch, and the default branch's newest commit without its files' content (`read` gets
+        what it needs), to what the remote has now (had, when `heads` was the last call): rewritten or deleted there is so
+        here too."""
+        facts, head = self._heads or self.heads()
+        self._heads = self._refs = None
         for ref, source, want, how in ((FACTS, "refs/heads/" + BRANCH, facts, ["--no-filter"]),
                                        (DEFAULT, "HEAD", head, ["--depth", "1", "--no-filter" if self._whole
                                                                 else "--filter=blob:none"])):
@@ -331,8 +342,10 @@ class Remote(object):
                 self._fetch_ref(source, ref, how)
             elif have and not want:
                 self._git(["update-ref", "-d", ref])
+                self._refs = None
 
     def _fetch_ref(self, source, ref, how):
+        self._refs = None
         self._git(["fetch", "-q", "--no-tags", "--no-recurse-submodules"] + how + [NAME, "+%s:%s" % (source, ref)])
 
     def _git_or_whole(self, args):
@@ -350,13 +363,17 @@ class Remote(object):
                 self._fetch_ref("HEAD", DEFAULT, ["--depth", "1", "--no-filter"])
             except TeamError:
                 self._git(["update-ref", DEFAULT, have])
+                self._refs = None
                 raise
             self._git(["config", "--replace-all", WHOLE, "true"])
             self._whole = True
         return self._git(args, codes=None)
 
     def _commit_at(self, ref):
-        return self._out(["rev-parse", "-q", "--verify", ref], codes=(0, 1)) or None
+        if self._refs is None:
+            rows = self._out(["for-each-ref", "--format=%(refname) %(objectname)", FACTS, DEFAULT]).splitlines()
+            self._refs = dict(r.split(" ") for r in rows)
+        return self._refs.get(ref)
 
     def facts_commit(self):
         """The commit of the facts branch at the last fetch, None when the remote had no such branch."""
@@ -370,7 +387,8 @@ class Remote(object):
     def holds(self, commit):
         """Whether the facts branch held `commit` (a commit made here) at the last fetch."""
         self._check_commit(commit)
-        return self.facts_commit() is not None and \
+        now = self.facts_commit()
+        return now == commit or now is not None and \
             self._git(["merge-base", "--is-ancestor", commit, FACTS], codes=None).returncode == 0
 
     def listing(self, commit):
@@ -388,9 +406,9 @@ class Remote(object):
             at = end + size + 2
         return out
 
-    def _files(self, commit, path):
-        """{path: blob} of the regular files `git ls-tree` shows for `path`."""
-        return dict((rel, what[2]) for rel, what in self._rows([commit] + ([path] if path else [])).items())
+    def _files(self, commit, *paths):
+        """{path: blob} of the regular files `git ls-tree` shows for `paths`."""
+        return dict((rel, what[2]) for rel, what in self._rows([commit] + [p for p in paths if p]).items())
 
     def _rows(self, args):
         """{path: [mode, type, blob, with -l its size]} of the regular files `git ls-tree <args>` shows."""
@@ -408,15 +426,21 @@ class Remote(object):
 
     def read(self, commit, rel):
         """The content of the regular file `rel`, or None. May ask the remote for it (the default branch's files)."""
-        _check_rel(rel)
-        blob = self._files(commit, rel).get(rel)
-        if not blob:
-            return None
-        args = ["cat-file", "blob", blob]
-        p = self._git_or_whole(args)
-        if p.returncode:
-            raise _failed(args, p.stderr.decode("utf-8", "replace"))
-        return p.stdout
+        return self.read_some(commit, [rel]).get(rel)
+
+    def read_some(self, commit, rels):
+        """{path: content} of those of the files `rels` that are there, as `read` gets one."""
+        for rel in rels:
+            _check_rel(rel)
+        out = {}
+        for rel, blob in self._files(commit, *rels).items():
+            if rel in rels:
+                args = ["cat-file", "blob", blob]
+                p = self._git_or_whole(args)
+                if p.returncode:
+                    raise _failed(args, p.stderr.decode("utf-8", "replace"))
+                out[rel] = p.stdout
+        return out
 
     def names(self, commit, folder):
         """The names of the regular files directly in `folder` ("" is the top), sorted."""
@@ -511,6 +535,7 @@ VERSION = 1  # of the team's format (team.json's `version`) this claudentity rea
 MAX_FILE = 1024 * 1024  # bytes of one file of the team that are read
 MAX_PAGES = 200
 DEVICE = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)\.md")  # Windows opens a device for these names, in any folder
+STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")  # wiki.stamp's
 LINE_KEY = re.compile(r"(?:memory\.md|pages/[a-z0-9-]+\.md)#[0-9a-f]{12}")
 
 
@@ -564,10 +589,10 @@ def _forgotten(data):
         except (AttributeError, TypeError):
             continue
         rel = got.get("rel") or ""
-        if re.fullmatch(r"[0-9a-f]{8}", got.get("tag") or ""):
+        if re.fullmatch(r"[0-9a-f]{8}", got.get("tag") or "") and STAMP.fullmatch(got.get("time") or ""):
             out[got["tag"]] = {"tag": got["tag"], "text": got.get("text") or None,
                                "rel": rel if rel == "memory.md" or rel.startswith("pages/") and _page_name(rel[6:]) else None,
-                               "time": got.get("time") or "", "by": got.get("by") or None}
+                               "time": got["time"], "by": got.get("by") or None}
     return list(out.values())
 
 
@@ -621,17 +646,48 @@ def _merge_list(base, mine, theirs):
     return [x for x in theirs if x in have or x not in was] + [x for x in mine if x not in was and x not in there]
 
 
-def _merge_file(base, mine, theirs):
-    """`git merge-file` of three texts; None when the changes overlap."""
+def _merge_rows(base, mine, theirs):
+    """(the merged lines of three lists of lines, the lines of mine it leaves out), by `git merge-file`; where the
+    changes overlap, by _merge_hunk."""
+    there, sides = set(theirs), {"mine": mine, "base": base, "theirs": theirs}
+    # longer than what any line starts with, so no line looks like one of git's marks
+    size = 7 + max([len(re.match(r"[<|=>]*", l).group()) for rows in sides.values() for l in rows] or [0])
     tmp = tempfile.mkdtemp(prefix="claudentity-team-")
     try:
-        for name, text in (("mine", mine), ("base", base), ("theirs", theirs)):
+        for name, rows in sides.items():
             with open(os.path.join(tmp, name), "wb") as f:
-                f.write(text.encode("utf-8"))
-        p = _run(["merge-file", "-p", "-q", "mine", "base", "theirs"], _env(), tmp)
+                f.write("".join(l + "\n" for l in rows).encode("utf-8", "replace"))
+        p = _run(["merge-file", "-p", "-q", "--diff3", "--marker-size=%d" % size, "mine", "base", "theirs"], _env(), tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    return p.stdout.decode("utf-8") if p.returncode == 0 else None
+    if not 0 <= p.returncode < 128:  # not a number of overlaps: git could not do it
+        return _merge_hunk(base, mine, theirs, there)
+    out, lost, hunk, part = [], [], None, None
+    marks = dict((c * size, c) for c in "<|=>")
+    for l in p.stdout.decode("utf-8").split("\n")[:-1]:
+        mark = marks.get(l[:size])
+        if mark == "<":
+            hunk = {"<": [], "|": [], "=": []}
+        if mark == ">":
+            kept, left_out = _merge_hunk(hunk["|"], hunk["<"], hunk["="], there)
+            out += kept
+            lost += left_out
+            part = None
+        elif mark:
+            part = hunk[mark]
+        else:
+            (out if part is None else part).append(l)
+    return out, lost
+
+
+def _merge_hunk(base, mine, theirs, there):
+    """_merge_rows for a place both sides changed. A line of the base that both changed is a conflict: theirs stays and what
+    I put there is left out. Else theirs and then what I added, without what their text (`there`, a set) has already."""
+    was, have, left = set(base), set(mine), set(theirs)
+    added = [l for l in mine if l not in was and l not in there]
+    if any(l.strip() and l not in have and l not in left for l in base) and any(l.strip() for l in added):
+        return theirs, [l for l in added if l.strip()]
+    return [l for l in theirs if l not in was or l in have] + added, []
 
 
 def _merge_page(base, mine, theirs):
@@ -640,12 +696,20 @@ def _merge_page(base, mine, theirs):
         return theirs, []
     if theirs == base:
         return mine, []
-    text = _merge_file(base or "", mine, theirs) if mine and theirs else None
-    if text is not None:
-        return text, []
-    known = set(prov.norm(l) for t in (base, theirs) for l in (t or "").split("\n"))
-    return theirs, [l for i, l in enumerate((mine or "").split("\n"))
-                    if l.strip() and prov.norm(l) not in known and not (i == 0 and wiki.WHEN.match(l.strip()))]
+    if not mine or not theirs:  # one side took the page out: what I changed in it is left out
+        known = set((base or "").split("\n"))
+        return theirs, [l for l in (mine or "").split("\n") if l.strip() and l not in known]
+    (was, old), (head, rows), (their, there) = (_head(t) for t in (base, mine, theirs))
+    lost = [head] if head and head not in (was, their) and their != was else []
+    rows, left_out = _merge_rows(old, rows, there)
+    head = [h for h in [_three(was, head, their) if not lost else their] if h]
+    return "\n".join(head + rows) + "\n" if any(l.strip() for l in rows) else None, lost + left_out
+
+
+def _head(text):
+    """(the `when:` line of a page, its other lines)."""
+    rows = text.rstrip("\n").split("\n") if text else []
+    return (rows[0], rows[1:]) if rows and wiki.WHEN.match(rows[0].strip()) else (None, rows)
 
 
 def _without(facts, rel, drop):
@@ -665,7 +729,7 @@ def _set_page(facts, name, rows):
 
 
 def merge(base, mine, theirs):
-    """(the facts both sides' changes since `base` make, [(page, [my lines that overlap with theirs])]). Pure: it
+    """(the facts both sides' changes since `base` make, [(page, [my changes of lines that they changed too])]). Pure: it
     reads and changes nothing but its arguments' copies."""
     out, lost = _empty(), []
     out["memory"] = _merge_list(base["memory"], mine["memory"], theirs["memory"])
@@ -690,10 +754,12 @@ def merge(base, mine, theirs):
             was = (side["lines"].get(prov.key("memory.md", _bullet(e))) or {}).get("was")
             if was and e not in known:
                 new.setdefault(was, {}).setdefault(side is mine, []).append(prov.key("memory.md", _bullet(e)))
+    drop = set()
     for both in new.values():
         if len(both) == 2:
             when = dict((k, max(_said(record(x)) for x in both[k])) for k in both)
-            _without(out, "memory.md", both[when[True] <= when[False]])
+            drop.update(both[when[True] <= when[False]])
+    _without(out, "memory.md", drop)
 
     tags = [dict((e["tag"], e) for e in side["forgotten"]) for side in (base, mine, theirs)]
     for tag in _merge_list(*(list(t) for t in tags)):
@@ -703,17 +769,52 @@ def merge(base, mine, theirs):
                                 else my or their)
     # a forgotten line that is there again: the later of the two, what was said or the forgetting
     if out["forgotten"]:
-        when = dict((e["tag"], e["time"]) for e in out["forgotten"])
+        when, again, drop = dict((e["tag"], e["time"]) for e in out["forgotten"]), set(), {}
         for k in _keys(out):
             tag = k.split("#")[1][:8]
             if tag in when and _said(record(k)) > when[tag]:
-                out["forgotten"] = [e for e in out["forgotten"] if e["tag"] != tag]
+                again.add(tag)
             elif tag in when:
-                _without(out, _rel(k), [k])
+                drop.setdefault(_rel(k), set()).add(k)
+        for rel, keys in drop.items():
+            _without(out, rel, keys)
+        out["forgotten"] = [e for e in out["forgotten"] if e["tag"] not in again]
         newest = sorted((e["time"] for e in out["forgotten"]), reverse=True)[:KEEP_FORGOTTEN]
         out["forgotten"] = [e for e in out["forgotten"] if e["time"] >= newest[-1]] if newest else []
     out["lines"] = dict((k, record(k)) for k in _keys(out) if record(k))
     return out, lost
+
+
+def _level(base, here, came):
+    """The facts the wiki `here` is level with when nobody knows how far `came` got: the team's facts that a sync was
+    writing here when it stopped, or those of a push without an answer. `base`: what it was level with before. What two of
+    the three hold: so nothing that came counts as added here, and nothing that was not written yet as taken out here."""
+    out, old, now, new = _empty(), _rows(base), _rows(here), _rows(came)
+    for rel in sorted(set(old) | set(new)):
+        was, have, there = (side.get(rel, []) for side in (old, now, new))
+        in_was, in_have, in_there = set(was), set(have), set(there)
+        news = in_there - in_was
+        if news and not news & in_have:  # a file is written whole: this one was not yet
+            rows = was
+        else:
+            rows = _put_back([l for l in there if l in in_was or l in in_have], was,
+                             set(i for i, l in enumerate(was) if l in in_have and l not in in_there))
+        if rel == "memory.md":
+            out["memory"] = [l[2:] for l in rows]
+        else:
+            _set_page(out, rel[6:], rows)
+
+    def pick(was, have, there):  # a record or an entry that all may have: came's once it is written
+        return there if there and (not was or have == there) else was or there
+    for k, line in _keys(out).items():
+        rec = here["lines"].get(k)
+        rec = pick(base["lines"].get(k), rec and _clean_record(rec, prov.norm(line)), came["lines"].get(k))
+        if rec:
+            out["lines"][k] = rec
+    tags = [dict((e["tag"], e) for e in side["forgotten"]) for side in (base, here, came)]
+    out["forgotten"] = [pick(*(t.get(tag) for t in tags)) for tag in dict.fromkeys(list(tags[0]) + list(tags[2]))
+                        if sum(tag in t for t in tags) > 1]
+    return out
 
 
 KEEP_FORGOTTEN = 200  # forgotten facts a team keeps (more only when they were forgotten in one second)
@@ -770,16 +871,26 @@ def _shown_entry(e):
     return dict(e, text=e["text"] if _readable(e["text"]) else None, by=e["by"] if _readable(e["by"]) else None)
 
 
-def _put_hidden(rows, theirs, bad):
-    """`rows` with the lines of `theirs` numbered `bad`, each after the line it follows there."""
-    out, at = list(rows), 0
+def _put_back(rows, theirs, numbers):
+    """`rows` with the lines of `theirs` numbered `numbers`, each after the line it follows there. In one pass: others
+    choose how long these are."""
+    places, at, after = {}, 0, {}
+    for i in range(len(rows) - 1, -1, -1):
+        places.setdefault(rows[i], []).append(i)  # the next place is the last of its list
+    have = set(rows)
     for i, l in enumerate(theirs):
-        if i in bad:
-            if l not in rows:
-                out.insert(at, l)
-                at += 1
-        elif l in out[at:]:
-            at = out.index(l, at) + 1
+        if i in numbers:
+            if l not in have:
+                after.setdefault(at, []).append(l)
+            continue
+        left = places.get(l, [])
+        while left and left[-1] < at:
+            left.pop()
+        if left:
+            at = left.pop() + 1
+    out = []
+    for i in range(len(rows) + 1):
+        out += after.get(i, []) + rows[i:i + 1]
     return out
 
 
@@ -788,9 +899,9 @@ def _with_hidden(facts, theirs, hidden):
     out, rows, there = dict(facts, pages=dict(facts["pages"])), _rows(facts), _rows(theirs)
     for rel, bad in hidden.items():
         if bad and rel == "memory.md":
-            out["memory"] = [l[2:] for l in _put_hidden(rows[rel], there[rel], bad)]
+            out["memory"] = [l[2:] for l in _put_back(rows[rel], there[rel], bad)]
         elif bad:
-            out["pages"][rel[6:]] = "\n".join(_put_hidden(rows.get(rel, []), there[rel], bad)) + "\n"
+            out["pages"][rel[6:]] = "\n".join(_put_back(rows.get(rel, []), there[rel], bad)) + "\n"
     out["lines"] = dict((k, facts["lines"].get(k) or theirs["lines"][k]) for k in _keys(out)
                         if k in facts["lines"] or k in theirs["lines"])
     full = dict((e["tag"], e) for e in theirs["forgotten"])
@@ -820,24 +931,32 @@ def _fetch_facts(remote, base):
     facts = _facts_in(read, names)
     lines = _keys(facts)
     records = dict((k, _clean_record(r, prov.norm(lines[k]))) for k, r in facts["lines"].items())
-    facts["lines"] = dict((k, r) for k, r in records.items() if r is not None)
+    now = wiki.stamp()  # nobody said, learned or forgot anything later: such a time would win for ever
+    facts["lines"] = dict((k, dict((f, v) for f, v in r.items() if f not in ("said", "learned") or v <= now))
+                          for k, r in records.items() if r is not None)
     unread = set(p[6:] for p in listed) - set(names)
     facts["pages"].update((n, base["pages"][n]) for n in unread if n in base["pages"])
     facts["lines"].update((k, r) for k, r in base["lines"].items() if _rel(k)[6:] in unread)
     if facts["forgotten"] is None:
         facts["forgotten"] = base["forgotten"]
+    first = dict((e["tag"], e["time"]) for e in base["forgotten"])  # the time it came: the same at every later sync
+    facts["forgotten"] = [e if e["time"] <= now else dict(e, time=first.get(e["tag"], now)) for e in facts["forgotten"]]
     return facts, unread
 
 
-def _fetch_default(remote, link):
+def _fetch_default(remote, link, cache):
     """{"soul": the description, "rules": [entry]} of the default branch's .claudentity/, only what is there: no soul or
-    rules come from anywhere else. TeamError when its team.json says this claudentity must leave the team's data alone."""
-    commit, folder, texts = remote.default_commit(), POINTER.split("/")[0], {}
-    for name in remote.names(commit, folder) if commit else ():
-        if name in ("team.json", "soul.md", "rules.md"):
-            data = remote.read(commit, folder + "/" + name)
-            if data is not None and len(data) <= MAX_FILE:
-                texts[name] = wiki.CONTROL.sub("", data.decode("utf-8-sig", "replace"))
+    rules come from anywhere else. TeamError when its team.json says this claudentity must leave the team's data alone.
+    `cache`: the file that keeps the texts of the commit read last, as each takes a git or two to read."""
+    commit, folder = remote.default_commit(), POINTER.split("/")[0]
+    texts = core.user_json(cache)
+    if commit is None:
+        texts = {}
+    elif texts.get("commit") != commit:
+        got = remote.read_some(commit, ["%s/%s" % (folder, n) for n in ("team.json", "soul.md", "rules.md")])
+        texts = dict((rel.split("/")[1], wiki.CONTROL.sub("", data.decode("utf-8-sig", "replace")))
+                     for rel, data in got.items() if len(data) <= MAX_FILE)
+        core.write_json_atomic(cache, dict(texts, commit=commit))
     data, out = _json(texts.get("team.json")), {}
     ours = isinstance(data, dict) and data.get("format") == FORMAT and type(data.get("version")) is int
     if ours and data["version"] > VERSION:
@@ -862,18 +981,17 @@ def _fetch_default(remote, link):
 # ---------------------------------------------------------------- what goes out
 
 def _screen(facts, theirs, shown, approved, env):
-    """(`facts` without what may not leave this machine, [(file, line, why)] of the lines taken out). Checked is all that
-    `theirs` (the remote's facts; `shown`: those visible here) does not hold. A line taken out that had replaced one of
-    the team's leaves that one in its place."""
-    out, held = dict(facts, pages=dict(facts["pages"])), []
+    """(`facts` without what may not leave this machine, [(file, line, why)] of the lines taken out, [(file, why)] of the
+    pages whose name may not go: all their lines stay). Checked is all that `theirs` (the remote's facts; `shown`: those
+    visible here) does not hold, and each line and name passes or is `approved` by itself. A line taken out that had
+    replaced one of the team's leaves that one in its place."""
+    out, held, names = dict(facts, pages=dict(facts["pages"])), [], []
     replaced, there = _keys(shown), _rows(theirs)
 
-    def tag(rel, line):
-        return prov.key(rel, line).split("#")[1][:8]
-
-    def refused(rel, line):
-        got = share.check(line, env)
-        return got[0] if got and (got[0] == "secret" or tag(rel, line) not in approved) else None
+    def refused(rel, line, text=None):
+        """Why `line` (a page's name: `text` is what it says) may not go, or None."""
+        got = share.check(line if text is None else text, env)
+        return got[0] if got and (got[0] == "secret" or prov.key(rel, line).split("#")[1][:8] not in approved) else None
 
     for rel, rows in _rows(facts).items():
         old = there.get(rel, [])
@@ -881,20 +999,26 @@ def _screen(facts, theirs, shown, approved, env):
         added = [i for i, l in enumerate(rows) if l.strip() and prov.norm(l) not in known]
         why = dict((i, refused(rel, rows[i])) for i in added)
         if rel != "memory.md" and added:
-            why = _screen_page(rel[6:], rows, added, why, [i for i in added if tag(rel, rows[i]) in approved], not old, env)
+            why = _screen_page(rows, added, why)
+            name = None if rel in there else refused(rel, rel[6:], rel[6:-3])
+            if name:
+                names.append((rel, name))
+                why = dict((i, why[i] or name) for i in added)
         if not any(why.values()):
             continue
-        left = []
+        left, have = [], set(rows)
         for i, l in enumerate(rows):
             if not why.get(i):
                 left.append(l)
-            elif i == 0 and rel != "memory.md" and wiki.WHEN.match(l.strip()):
-                left += [o for o in old[:1] if wiki.WHEN.match(o.strip())]
-            else:
-                held.append((rel, l, why[i]))
-                was = replaced.get((facts["lines"].get(prov.key(rel, l)) or {}).get("was"))
-                if was and was not in rows and was not in left:
-                    left.append(was)
+                continue
+            held.append((rel, l, why[i]))
+            if i == 0 and rel != "memory.md" and wiki.WHEN.match(l.strip()):
+                left += [o for o in old[:1] if wiki.WHEN.match(o.strip())] if old else [_when(rel[6:])]
+                continue
+            was = replaced.get((facts["lines"].get(prov.key(rel, l)) or {}).get("was"))
+            if was and was not in have:
+                have.add(was)
+                left.append(was)
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in left]
         else:
@@ -908,18 +1032,23 @@ def _screen(facts, theirs, shown, approved, env):
     out["forgotten"] = []
     for e in facts["forgotten"]:
         if e != entries.get(e["tag"]):
-            name = (e["rel"] or "")[6:-3] if (e["rel"] or "").startswith("pages/") and e["rel"] not in there else ""
-            if share.check(name, env):
+            rel = e["rel"] or ""
+            if rel.startswith("pages/") and rel not in there and refused(rel, rel[6:], rel[6:-3]):
                 e = dict(e, text=None, rel=None)
             got = share.check(e["text"], env)
             if got and (got[0] == "secret" or e["tag"] not in approved):
                 e = dict(e, text=None)
         out["forgotten"].append(e)
-    return out, held
+    return out, held, names
 
 
-def _screen_page(name, rows, added, why, approved, new, env):
-    """`why` ({number of an added line: why it stays, or None}) of page `name` with what only the page as a whole shows."""
+def _when(page):
+    """The `when:` line of a page whose own one is not known or may not go."""
+    return "when: notes on %s" % page[:-3].replace("-", " ")
+
+
+def _screen_page(rows, added, why):
+    """`why` ({number of an added line: why it stays, or None}) with the secrets only a page's lines together show."""
     import learn
     starts, text = [], ""
     for i in added:
@@ -927,14 +1056,6 @@ def _screen_page(name, rows, added, why, approved, new, env):
         text += rows[i] + "\n"
     for block in learn.PEM_KEY.finditer(text):  # a key's inner lines have no form of their own
         why.update((i, "secret") for at, i in starts if at + len(rows[i]) > block.start() and at < block.end())
-    whole = share.check(name[:-3], env) if new else None  # a page that is not there yet: its name goes out too
-    head = added[0] == 0 and wiki.WHEN.match(rows[0].strip())
-    whole = whole[0] if whole else why.get(0) if head else None
-    if whole and whole != "secret" and approved:  # the user shared a line of it, having read where it stands
-        whole = None
-        why.update({0: None} if head else {})
-    if whole:
-        why = dict((i, why[i] or whole) for i in added)
     rest = [i for i in added if not why[i]]
     if wiki.secret_problem("\n".join(rows[i] for i in rest)):  # split over lines: which of them it is cannot be told
         why.update((i, "secret") for i in rest)
@@ -979,7 +1100,8 @@ def _state(ident, name):
 
 
 def hold(ident, rel, text, why):
-    """Note in held.json that the line `text` of file `rel` (with its bullet or without) stays on this machine, and why:
+    """Note in held.json that the line `text` of file `rel` (with its bullet or without; or a page's name) stays on this
+    machine, and why:
     "secret" (its text is not kept), "word", "env", "me", "folder", "review" or "conflict". For a caller that holds the
     records lock."""
     import learn
@@ -992,16 +1114,21 @@ def hold(ident, rel, text, why):
 
 def _to_own(own, rel, rows, when, records):
     """Write the lines `rows` of the team's file `rel` to the user's own notes: to memory.md, or to the own page of that
-    name (`when`: the first line of a new one), with their `records`. A line that is there is left as it is."""
+    name (`when`: the first line of a new one, unless `rows` has one), with their `records`. A line that is there is left
+    as it is."""
     placed = []  # (file, line, the line's key in the team's wiki)
     if rel != "memory.md":
         name, cur = rel[6:], wiki.read(own, rel[6:])
-        have = set(prov.norm(l) for l in (cur["text"] or "").split("\n"))
-        add = [l for l in rows if prov.norm(l) not in have]
-        head = (cur["text"] or when or "when: notes on %s" % name[:-3].replace("-", " ")).rstrip("\n")
+        if cur["text"] is None and wiki.WHEN.match(rows[0].strip()):
+            when = rows[0]
+        head = (cur["text"] or when or _when(name)).rstrip("\n")
+        have = set(prov.norm(l) for l in head.split("\n"))
+        # a page has one `when:` line, the first: another one stands there as a note
+        add = ["- " + l.strip() if wiki.WHEN.match(l.strip()) else l for l in rows if prov.norm(l) not in have]
         try:
-            if add:
-                wiki.write(own, name, "\n".join([head] + add) + "\n", cur["base"], "team", "lines that are not shared", dup_ok=True)
+            if add or cur["text"] is None:
+                wiki.write(own, name, "\n".join([head] + add) + "\n", cur["base"], "team", "lines that are not shared",
+                           dup_ok=True)
             placed = [(rel, l, prov.key(rel, l)) for l in rows]
         except wiki.WikiError:  # the page is full: memory.md has no cap
             pass
@@ -1043,25 +1170,44 @@ def _write_wiki(folder, facts):
 
 
 def _read_base(ident):
-    """base.json: {"commit", "facts"} what the team's wiki was last level with, "log" learned.log's size then, "pending"
-    {"commit", "facts"} a push whose outcome is not known. None before the first sync."""
+    """base.json: {"commit", "facts"} what the team's wiki was last level with, "log" learned.log's size then, and what an
+    unfinished sync left open (see _settled): "incoming" {"commit", "facts"}, the team's facts it was writing here, or
+    "pending", those of a push whose outcome is not known. None before the first sync."""
     path = _state(ident, "base.json")
     if not os.path.exists(path):
         return None
     base = core.user_json(path)
     ok = all(isinstance(x, dict) and isinstance(x.get("facts"), dict) and
              all(type(x["facts"].get(k)) is type(v) for k, v in _empty().items())
-             for x in (base, base.get("pending") or base))
+             for x in (base, base.get("pending") or base, base.get("incoming") or base))
     if not ok:  # without it, what others removed cannot be told from what was added here, and would go back to them
         raise TeamError("%s is damaged: nothing was received or sent. Leave the team (`claudentity team leave`) and "
                         "join it again" % prov.fwd(path))
     return base
 
 
-def _write_base(ident, commit, facts, pending=None):
+def _write_base(ident, commit, facts, **more):
     import learn
     base = {"commit": commit, "facts": facts, "log": learn.learned_size()}
-    core.write_json_atomic(_state(ident, "base.json"), dict(base, pending=pending) if pending else base)
+    core.write_json_atomic(_state(ident, "base.json"), dict(base, **more))
+
+
+def _settled(ident, remote, base):
+    """(`base`, what base.json says, with what an unfinished sync left open decided, the keys of lines only that push may
+    have sent). A push that arrived: what it held is no change of this machine any more. One that did not: nothing was sent.
+    When nobody can tell, as the branch was made anew since: its lines may have been there and been taken out, so they do
+    not go again by themselves."""
+    came, pending = base.get("incoming"), base.get("pending")
+    if pending and remote.facts_commit():
+        if remote.holds(pending["commit"]):
+            return dict(base, **pending), set()
+        if not (base.get("commit") and remote.holds(base["commit"])):
+            came = pending
+    if not came:
+        return base, set()
+    with core.locked(timeout=RECORDS_WAIT):
+        facts = _level(base["facts"], load(_state(ident, "wiki"), base["facts"]), came["facts"])
+    return dict(base, facts=facts), set(_keys(came["facts"])) - set(_keys(base["facts"])) if came is pending else set()
 
 
 def _slug_at(root):
@@ -1108,21 +1254,23 @@ def _changes(before, after):
     """([key of a line only `after` has], [one only `before` has that none of those replaced], {new key: the keys it
     replaced}) of two facts."""
     old, now = _keys(before), _keys(after)
-    new, gone, replaced = [k for k in now if k not in old], [k for k in old if k not in now], {}
+    new, gone, replaced = [k for k in now if k not in old], dict.fromkeys(k for k in old if k not in now), {}
     for k in new:
         was = (after["lines"].get(k) or {}).get("was")
         if was in gone:
-            gone.remove(was)
+            del gone[was]
             replaced[k] = [was]
-    return new, gone, replaced
+    return new, list(gone), replaced
 
 
 def _log_received(ident, mine, merged, changes, since):
     """Lines others learned or removed, into learned.log: what sessions are shown as learned elsewhere. A page's are one
-    row. `since`: the log's size at the last finished sync; a row written after it is an interrupted one's."""
+    row. `since`: the log's size at the last finished sync; a row written after it is an interrupted one's, and what it
+    says came may be gone again without having been here."""
     import learn
     new, gone, replaced = changes
-    lines = dict(_keys(mine), **_keys(merged))
+    now = _keys(merged)
+    lines = dict(_keys(mine), **now)
     forgot = dict((e["tag"], e["by"]) for e in merged["forgotten"])
     groups = {}  # (file, or the key of a memory line; added?): keys
     for keys, added in ((new, True), (gone, False)):
@@ -1146,11 +1294,16 @@ def _log_received(ident, mine, merged, changes, since):
         rows.append(dict(row, replaces=took) if took else row)
 
     def same(r):
-        return r.get("action"), r.get("key"), r.get("replaces")
+        return r.get("action"), r.get("key"), tuple(r.get("replaces") or ())
     if since > learn.learned_size():
         since = 0
-    done = [same(r) for r in learn.read_learned(since)[0] if r.get("identity") == ident and learn.received(r)]
+    before = [r for r in learn.read_learned(since)[0] if r.get("identity") == ident and learn.received(r)]
+    done = set(same(r) for r in before)
     rows = [r for r in rows if same(r) not in done]
+    took = set(k for r in before + rows for k in r.get("replaces") or ())
+    rows += [{"time": wiki.stamp(), "identity": ident, "wiki": learn.TEAM, "session": None, "target": r.get("target"),
+              "action": "remove", "by": None, "text": "removed: %s" % r.get("text"), "replaces": [r["key"]]}
+             for r in before if r.get("key") and r["key"] not in now and r["key"] not in took]
     if rows:
         os.makedirs(learn.learn_dir(), exist_ok=True)
         with open(learn.learned_path(), "a", encoding="utf-8", newline="\n") as f:
@@ -1171,11 +1324,12 @@ def _apply_default(name, own, folder, default):
             wiki._write(os.path.join(folder, "rules.md"), text)
 
 
-def _receive(name, ident, link, base, author, roots, came, default, done):
+def _receive(name, ident, link, base, unsure, author, roots, came, default, done):
     """The part of a sync under the records lock: merge what came into the team's wiki, and move what may not leave this
-    machine to the own notes. Returns what the facts branch should show. In an order in which a stop anywhere loses
-    nothing: what is taken out of the team's wiki is first written where it goes, and base.json, which says what the wiki
-    is level with, comes last."""
+    machine to the own notes (`unsure`: see _settled). Returns (what the facts branch should show, the _print of what is
+    here, None when some of it is not sent). In an order in which a stop anywhere loses nothing and takes nothing for this
+    machine's that is not: what is taken out of the team's wiki is first written where it goes, base.json says what comes
+    before the first of it is written, and that the wiki is level with it after the last."""
     import learn
     if core.identities().get(name) != ident or core.team_link(name) != link:
         raise TeamError("identity %s was renamed, removed or unlinked during the sync" % name)
@@ -1185,11 +1339,14 @@ def _receive(name, ident, link, base, author, roots, came, default, done):
     raw = load(folder, facts) if os.path.isdir(folder) else facts
     mine = _outgoing(raw, facts, author, roots)
     merged, lost = merge(facts, mine, shown)
-    env, overlap = share.machine(), []
+    now, overlap = _keys(merged), []
+    forgot = set(e["tag"] for e in merged["forgotten"])
     for page, rows in lost:  # together: a key block's inner lines have no form of their own
         why = dict((i, "secret" if wiki.secret_problem(l) else None) for i, l in enumerate(rows))
-        why = _screen_page(page, rows, sorted(why), why, False, False, env)
+        why = _screen_page(rows, sorted(why), why)
         overlap += [("pages/" + page, l, why[i] or "conflict") for i, l in enumerate(rows)]
+    overlap += [(_rel(k), l, "secret" if wiki.secret_problem(l) else "review") for k, l in _keys(mine).items()
+                if k in unsure and k not in now and k.split("#")[1][:8] not in forgot]
 
     gone_home = set(prov.key(rel, l) for rel, l, _ in overlap)
     new, gone, replaced = _changes(mine, merged)
@@ -1203,68 +1360,124 @@ def _receive(name, ident, link, base, author, roots, came, default, done):
 
     approved = core.read_json(_state(ident, "approved.json"), [])
     approved = set(t for t in approved if isinstance(t, str)) if isinstance(approved, list) else set()
-    kept, held = _screen(merged, theirs, shown, approved, env)
+    kept, held, names = _screen(merged, theirs, shown, approved, share.machine())
     held = overlap + held
-    done["held"] += len(held)
+    done["held"] += len(held) + len(names)
     for rel in sorted(set(rel for rel, _, why in held if why != "secret")):
         page = mine["pages"].get(rel[6:], "").split("\n")[0]
         _to_own(own, rel, [l for r, l, why in held if r == rel and why != "secret"],
                 page if wiki.WHEN.match(page) and len(page) <= wiki.WHEN_CHARS and _readable(page) else None, raw["lines"])
-    for rel, l, why in held:
+    for rel, l, why in held + [(rel, rel[6:], why) for rel, why in names]:
         hold(ident, rel, l, why)
+    path = os.path.join(folder, prov.ROOTS_FILE)
+    if roots and dict(core.user_json(path), **roots) != core.user_json(path):  # before the records that said so go
+        os.makedirs(folder, exist_ok=True)
+        core.write_json_atomic(path, dict(core.user_json(path), **roots))
+    if shown != facts or base.get("incoming") or base.get("pending"):
+        _write_base(ident, base.get("commit"), facts, log=base.get("log") or 0,
+                    incoming={"commit": commit, "facts": shown})
     _write_wiki(folder, kept)
-    _apply_default(name, own, folder, default)
-    if roots:
-        path = os.path.join(folder, prov.ROOTS_FILE)
-        now = dict(core.user_json(path), **roots)
-        if now != core.user_json(path):
-            core.write_json_atomic(path, now)
     _write_base(ident, commit, shown)
+    _apply_default(name, own, folder, default)
+    here = None if any(kept["pages"].get(n) != shown["pages"].get(n) for n in unread) else _print(own, folder)
     for n in unread:  # what is there of it is not known here: it stays as it is
         kept["pages"].pop(n, None)
         if n in shown["pages"]:
             kept["pages"][n] = shown["pages"][n]
     kept["lines"] = dict((k, kept["lines"].get(k) or shown["lines"][k]) for k in _keys(kept)
                          if k in kept["lines"] or k in shown["lines"])
-    return kept
+    return kept, here
+
+
+def _print(own, folder):
+    """A hash of what a sync writes here, or sends: the team's wiki `folder` and the soul among the `own` notes. Not of
+    what a wiki notes of itself (the usage of its pages)."""
+    h = hashlib.sha256(json.dumps(wiki.load_meta(folder)["lines"], sort_keys=True).encode("utf-8"))
+    there = os.path.join(folder, "pages")
+    paths = [os.path.join(folder, n) for n in ("memory.md", "rules.md", "forgotten.json")] + [os.path.join(own, "soul.md")]
+    for path in paths + [os.path.join(there, n) for n in (sorted(os.listdir(there)) if os.path.isdir(there) else ())]:
+        data = None
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                data = f.read()
+        h.update(("%s %s\0" % (os.path.basename(path), None if data is None else len(data))).encode("utf-8"))
+        h.update(data or b"")
+    return h.hexdigest()
+
+
+def _where_from(cwd, link):
+    """`cwd` when it is in a checkout whose pointer names the team (_checkout has something to find), else None."""
+    there = pointer(cwd) if cwd else None
+    return prov.fwd(str(cwd)) if there and there["id"] == link["team"] else None
+
+
+def _write_level(ident, link, remote, facts_commit, here, cwd):
+    """level.json, what _idle compares: the remote's two commits and the hash of what is here after a sync that left
+    nothing open."""
+    old = core.user_json(_state(ident, "level.json")).get("seen")
+    seen = [c for c in old if c != cwd] if isinstance(old, list) else []
+    core.write_json_atomic(_state(ident, "level.json"), {
+        "version": VERSION, "team": link["team"], "url": link["url"], "facts": facts_commit,
+        "default": remote.default_commit(), "here": here, "seen": (seen + [cwd] if cwd else seen)[-50:]})
+
+
+def _idle(name, ident, link, cwd, remote):
+    """Whether there is nothing to do: the last sync ended well and left nothing open, and neither what is here nor the
+    remote has changed since. Asks the remote only when the rest says so."""
+    level, base, status = (core.user_json(_state(ident, n + ".json")) for n in ("level", "base", "status"))
+    if not status.get("synced") or status.get("error") or base.get("pending") or base.get("incoming"):
+        return False
+    now = [VERSION, link["team"], link["url"], base.get("commit")]
+    if [level.get(k) for k in ("version", "team", "url", "facts")] != now:
+        return False
+    if cwd and cwd not in (level.get("seen") or []):
+        return False
+    if level.get("here") != _print(core.identity_wiki_path(name), _state(ident, "wiki")):
+        return False
+    return remote.heads() == (level["facts"], level.get("default"))
 
 
 def _sync(name, ident, link, cwd, done):
     """sync's work, under the team's lock; `done` gets the counts."""
-    remote = Remote(_state(ident, "repo"), link["url"], user_name(cwd or core.claudentity_home()))
+    remote, checkout = Remote(_state(ident, "repo"), link["url"], None), _where_from(cwd, link)
+    if _idle(name, ident, link, checkout, remote):
+        return
+    remote.author = user_name(cwd or core.claudentity_home())
     for _ in range(TRIES):
         remote.fetch()
         base, commit = _read_base(ident), remote.facts_commit()
-        if base and base.get("pending") and remote.holds(base["pending"]["commit"]):
-            base.update(base["pending"])  # that push arrived: what it held is no change of this machine any more
-        if base and base.get("commit") and not commit:
+        last = base and (base.get("commit") or (base.get("incoming") or {}).get("commit"))
+        if last and not commit:
             raise TeamError("the branch %s, which held the team's facts, is gone from the repository. Nothing was sent, and "
                             "the facts stay here. To bring it back: git --git-dir \"%s\" push %s %s:refs/heads/%s . If the "
                             "team has ended: claudentity team leave %s"
-                            % (BRANCH, prov.fwd(remote.path), remote.url, base["commit"], BRANCH, name))
+                            % (BRANCH, prov.fwd(remote.path), remote.url, last, BRANCH, name))
         if not os.path.isdir(_state(ident, "wiki")):  # the copy here is gone, not the team's facts: it is made anew
             base = None
-        base = base or {"facts": _empty()}
-        default = _fetch_default(remote, link)
+        base, unsure = _settled(ident, remote, base) if base else ({"facts": _empty()}, set())
+        default = _fetch_default(remote, link, _state(ident, "default.json"))
         theirs, unread = _fetch_facts(remote, base["facts"])
         shown, hidden = _visible(theirs)
         roots = _checkout(cwd, link)
         with core.locked(timeout=RECORDS_WAIT):
-            kept = _receive(name, ident, link, base, remote.author, roots, (commit, theirs, shown, unread), default, done)
+            kept, here = _receive(name, ident, link, base, unsure, remote.author, roots, (commit, theirs, shown, unread),
+                                  default, done)
         before, after = _blobs(theirs), _blobs(_with_hidden(kept, theirs, hidden))
         change = dict((p, after.get(p)) for p in set(before) | set(after) if before.get(p) != after.get(p) or not commit)
         if commit and not change:
+            _write_level(ident, link, remote, commit, here, checkout)
             return
         for p, b in change.items():
             if b is not None and len(b) > MAX_FILE:
                 raise TeamError("%s would be over %d bytes for the team: nothing was sent" % (p, MAX_FILE))
         sent = remote.commit(change, commit, commit is not None, MESSAGE)
-        _write_base(ident, commit, shown, {"commit": sent, "facts": kept})
+        _write_base(ident, commit, shown, pending={"commit": sent, "facts": kept})
         try:
             remote.push(sent, BRANCH)
         except Rejected:
             continue
         _write_base(ident, sent, kept)
+        _write_level(ident, link, remote, sent, here, checkout)
         new, gone, _ = _changes(shown, kept)
         done["pushed"] += len(new) + len(gone)
         return
