@@ -50,9 +50,24 @@ def check_name(page):
                         ".md, and none of %s" % (page, ", ".join(TOP)))
 
 
+# A team's wiki, core.team_dir(id)/wiki. Its files come from other people's pushes: untrusted data, which is cleaned
+# where it is read, text in _read and records in prov.lines. Told by the path alone: nothing more to read for others.
+TEAM_WIKI = re.compile(r"[\\/]team[\\/][0-9a-f]{12}[\\/]wiki$")
+CONTROL = re.compile(u"[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")  # all but tab and newline; lone surrogates too
+
+
+def is_team(wiki):
+    """Whether the wiki folder `wiki` is a team's."""
+    return bool(wiki and TEAM_WIKI.search(wiki))
+
+
 def _read(path):
-    """The text of `path` (a byte-order mark a Windows editor wrote is dropped), or None when it is missing."""
+    """The text of `path` (a byte-order mark a Windows editor wrote is dropped), or None when it is missing. A file of
+    a team's wiki is read whatever its bytes are, its control characters dropped."""
+    folder = os.path.dirname(path)
     try:
+        if is_team(os.path.dirname(folder) if os.path.basename(folder) == "pages" else folder):
+            return CONTROL.sub("", files.read_text(path, errors="replace"))
         return files.read_text(path)
     except (IOError, OSError):
         return None
@@ -566,7 +581,7 @@ def _json_file(path):
         with io.open(path, encoding="utf-8") as f:
             data = json.load(f)
         return (data, "ok") if isinstance(data, dict) else (None, "bad")
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: nested too deep
         return None, "bad"
     except (IOError, OSError) as e:
         return None, "missing" if e.errno == errno.ENOENT else "error"
@@ -718,23 +733,27 @@ VERIFY_CHARS = 700
 
 def _flags(folders):
     """({folder: {rel: {line key: mark}}}, [page-line text]) of the lines whose files changed since they were
-    learned. Read only; any failure means no flags, never a broken snapshot."""
+    learned. Read only; a failure means no flags for that folder, never a broken snapshot."""
     marks, pages = {}, []
-    try:
-        import prov
-        for folder in folders:
+    for folder in folders:
+        try:
             if not folder or not os.path.isfile(meta_path(folder)):
                 continue
+            import prov
+            mine, listed = {}, []
             for item in prov.verify_first(folder):
                 m = prov.mark(item)
                 if item["rel"].startswith("pages/"):
-                    pages.append("- %s: %s  %s" % (slash_path(os.path.join(folder, *item["rel"].split("/"))),
-                                                   item["text"], m))
+                    listed.append("- %s: %s  %s" % (slash_path(os.path.join(folder, *item["rel"].split("/"))),
+                                                    item["text"], m))
                 else:
-                    marks.setdefault(folder, {}).setdefault(item["rel"], {})[item["key"]] = m
-    except Exception as e:  # noqa: BLE001 - the marks are extra: the snapshot shows without them
-        _problem("provenance marks failed: %s: %s" % (type(e).__name__, e))
-        return {}, []
+                    mine.setdefault(item["rel"], {})[item["key"]] = m
+        except Exception as e:  # noqa: BLE001 - the marks are extra: the snapshot shows without them
+            _problem("provenance marks failed: %s: %s" % (type(e).__name__, e))
+            continue
+        pages += listed
+        if mine:
+            marks[folder] = mine
     return marks, pages
 
 

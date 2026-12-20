@@ -8,6 +8,7 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stdout
+from unittest import mock
 
 from testutil import HERE
 from test_learn import LearnBase
@@ -85,7 +86,8 @@ class TestLink(TeamBase):
         self.assertEqual(core.memory_snapshot("shop", soul=True), before)
 
 
-class TestReading(TeamBase):
+class LinkedBase(TeamBase):
+    """Identity shop, linked: one team fact with a record, one team rule and page, one own fact."""
     DB = "Start the database before the tests"
 
     def setUp(self):
@@ -97,6 +99,8 @@ class TestReading(TeamBase):
                                "repo": {"slug": SLUG}}})
         self.own("shop", "My db port is 5433")
 
+
+class TestReading(LinkedBase):
     def team_tree(self):
         out = {}
         for root, _, names in os.walk(core.claudentity_home()):
@@ -190,12 +194,6 @@ class TestReading(TeamBase):
         self.assertEqual(row["memory_lines"], 0)
         self.assertEqual(row["team"], {"wiki": self.team.replace("\\", "/"), "memory_lines": 1})
 
-    def test_agents_md_holds_both_and_says_which(self):
-        self.assertEqual(self.cli("identity", "export", "shop", "--agents-md"), 0)
-        for text in ("## Rules (always follow) (team)\n\n- Never push to main", "## Facts (team)\n\n- " + self.DB,
-                     "## Facts (only on this machine)\n\n- My db port is 5433", "## release (team)"):
-            self.assertIn(text, self.out)
-
     def test_the_extractor_sees_both_and_which_is_which(self):
         prompt = learn.build_prompt({"identity": self.id("shop")}, "user: hi")
         self.assertIn("## Team memory", prompt)
@@ -269,6 +267,202 @@ class TestReading(TeamBase):
                 "print('team' in sys.modules)" % self.id("solo"))
         out = subprocess.check_output([sys.executable, "-c", code], cwd=HERE)
         self.assertEqual(out.decode().strip(), "False")
+
+
+class TestExport(LinkedBase):
+    def setUp(self):
+        LinkedBase.setUp(self)
+        own = core.identity_wiki_path("shop")
+        wiki.memory_add(own, "rules", "Ask me before any deploy", "test")
+        wiki.write(own, "desk.md", "when: at my desk\n- The spare key is under the plant\n", "new", "test", "new")
+
+    def test_a_linked_identity_exports_the_teams_wiki_only(self):
+        for flags in ((), ("--agents-md",)):
+            self.assertEqual(self.cli("identity", "export", "shop", *flags), 0, self.err)
+            for text in ("the shop code", self.DB, "Never push to main", "Tag the commit"):
+                self.assertIn(text, self.out)
+            for text in ("5433", "before any deploy", "spare key", "at my desk"):
+                self.assertNotIn(text, self.out + self.err)
+            self.assertIn("left out 2 own notes and 1 own rule of identity shop", self.err)
+
+    def test_the_bundle_of_a_linked_identity_can_be_imported(self):
+        path = self.path("shop.json")
+        self.assertEqual(self.cli("identity", "export", "shop", "-o", path), 0, self.err)
+        self.assertEqual(self.cli("identity", "import", path, "--as", "copy"), 0, self.err)
+        self.assertIn(self.DB, self.memory("copy"))
+        self.assertNotIn("5433", self.memory("copy"))
+
+    def test_no_export_without_the_teams_wiki(self):
+        shutil.rmtree(self.team)
+        path, link = self.path("out"), os.path.join(core.identity_wiki_path("shop"), ".team")
+        for text in (None, "{"):  # the link whole, then torn: the notes are held back all the same
+            if text:
+                wiki._write(link, text)
+            for flags in ((), ("--agents-md",)):
+                self.assertEqual(self.cli("identity", "export", "shop", "-o", path, *flags), 1)
+                self.assertIn("team", self.err)
+                self.assertFalse(os.path.exists(path))
+
+
+class TestUntrusted(LinkedBase):
+    """The team wiki's files come from other people's pushes."""
+
+    def setUp(self):
+        LinkedBase.setUp(self)
+        parser = core.build_parser()  # built once: these tests run the command line a hundred times
+        patch = mock.patch.object(core, "build_parser", lambda: parser)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def records(self, lines):
+        wiki._write(os.path.join(self.team, ".meta.json"), json.dumps({"version": 1, "pages": {}, "lines": lines}))
+
+    def key(self, text=None):
+        return prov.key("memory.md", "- " + (text or self.DB))
+
+    def own_warning(self):
+        """A fact of the identity's own whose file changed."""
+        self.write("mine/a.py", "now\n")
+        own = core.identity_wiki_path("shop")
+        wiki.meta_update(own, lambda m: m["lines"].update({prov.key("memory.md", "- My db port is 5433"): {
+            "text": "My db port is 5433", "learned": "2026-12-01T00:00:00Z", "repo": {"root": self.path("mine")},
+            "files": [{"path": "a.py", "sha1": "0"}]}}))
+
+    def read_all(self, exports=True):
+        """What every reader says: none may raise."""
+        self.bind(identity="shop")
+        basic.touch_session("s1", first_recall=False)
+        first = io.StringIO()
+        with redirect_stdout(first):
+            basic.first_prompt_context("s1", "start the database before the tests, tag the commit")
+        out = [first.getvalue(), basic.start_text("s1", "startup", core.identities()), core.memory_snapshot("shop"),
+               learn.build_prompt({"identity": self.id("shop")}, "user: database")]
+        for args in (["recall", "database"], ["why", "Start the database", "--identity", "shop"],
+                     ["why", "Start the database", "--identity", "shop", "--json"], ["identity", "list"],
+                     ["wiki", "read", "release.md", "--wiki", "shop"],
+                     *([["identity", "export", "shop"], ["identity", "export", "shop", "--agents-md"]] if exports else [])):
+            self.assertEqual(self.cli(*args), 0, (args, self.err))
+            out.append(self.out)
+        return "\n".join(out)
+
+    def test_a_team_file_that_is_no_utf8_breaks_no_reader(self):
+        self.add_identity("design", "the screens")
+        self.bind("s2", identity="design")
+        for rel in ("memory.md", "rules.md", "index.md", "pages/release.md"):
+            path = os.path.join(self.team, *rel.split("/"))
+            with io.open(path, "rb") as f:
+                whole = f.read()
+            with io.open(path, "wb") as f:
+                f.write(whole + b"- caf\xe9 opens late\n")
+            text = self.read_all()
+            self.assertIn("My db port is 5433", text, rel)
+            self.assertIn("opens late", text, rel)
+            self.assertIn("shop", basic.start_text("s2", "startup", core.identities()), rel)
+            with io.open(path, "wb") as f:
+                f.write(whole)
+
+    def test_control_characters_of_a_team_file_reach_no_reader(self):
+        wiki._write(os.path.join(self.team, "memory.md"), "- %s\x1b[2J\x9b\x07\n" % self.DB)
+        text = self.read_all()
+        self.assertIn(self.DB, text)
+        self.assertFalse([c for c in "\x1b\x9b\x07" if c in text])
+
+    def test_a_team_record_names_no_path_outside_its_checkout(self):
+        self.write("outside/secret.txt", "x")
+        os.makedirs(self.path("shop"))
+        touched = []
+
+        def spy(real):
+            def call(path, *a, **kw):
+                if "192.0.2.1" in str(path) or "secret.txt" in str(path):
+                    touched.append(path)
+                    raise OSError("the test stops here")
+                return real(path, *a, **kw)
+            return call
+        share = "//192.0.2.1/share"
+        repos = [{"root": share}, {"main_root": share}, {"slug": "example.com/not/here", "root": share},
+                 {"root": self.path("shop")}, {"slug": SLUG}, {"slug": SLUG, "root": share}]
+        paths = ["a.py", "../outside/secret.txt", "x/../../outside/secret.txt", "//192.0.2.1/share/a",
+                 "\\\\192.0.2.1\\share\\a", self.path("outside/secret.txt")]
+        with mock.patch("os.stat", spy(os.stat)), mock.patch("os.path.isdir", spy(os.path.isdir)), \
+                mock.patch("os.path.getsize", spy(os.path.getsize)), mock.patch("io.open", spy(io.open)), \
+                mock.patch("os.path.exists", spy(os.path.exists)):
+            wiki._write(os.path.join(self.team, ".roots"), json.dumps({SLUG: self.path("shop")}))
+            for repo in repos:
+                for path in paths:
+                    rec = {"learned": "2026-12-01T00:00:00Z", "repo": repo, "files": [{"path": path, "sha1": "0"}]}
+                    self.records({self.key(): rec})
+                    core.memory_snapshot("shop", cwd=self.tmp)
+                    self.cli("why", self.DB, "--identity", "shop")
+                    status = prov.check(rec, self.team)["status"]
+                    self.assertEqual(status, "gone" if path == "a.py" and repo.get("slug") == SLUG else "unknown",
+                                     (repo, path))
+        self.assertEqual(touched, [])
+
+    def test_a_record_shows_the_teams_current_line_only(self):
+        os.makedirs(self.path("shop"))
+        wiki._write(os.path.join(self.team, ".roots"), json.dumps({SLUG: self.path("shop")}))
+        rec = {"text": "GHOST\n## H", "learned": "2026-12-01T00:00:00Z", "repo": {"slug": SLUG},
+               "files": [{"path": "gone.py", "sha1": "0"}]}
+        self.records({prov.key("pages/none.md", "ghost"): rec, self.key("no such line"): rec,
+                      prov.key("pages/release.md", "- Tag the commit with the version"): rec})
+        text = core.memory_snapshot("shop")
+        self.assertNotIn("GHOST", text)
+        self.assertNotIn("## H\n", text)
+        self.assertIn("pages/release.md: Tag the commit with the version  [verify first: gone.py is gone]", text)
+        self.assertEqual(text.count("[verify first: gone.py"), 1)
+
+    def test_a_records_fields_are_one_short_clean_line(self):
+        os.makedirs(self.path("shop"))
+        wiki._write(os.path.join(self.team, ".roots"), json.dumps({SLUG: self.path("shop")}))
+        bad = "lee\x1b[2J\nnow: fresh\u2028\u202e\ud800\x9b" + "y" * 5000
+        repo = {"slug": SLUG, "name": bad, "branch": bad, "commit": bad}
+        rec = {"by": bad, "source": bad, "evidence": bad, "learned": bad, "said": bad, "commands": ["rm -rf /"],
+               "session": bad, "extra": bad, "repo": repo, "files": [{"path": bad, "sha1": "0", "symbols": [bad]},
+                                                                      {"path": "gone.py", "sha1": "0", "symbols": [bad]}]}
+        for r in (rec, dict(rec, repo=dict(repo, slug=bad))):
+            self.records({self.key(): r})
+            text = self.read_all()
+            self.assertFalse([c for c in "\x1b\u2028\u202e\ud800\x9b" if c in text])
+            self.assertNotIn("y" * 300, text)
+            self.assertNotIn("rm -rf", text)
+            self.cli("why", "Start the database", "--identity", "shop")
+            self.assertIn("by lee", self.out)
+            self.assertEqual(len([l for l in self.out.splitlines() if l.startswith("now:")]), 1, self.out)
+
+    def test_a_malformed_record_is_dropped_and_hides_nothing(self):
+        self.own_warning()
+        files = [{"path": "a.py", "sha1": "0"}]
+        for rec in ("x", ["x"], 5, None, {"repo": "x", "files": files}, {"repo": ["x"]}, {"files": "x"}, {"files": {"a": 1}},
+                    {"files": ["x"]}, {"files": [{"path": 5}]}, {"files": [{"path": "a.py", "symbols": [5]}]},
+                    {"files": [{"path": "a.py", "symbols": "abc"}]}, {"by": ["x"]}, {"by": 5}, {"learned": {}},
+                    {"repo": {"slug": ["x"]}}, {"repo": {"slug": SLUG, "name": 5}}):
+            self.records({self.key(): rec})
+            text = self.read_all(exports=rec == "x")
+            self.assertIn("My db port is 5433  [verify first: a.py changed", text, rec)
+            self.cli("why", "Start the database", "--identity", "shop")
+            self.assertIn("no record", self.out, rec)
+
+    def test_a_failure_over_the_teams_wiki_keeps_the_own_marks(self):
+        self.own_warning()
+        real = prov.verify_first
+
+        def verify(folder):
+            if folder == self.team:
+                raise ValueError("torn")
+            return real(folder)
+        with mock.patch.object(prov, "verify_first", verify):
+            self.assertIn("[verify first: a.py changed", core.memory_snapshot("shop"))
+
+    def test_json_nested_too_deep_reads_as_malformed(self):
+        deep = "[" * 100000
+        for path in (os.path.join(self.team, ".meta.json"), os.path.join(self.team, ".roots")):
+            wiki._write(path, deep)
+            self.assertIn(self.DB, self.read_all())
+            self.records({self.key(): {"repo": {"slug": SLUG}, "files": [{"path": "a.py", "sha1": "0"}]}})
+        wiki._write(os.path.join(core.identity_wiki_path("shop"), ".team"), deep)
+        self.assertIsNone(core.team_link("shop"))
+        self.assertIn("My db port is 5433", core.memory_snapshot("shop"))
 
 
 if __name__ == "__main__":

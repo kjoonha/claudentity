@@ -41,14 +41,14 @@ def write_text_atomic(path, text, fsync=False, private=False):
 READ_TRIES = 4
 
 
-def read_text(path):
-    """The text of `path`, a byte-order mark a Windows editor wrote dropped. Raises IOError/OSError (and
-    ValueError for text that is no UTF-8) when it cannot be read. Every file claudentity shares between processes is
+def read_text(path, errors="strict"):
+    """The text of `path`, a byte-order mark a Windows editor wrote dropped (`errors`: as open takes it). Raises
+    IOError/OSError (and ValueError for text that is no UTF-8) when it cannot be read. Every file claudentity shares between processes is
     swapped in whole (replace_file), and on Windows a read while a writer swaps it in fails for a moment: such a
     read is tried again, unless the file is gone."""
     for attempt in range(READ_TRIES):
         try:
-            with io.open(path, encoding="utf-8-sig") as f:
+            with io.open(path, encoding="utf-8-sig", errors=errors) as f:
                 return f.read()
         except (IOError, OSError):
             if attempt == READ_TRIES - 1 or not os.path.exists(path):

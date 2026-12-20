@@ -418,7 +418,67 @@ def revert(folder, added, removed):
 
 
 def lines(folder):
-    return W.load_meta(folder)["lines"]
+    """{line key: record} of the wiki `folder`. Of a team's wiki only the well-formed records of lines it holds now,
+    cleaned (_team_record): every reader takes them from here."""
+    recs = W.load_meta(folder)["lines"]
+    if not W.is_team(folder) or not recs:
+        return recs
+    held = {}
+    for rel, text in texts(folder).items():
+        held.update(lines_of(rel, text))
+    clean = dict((k, _team_record(recs[k], text)) for k, text in held.items() if k in recs)
+    return dict((k, rec) for k, rec in clean.items() if rec is not None)
+
+
+# what a team's record may say, and how long each may be
+TEAM_FIELDS = {"source": 20, "evidence": 20, "learned": 40, "said": 40, "by": 80}
+TEAM_REPO = {"slug": 200, "name": 80, "branch": 80, "commit": 80}
+TEAM_PATH = 300
+TEAM_SYMBOL = 100
+
+
+def _plain(text, size):
+    """`text` as one line of at most `size` characters, without control and invisible characters."""
+    return W.INVISIBLE.sub("", W.CONTROL.sub("", " ".join(text.split()))).strip()[:size]
+
+
+def _plain_fields(raw, sizes):
+    """The string fields of `raw` that `sizes` names, cleaned; TypeError when one is no string."""
+    out = {}
+    for name, size in sizes.items():
+        value = raw.get(name)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise TypeError(name)
+        out[name] = _plain(value, size)
+    return out
+
+
+def _team_record(raw, text):
+    """A teammate's record of the line `text` with only the fields a team record has, or None when its shape is wrong.
+    A path or symbol that cleaning would change names nothing here: it is left out."""
+    try:
+        rec = dict(_plain_fields(raw, TEAM_FIELDS), text=text)
+        if raw.get("repo") is not None:
+            rec["repo"] = _plain_fields(raw["repo"], TEAM_REPO)
+        found = raw.get("files")
+        if found is None:
+            return rec
+        if not isinstance(found, list):
+            return None
+        rec["files"] = []
+        for f in found[:MAX_FILES]:
+            got = _plain_fields(f, {"path": len(f["path"]), "sha1": 40})
+            symbols = f.get("symbols") or []
+            if not isinstance(symbols, list) or not all(isinstance(s, str) for s in symbols):
+                return None
+            if got["path"] == f["path"][:TEAM_PATH]:
+                got["symbols"] = [s for s in symbols[:MAX_SYMBOLS] if s and s == _plain(s, TEAM_SYMBOL)]
+                rec["files"].append(got)
+        return rec
+    except (AttributeError, KeyError, TypeError):  # not the dicts and strings a record is made of
+        return None
 
 
 # ---------------------------------------------------------------- freshness
@@ -428,10 +488,10 @@ OUTSIDE = re.compile(r"(?:^|/)\.\.(?:/|$)|^/|[\\:]")  # a path that may leave th
 
 
 def slug_root(rec, folder, memo=None):
-    """The checkout on this machine of the repository a team's record names by its slug (`folder`'s .roots), or None."""
-    repo = rec.get("repo")
-    slug = repo.get("slug") if isinstance(repo, dict) else None
-    if not folder or not isinstance(slug, str):
+    """The checkout on this machine of the repository a record of the team's wiki `folder` names by its slug
+    (the folder's .roots), or None; None for any other wiki."""
+    slug = (rec.get("repo") or {}).get("slug") if W.is_team(folder) else None
+    if not slug:
         return None
     memo = {} if memo is None else memo
     if ("roots", folder) not in memo:
@@ -447,16 +507,15 @@ def _is_dir(path, memo):
 
 
 def resolve(rec, folder=None, memo=None):
-    """The repository root the record's files are relative to on this machine: the checkout of a team record's
-    repository (slug_root), else the recorded root when it exists, else the main checkout the worktree came from, else
-    the git repository holding the wiki when its folder name is the recorded repo (or main checkout) name (a
+    """The repository root the record's files are relative to on this machine. In a team's wiki: what
+    slug_root says, never a path the record names. Else the recorded root when it exists, else the main checkout the
+    worktree came from, else the git repository holding the wiki when its folder name is the recorded repo (or main checkout) name (a
     `wiki_path` inside the repository, cloned elsewhere), else None."""
     repo = rec.get("repo") or {}
     if memo is None:
         memo = {}
-    here = slug_root(rec, folder, memo)
-    if here:
-        return here
+    if W.is_team(folder):
+        return slug_root(rec, folder, memo)
     for root in (repo.get("root"), repo.get("main_root")):
         if root and _is_dir(root, memo):
             return root
@@ -488,7 +547,7 @@ def check(rec, folder=None, memo=None):
     for f in files:
         if not isinstance(f, dict) or not isinstance(f.get("path"), str):
             continue
-        if (rec.get("repo") or {}).get("slug") and OUTSIDE.search(f["path"]):  # a teammate's machine wrote it
+        if W.is_team(folder) and OUTSIDE.search(f["path"]):  # a teammate's machine wrote it
             unreadable = True
             continue
         path = os.path.join(root, *f["path"].split("/"))

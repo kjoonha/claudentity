@@ -342,7 +342,7 @@ def read_new(path, offset):
 
 # ---------------------------------------------------------------- the model call
 
-TEAM_MARK = " (team)"  # after the name of a team's page, for the extractor and in AGENTS.md
+TEAM_MARK = " (team)"  # after the name of a team's page, for the extractor
 
 
 def wikis_marked(identity):
@@ -1609,9 +1609,13 @@ def cmd_export(args):
         # seen live: after a home move, config's wiki_path named another place and the bundle came out empty
         return core.fail("no identity %s: no folder %s. Is config.json's wiki_path the right folder? Nothing exported"
                          % (args.name, folder.replace("\\", "/")))
+    soul = w.soul_about(folder) or ""
+    folder, problem = export_folder(args.name)
+    if problem:
+        return core.fail(problem)
     if getattr(args, "agents_md", False):
-        return export_agents_md(args)
-    bundle = {"format": BUNDLE, "version": 2, "name": args.name, "soul": w.soul_about(folder) or "",
+        return export_agents_md(args, folder, soul)
+    bundle = {"format": BUNDLE, "version": 2, "name": args.name, "soul": soul,
               "memory": w.memory_entries(folder, "memory"), "rules": w.memory_entries(folder, "rules"),
               "pages": dict((n, w.read(folder, n)["text"]) for n in w.pages(folder))}
     if not getattr(args, "no_provenance", False):
@@ -1623,31 +1627,44 @@ def cmd_export(args):
     return write_export(args, text, {"memory": len(bundle["memory"]), "pages": len(bundle["pages"])})
 
 
-def export_agents_md(args):
+def export_folder(name):
+    """(the wiki folder an export of identity `name` is made from, None), or (None, why there is none). An export is made
+    for other people: a linked identity's holds its team's wiki, never the user's own notes, which may name this
+    machine's ports and paths; how many those are is said on stderr. A .team that cannot be read holds them back too."""
+    w, own = core.wiki, core.identity_wiki_path(name)
+    if not os.path.exists(os.path.join(own, core.TEAM_FILE)):
+        return own, None
+    team = core.team_wiki(name)
+    if not team:
+        return None, ("identity %s is linked to a team, but the team's wiki is not on this machine, or the link in %s "
+                      "cannot be read. Its own notes are not exported. Nothing exported"
+                      % (name, os.path.join(own, core.TEAM_FILE).replace("\\", "/")))
+    notes, rules = len(w.memory_entries(own, "memory")) + len(w.pages(own)), len(w.memory_entries(own, "rules"))
+    sys.stderr.write("left out %d own note%s and %d own rule%s of identity %s: they stay on this machine\n"
+                     % (notes, "" if notes == 1 else "s", rules, "" if rules == 1 else "s", name))
+    return team, None
+
+
+def export_agents_md(args, folder, soul):
     """`identity export --agents-md`: the identity's soul, memory and pages as one AGENTS.md-style markdown file, for agents that
-    read AGENTS.md (Codex, Cursor and others). Plain text only: no provenance, no claudentity instructions. A linked
-    identity's holds the team's wiki first, then the user's own notes, each heading saying which."""
+    read AGENTS.md (Codex, Cursor and others). Plain text only: no provenance, no claudentity instructions."""
     w = core.wiki
-    own, *team = core.identity_folders(args.name)
-    wikis = [(t, TEAM_MARK) for t in team] + [(own, " (only on this machine)" if team else "")]
-    parts = ["# %s" % args.name, "", w.soul_about(own) or "", "",
+    parts = ["# %s" % args.name, "", soul, "",
              "Kept by claudentity (identity memory for coding agents). Edit it in claudentity, not here: a new export replaces this file.", ""]
-    for title, target in (("## Rules (always follow)", "rules"), ("## Facts", "memory")):
-        for folder, mark in wikis:
-            entries = w.memory_entries(folder, target)
-            if entries:
-                parts += [title + mark, ""] + ["- " + " ".join(e.split()) for e in entries] + [""]
-    pages = [(folder, mark, n) for folder, mark in wikis for n in w.pages(folder)]
-    for folder, mark, n in pages:
+    rules, memory = w.memory_entries(folder, "rules"), w.memory_entries(folder, "memory")
+    if rules:
+        parts += ["## Rules (always follow)", ""] + ["- " + " ".join(e.split()) for e in rules] + [""]
+    if memory:
+        parts += ["## Facts", ""] + ["- " + " ".join(e.split()) for e in memory] + [""]
+    for n in w.pages(folder):
         body = (w.read(folder, n)["text"] or "").strip()
         if body:
             lines = body.splitlines()
             head = lines[0][5:].strip() if lines[0].startswith("when:") else ""
-            parts += ["## %s" % n[:-3].replace("-", " ") + mark, ""] + (["Read when: " + head, ""] if head else []) + \
+            parts += ["## %s" % n[:-3].replace("-", " "), ""] + (["Read when: " + head, ""] if head else []) + \
                      [l for l in (lines[1:] if head else lines)] + [""]
     text = NL.join(parts).rstrip() + NL
-    return write_export(args, text, {"format": "agents-md", "memory": sum(len(w.memory_entries(f, "memory")) for f, _ in wikis),
-                                     "pages": len(pages)})
+    return write_export(args, text, {"format": "agents-md", "memory": len(memory), "pages": len(w.pages(folder))})
 
 
 def write_export(args, text, counts):

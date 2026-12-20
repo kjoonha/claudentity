@@ -93,7 +93,7 @@ def read_json(path, default):
         return default
     try:
         return json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: nested too deep
         return default
 
 
