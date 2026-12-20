@@ -1038,6 +1038,8 @@ def route(identity, item, cwd):
         if target == "page" and not removing and not found:
             if not there or not os.path.isfile(core.wiki.page_path(there, item["page"])):
                 found = share.check_name(item["page"][:-3])  # a new page's name goes out too
+            else:
+                found = share.check_after(core.wiki.read_text(core.wiki.page_path(there, item["page"])), text)
         why = found[0] if found else None if link.get("auto") is True and there and team.whole(ident) else "review"
     if not why:
         return there, item, None

@@ -330,6 +330,26 @@ SSH_KEY = ["-----BEGIN OPENSSH " + "PRIVATE KEY-----"] + [made("ssh %d" % i, 70)
 PGP = ["-----BEGIN PGP " + "PRIVATE KEY BLOCK-----", ""] + [made("pgp %d" % i, 64) for i in range(5)] + [
     "-----END PGP " + "PRIVATE KEY BLOCK-----"]
 CALL = ["curl -sS https://ci.example.com/api \\", "  -u deploy:" + made("call", 24)]  # one command on two lines
+
+
+def odd(kind):
+    """A password with a character that also ends a command."""
+    return made(kind, 12) + "&" + made(kind + " 2", 12)
+
+
+# commands with a login that the rule for sharing holds, whether or not an exact form knows them
+LOGINS = [(kind, text % odd(kind), odd(kind)) for kind, text in [
+    ("& in a password for mysql", "Load it with mysql -uroot -p'%s' shop"),
+    ("& in a password for curl", "Call it with curl -u deploy:'%s' https://ci.example.com"),
+    ("password behind a query", "Call it with curl https://ci.example.com/x?a=1&b=2 -u deploy:%s"),
+    ("password for curl.exe", "On Windows call curl.exe -u deploy:%s https://ci.example.com"),
+    ("password for mysql.exe", "On Windows load it with mysql.exe -uroot -p%s shop"),
+    ("password for mysqlcheck", "Repair it with mysqlcheck -uroot -p%s shop"),
+    ("password in brackets", "Ask the api with curl (-u deploy:%s)"),
+    ("token as a user", "Ask the api with curl -u '%s:' https://ci.example.com")]]
+SPLIT = {  # commands over lines: no line tells it alone
+    "user on the next line": ["curl -sS https://ci.example.com/jobs --user \\", "  deploy:" + odd("split")],
+    "backtick at the end": ["mysqlcheck -uroot shop `", "  -p" + odd("split 2")]}
 BLOCKS = {"private key": PEM, "ssh key": SSH_KEY, "pgp key": PGP}
 
 
@@ -407,6 +427,99 @@ class TestServiceTokens(unittest.TestCase):
             wiki.secret_problem(chunk)
             learn.unshared(chunk)
             self.assertLess(time.time() - started, 5, chunk[:14])
+
+
+class TestLoginsInCommands(unittest.TestCase):
+    """The coarse rule of share.check: a command that can carry a login, and its login option with a value."""
+    PW = made("coarse", 5) + "&" + made("coarse 2", 5)
+
+    def test_held(self):
+        for t in ["curl -sS https://ci.example.com/x --user \\\n  deploy:%s", "curl -sS https://ci.example.com/x `\n  -u deploy:%s",
+                  "curl https://ci.example.com/x ^\r\n  -u deploy:%s", "curl https://ci.example.com/x -u \\  \n  'deploy:%s'",
+                  "mysql -uroot -p'%s' shop", "curl -u deploy:'%s' x", "curl https://ci.example.com/x?a=1&b=2 -u deploy:%s",
+                  "curl.exe -u deploy:%s x", "& \"C:/tools/curl.exe\" -u deploy:%s x", "/usr/bin/curl -u deploy:%s x",
+                  "mysql.exe -uroot -p%s", "mysqlcheck -uroot -p%s shop", "mysqlcheck --user=root:%s", "curl (-u deploy:%s)",
+                  "['curl', '-sSf', '-u', 'deploy:%s']", '{"cmd": "curl -u \\"deploy:%s\\" x"}', u"curl로 -u deploy:%s 를 쓴다",
+                  "curl -d 'a; b | c' x; echo; curl x -sSfU b:%s", "curl -u $CI_USER:%s x", "curl -u \"$CI_USER\":%s x", "curl -u :%s x",
+                  "curl -u %s https://api.example.com", "curl -u %s: https://api.example.com", "mariadb-dump -NBp%s shop",
+                  "redis-cli -h cache -a '%s' ping", "sshpass -p %s ssh box", "sshpass -P word: -p '%s' ssh -p 2222 box", "http -a kim:%s x",
+                  "https --auth=kim:%s x", "curl -sS x && mysql -e 'use shop; select 1' -p%s", "\\ncurl -u deploy:%s x", "CURL.EXE -u a:%s x",
+                  "curl -u deploy:$PW-%s x", "curl --proxy-user= deploy:%s x", "mysqldump shop | mysql -h b -p%s shop"]:
+            for pw in (self.PW, self.PW.split("&")[0]):
+                got = share.check(t % pw, ENV)
+                self.assertIn(got and got[0], ("word", "secret"), t)
+                self.assertNotIn(pw, got[1])
+
+    def test_ordinary_commands_pass(self):
+        for t in ["curl -fsSL https://example.com/x -o x && docker run -u 1000:1000 app", "curl -s localhost/health; docker run --user 1000:1000 app",
+                  "curl -s localhost/health | sudo -u app tee x", "curl -s localhost && git push -u origin main", "curl -s x | sort -u",
+                  "curl -XPUT https://example.com -H 'User-Agent: x' --user-agent y", "curl -u \"$CI_USER\" x", "curl -u $A:$B x",
+                  "curl -u \"${A}:${B}\" \\\n  https://example.com", "curl -u $(id -u):$(cat f) x", "curl -u %CI_USER%:%CI_PW% x", "curl -u $env:A:$env:B x",
+                  "curl -u <user>:<your own> x", "curl -u '{{ user }}:{{ pw }}' x", "curl -u user:pass x", "curl -u deploy:$PW x",
+                  "`curl localhost/health` and then `docker run -u 1000:1000 app`", "curl -u", "`curl -u`", "use curl -u, then look",
+                  "mysql -p", "mysql -u root -p shop", "mysql -uapp -h db shop", "mysql -p$DB_PW", "mysql -uroot -p\"$DB_PW\" shop",
+                  "mysqldump -u root -p shop > x.sql", "mysql -P 3307 -h db shop", "docker run --name mysql -p3306:3306 mysql:8",
+                  "mysqldump shop > x.sql && mkdir -pv backups", "mysql -u root -p \\\n  shop", "\"mysql -p\" asks", "mysql -u root",
+                  "redis-cli -a \"$REDIS_PW\"", "redis-cli -h cache ping", "redis-cli -a <pw> ping", "sshpass -p \"$PW\" ssh box",
+                  "sshpass -e ssh -p 2222 box", "sshpass -f pw.txt ssh -p 2222 box", "http -a user:pass example.com", "http -a $USER:$PW example.com",
+                  "The api answers over http://localhost:8080, see `docker ps -a` for the port", "http example.com a=b",
+                  "If http fails, look at docker ps -a first"]:
+            self.assertIsNone(share.check(t, ENV), t)
+        for t in ["curl -u user:password x", "curl -u username:token x", u"curl -u 사용자:비밀번호 x", "curl -u user:your_password_here x",
+                  "curl -u user:my-password x", "mysql -p$DB_PASSWORD", "sshpass -p <password> ssh box"]:  # held for the word alone, as ever
+            self.assertEqual(share.logins(t), [], t)
+
+    def test_it_is_for_sharing_only(self):
+        t = "curl -u deploy:%s" % self.PW.split("&")[0][:2]  # two characters: too short for the exact forms
+        self.assertEqual(share.check(t, ENV)[0], "word")
+        self.assertIsNone(wiki.secret_problem(t))
+        self.assertEqual(learn.unshared(t), t)
+
+    def test_the_lines_of_a_command(self):
+        text = "a\ncurl x \\\n  -v \\\n  -u \\\n  deploy:%s\nb\nmysql -p%s" % (self.PW, self.PW)
+        self.assertEqual(share.logins(text), [(1, 4), (6, 6)])
+
+    def test_a_blank_line_does_not_end_a_command(self):
+        self.assertEqual(share.logins("mysqlcheck -uroot shop `\n\n  -p%s" % self.PW), [(0, 2)])
+        self.assertEqual(share.logins("curl x\n\ndocker run -u a:b y"), [])
+        for end in ("\\", "`", "^"):  # the value is not there yet
+            self.assertEqual(share.logins("curl x --user " + end), [])
+            self.assertEqual(share.logins("curl x --user " + end + "\n"), [])
+
+    def test_a_text_goes_on_with_the_command_before_it(self):
+        page = "when: x\n- a\ncurl -sS x \\\n  --user \\\n"
+        self.assertEqual(share.check_after(page, "deploy:%s" % self.PW, ENV)[0], "secret")
+        self.assertEqual(share.check_after("when: x\nmysqlcheck shop `\n", "-p%s" % self.PW, ENV)[0], "word")
+        self.assertIsNone(share.check_after(page, "\"$CI_USER\"", ENV))
+        self.assertIsNone(share.check_after("when: x\ncurl x", "docker run -u a:b y", ENV))
+        self.assertIsNone(share.check_after("", "- a fact", ENV))
+
+    def test_exact_forms_repaired(self):
+        pw = self.PW
+        for t in ["curl -sS https://ci.example.com/x --user \\\n  deploy:%s", "curl -u \\\r\n  'deploy:%s' x", "mysql -uroot -p'%s' shop",
+                  "curl -u deploy:'%s' x", "curl https://ci.example.com/x?a=1&b=2 -u 'deploy:%s'", "curl.exe -u 'deploy:%s' x", "mysql.exe -p'%s'",
+                  '{"cmd": "mysql -p\'%s\' shop"}']:
+            self.assertTrue(wiki.secret_problem(t % pw), t)
+            self.assertEqual(learn.unshared(t % pw), t % "[secret]")
+        for t in [u"curl -u 사용자:비밀번호 x", "curl -u user:your_password_here x", "curl -u user:my-password x",
+                  '{"a": "curl -s localhost", "b": "docker run -u node:node app"}', "curl -s localhost & docker run -u node:node app"]:
+            self.assertIsNone(wiki.secret_problem(t), t)
+
+    def test_long_lines_take_a_time_in_step_with_their_length(self):
+        for unit in [" \\", "\\", " \\\n", " \\ -P", " '", " \"'", " -p", " -u", " -u$A/", ";git -ua/", " ^\n", " `\n", "curl ", " sshpass", " -u ''", " -p\"", "  ",
+                     " mysql", " -u {", " -u $(", " -u <", " -a", "\\\\n"]:
+            for command in ("curl", "sshpass", "mysql"):
+                def took(n):
+                    text, best = (command + unit * n)[:n], 9
+                    for _ in range(2):
+                        started = time.process_time()
+                        share.logins(text)
+                        for pattern, what in wiki.SECRET_VALUES:
+                            if what == "a password for " + command:
+                                list(pattern.spans(text))
+                        best = min(best, time.process_time() - started)
+                    return best
+                self.assertLess(took(16000), max(1, 12 * took(4000)), (command, unit))
 
 
 class TestRecords(unittest.TestCase):

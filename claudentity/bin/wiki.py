@@ -206,33 +206,57 @@ class _Finder(object):
         return "".join(out) + text[at:]
 
 
-# what stands in an example where a password goes: a variable, `user:password`, DEPLOY_PASSWORD, ***
-_STAND_IN = re.compile(r"[$<%{*].*|[xX.]+|(?i:(?:your|the)?[-_ ]?(?:password|passwd|passphrase|pass|pwd|pw|secret|token|api[-_ ]?key|key))|"
-                       r"[A-Z][A-Z0-9_]*_(?:PASSWORD|PASS|PWD|PW|SECRET|TOKEN|KEY)", re.S)
-_PORTS = re.compile(r"(?:[0-9.]+:)?[0-9]+:[0-9]+(?:/[a-z]+)?")  # docker's -p3306:3306, beside a container called mysql
-# an argument, quoted (in JSON with \" too) or not: `v` or `w` is the password
+# the words that stand in an example where a password goes: `user:password`, your_password_here, DEPLOY_PASSWORD, xxx
+PLACEHOLDER = (u"[xX.]+|(?i:(?:(?:your|the|my)[-_ ]?)?(?:password|passwd|passphrase|pass|pwd|pw|secret|token|api[-_ ]?key|key)(?:[-_ ]?here)?)|"
+               u"비밀번호|비번|암호|토큰|[A-Z][A-Z0-9_]*_(?:PASSWORD|PASS|PWD|PW|SECRET|TOKEN|KEY)")
+_STAND_IN = re.compile(r"[$<%{*].*|" + PLACEHOLDER, re.S)
+PORTS = re.compile(r"(?:[0-9.]+:)?[0-9]+:[0-9]+(?:/[a-z]+)?")  # docker's -p3306:3306, beside a container called mysql
+# an argument, quoted (in JSON with \" too) or not: `v`, `v2` or `w` is the password
 _PASSWORD = r"(?:(?P<q>\\?[\"'])(?P<v>(?:(?!(?P=q))[^\n]){3,})|(?P<w>[^\s\"'`]{3,}))"
-_USER_PASSWORD = (r"(?:(?P<q>\\?[\"'])(?P<n>[^\"':\n]{0,100}):(?P<v>(?:(?!(?P=q))[^\n]){3,})|"
-                  r"(?P<m>[^\s\"':`]{0,100}):(?P<w>[^\s\"'`]{3,}))")
-# the rest of one command: to the line's end or to `;`, `|` or `&` outside quotes, over `\` at a line's end
-_REST = (r"(?:[^\n;&|\"'\\]+|\\\r?\n|(?<=[\s=(@])(?:\"[^\"]{0,2000}\"|'[^']{0,2000}')|[0-9]?>&|&>|[\"'\\])*")
+_USER_PASSWORD = (r"(?:(?P<q>\\?[\"'])(?P<n>(?:\$env:)?[^\"':\n]{0,100}):(?P<v>(?:(?!(?P=q))[^\n]){3,})|"
+                  r"(?P<m>(?:\$env:)?[^\s\"':`]{0,100}):(?:(?P<q2>\\?[\"'])(?P<v2>(?:(?!(?P=q2))[^\n]){3,})|(?P<w>[^\s\"'`]{3,})))")
+_GAP = r"(?:\s|\\\r?\n)"  # between arguments; a command goes on after a `\` at a line's end
+# what can end a command, or keep it from ending: a quoted string, `\` at a line's end, `2>&1`, `&` inside a word
+_IN_COMMAND = re.compile(r"(?P<q>\\?[\"'])|\\\r?\n|[0-9]?>&|&>|&(?![\s&]|\Z)|(?P<end>[\n;&|])")
+
+
+def _command_end(text, start):
+    """Where the command whose name ends at `start` ends. A scan over what matters, not one pattern for it all: that took
+    more than twice the time for twice the length."""
+    line = text[max(text.rfind("\n", 0, start) + 1, start - 300):start]
+    around = [q for q in ("\"", "\\\"") if (line.count("\\\"") if len(q) > 1 else line.count(q) - line.count("\\\"")) % 2]
+    inline, at = line.count("`") % 2, start  # the command stands in a string, or in inline code, and ends with it
+    while True:
+        m = _IN_COMMAND.search(text, at)
+        tick = text.find("`", at, m.start() if m else len(text)) if inline else -1
+        if tick >= 0:
+            return tick
+        if not m:
+            return len(text)
+        at, q = m.end(), m.group("q")
+        if m.group("end") or q in around:
+            return m.start()
+        if q:
+            close = text.find(q, at, at + 2000)
+            if close >= 0 and (text[m.start() - 1].isspace() or text.find("\n", at, close) < 0):
+                at = close + len(q)
 
 
 def _logins(command, login):
     """The spans of the passwords that `login` finds in the command lines of `command`."""
-    line, login = re.compile(r"(?<![\w.-])" + command + r"(?=[\s\\])" + _REST), re.compile(login)
+    name, login = re.compile(r"(?<![\w.-])" + command + r"(?:\.exe)?(?=[\s\\\"'])"), re.compile(login)
 
     def spans(text):
-        for m in line.finditer(text):
-            said = m.group(0)
-            if text.count("`", max(text.rfind("\n", 0, m.start()) + 1, m.start() - 300), m.start()) % 2:
-                said = said.split("`")[0]  # inline code ends there
-            for hit in login.finditer(said):
-                part = "v" if hit.group("v") else "w"
+        m = name.search(text)
+        while m:
+            end = _command_end(text, m.end())
+            for hit in login.finditer(text[m.start():end]):
+                part = "v" if hit.group("v") else "v2" if hit.groupdict().get("v2") else "w"
                 value, user = hit.group(part), hit.groupdict().get("n") or hit.groupdict().get("m") or ""
                 bare = value.rstrip(".,;:)")
-                if not (_STAND_IN.fullmatch(bare) or _PORTS.fullmatch(bare) or user.isdigit() and bare.isdigit()):
+                if not (_STAND_IN.fullmatch(bare) or PORTS.fullmatch(bare) or user.isdigit() and bare.isdigit()):
                     yield m.start() + hit.start(part), m.start() + hit.end(part)
+            m = name.search(text, end)
     return spans
 
 
@@ -289,12 +313,14 @@ SECRET_VALUES = [
     (re.compile(LB + "(?:" + "|".join(SERVICE_TOKENS) + ")"), "a service's token"),
     (re.compile(r"https://[a-z0-9-]{1,60}\.webhook\.office\.com/webhookb2/[A-Za-z0-9@/_-]{20,}"), "a Teams webhook"),
     (re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY(?: BLOCK)?-----"), "a private key"),
-    (_Finder(_logins(r"curl", r"\s(?:-[a-zA-Z]{0,9}[uU]\s*|--(?:proxy-)?user(?:=|\s+))" + _USER_PASSWORD)), "a password for curl"),
-    (_Finder(_logins(r"https?", r"\s(?:-a\s*|--auth(?:=|\s+))" + _USER_PASSWORD)), "a password for httpie"),
+    (_Finder(_logins(r"curl", r"\s(?:-[a-zA-Z]{0,9}[uU]" + _GAP + r"*|--(?:proxy-)?user(?:=|" + _GAP + "+))" + _USER_PASSWORD)),
+     "a password for curl"),
+    (_Finder(_logins(r"https?", r"\s(?:-a" + _GAP + r"*|--auth(?:=|" + _GAP + "+))" + _USER_PASSWORD)), "a password for httpie"),
     (_Finder(_logins(r"(?:mysql|mariadb)(?:dump|admin|import|-dump|-admin|-import)?", r"\s-p" + _PASSWORD)), "a password for mysql"),
-    (_Finder(_logins(r"redis-cli", r"\s(?:-a\s*|--pass\s+)" + _PASSWORD)), "a password for redis"),
+    (_Finder(_logins(r"redis-cli", r"\s(?:-a" + _GAP + "*|--pass" + _GAP + "+)" + _PASSWORD)), "a password for redis"),
     # its own -p, not one of the command it runs (`ssh -p 2222`)
-    (_Finder(_logins(r"sshpass", r"\Asshpass(?:[\s\\]+-(?:v|P[\s\\]*[^\s\\]+))*[\s\\]+-p\s*" + _PASSWORD)), "a password for sshpass"),
+    (_Finder(_logins(r"sshpass", r"\Asshpass(?:\.exe)?(?:" + _GAP + "+-(?:v|P" + _GAP + r"*[^\s\\]+))*" + _GAP + "+-p" + _GAP + "*" + _PASSWORD)),
+     "a password for sshpass"),
     (re.compile(LB + r"machine\s+\S{1,200}\s+login\s+\S{1,100}\s+password\s+(?![$<*%{])\S{3,}"), "a password of a .netrc"),
     (_Finder(_registry_logins), "a registry's credential"),
     (_Finder(_mailgun_keys), "a Mailgun key"),

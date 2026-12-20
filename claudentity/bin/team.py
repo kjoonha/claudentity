@@ -1199,6 +1199,9 @@ def _screen(facts, theirs, shown, approved, env):
         why = dict((i, refused(rel, rows[i])) for i in added)
         if rel != "memory.md" and added:
             why = _screen_page(rows, added, why)
+            for first, last in share.logins("\n".join(rows)):  # a command over lines, of which none tells it alone
+                why.update((i, "word") for i in range(first, last + 1) if i in why and not why[i] and first < last
+                           and prov.key(rel, rows[i]).split("#")[1][:8] not in approved)
             name = None if rel in there else refused(rel, rel[6:], rel[6:-3])
             if name:
                 names.append((rel, name))
