@@ -1,5 +1,5 @@
 // claudentity mod: a thin shell around bin/claudentity.py for a session bound to an identity. It draws the
-// learned line above the prompt (`✦ <identity> · learned N today`, opening to the newest facts, each with an X
+// learned line above the prompt (`✦ <identity> · learned N today[ · N shared]`, opening to the newest facts, each with an X
 // that forgets it) and a row on the status line, puts what the identity learned elsewhere (and, on the first
 // prompt, the wiki lines that fit it) beside a prompt, and lets claudentity's read-only commands run without a
 // permission prompt. All decisions live in claudentity.py; an unbound session runs no Python at all.
@@ -23,6 +23,8 @@ let statusOn = true  // config.json `statusline`: claudentity's row on the statu
 let icons = 'emoji'  // config.json `icons`: emoji, nerd or plain
 let python: string | null = null
 let firstAsked = false  // this process asked for the wiki lines of its first prompt once bound (claudentity keeps it once per session)
+let interactive = false  // a person is at the prompt (session.start's isInteractive): false under `claude -p` and the SDK
+let offerLooked: string | undefined  // the session whose offer to join its project's team was looked for
 let learnedRun: Promise<void> | null = null
 let learnedAgain = false
 
@@ -49,7 +51,8 @@ export function withPython(command: string, py: string | null): string {
  * (`forget`, `undo`, `learn pause`) still goes through the person's permission mode. */
 // `rules` reads only when nothing but `list` and `--identity <name>` follow it: argparse takes `add` or `remove`
 // anywhere after the options, and those change what every session follows
-const OWN_COMMANDS = /^(?:be|learned|why|recall|rules(?:\s+(?:list|--identity\s+\S+))*$|learn\s+status|identity\s+list|wiki\s+read)(?:\s|$)/
+// `team status` and `team held` read; the other team commands, `share` and `restore` send or link: they ask
+const OWN_COMMANDS = /^(?:be|learned|why|recall|rules(?:\s+(?:list|--identity\s+\S+))*$|learn\s+status|identity\s+list|wiki\s+read|team\s+(?:status|held))(?:\s|$)/
 
 function unquote(s: string): string {
   return /^(["']).*\1$/.test(s) ? s.slice(1, -1) : s
@@ -179,6 +182,7 @@ async function refreshLearnedOnce($: any): Promise<void> {
         if (typeof out.icons === 'string') icons = out.icons
         next = {
           identity: out.identity, today: Number(out.today) || 0, cost: Number(out.cost) || 0, notice: String(out.notice ?? ''),
+          shared: Number(out.shared) || 0,
           memory: memoryOf(out.memory),
           lines: Array.isArray(out.lines) ? out.lines.map((l: any) => ({ text: String(l?.text ?? ''), forget: String(l?.forget ?? l?.text ?? ''), removed: l?.action === 'remove' })) : [],
         }
@@ -228,6 +232,22 @@ async function firstRecall($: any, text: string): Promise<string | null> {
     return typeof got === 'string' && got ? got : null
   } catch {
     return null  // a failing call: the prompt goes in as it is
+  }
+}
+
+/** The offer to join the team of this session's project, for the model beside the first prompt; null when none. Only
+ * where a person is at the prompt (never under `claude -p` or the SDK), once per session: the session start hook kept it
+ * (`sessions/<id>.offer`), so a session without one costs one stat and runs no python. */
+async function teamOffer($: any): Promise<string | null> {
+  if (!sessionId || !interactive || offerLooked === sessionId) return null
+  offerLooked = sessionId
+  try {
+    if (!(await $.fs.stat(nativePath(`${await homeDir($)}/sessions/${sessionId}.offer`)))) return null
+    const out = await cli($, ['hook', 'offer'], { stdin: JSON.stringify({ session_id: sessionId }) })
+    const got = out?.hookSpecificOutput?.additionalContext
+    return typeof got === 'string' && got ? got : null
+  } catch {
+    return null  // no offer, or a failing call: the prompt goes in as it is
   }
 }
 
@@ -349,6 +369,7 @@ export const register: Register = on => {
     const r = await next(e)
     // the process env has no session id: ask the session itself
     sessionId = await $.session.id()
+    interactive = (e as any).isInteractive === true
     // the learned line: now, and after each turn (in turn.complete)
     await refreshLearned($)
     return r
@@ -375,7 +396,7 @@ export const register: Register = on => {
         <Button key="learned" plain onPress={() => void update($, learnedOpen, v => !v)}>
           <Text dimColor wrap="truncate-end"><Text color="magenta">✦</Text>{got.notice
             ? ` ${got.notice.replace(/\s+/g, ' ')}`
-            : ` ${got.identity} · learned ${got.today} today${got.cost > 0 ? ` · $${got.cost.toFixed(2)}` : ''}`}</Text>
+            : ` ${got.identity} · learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)}` : ''}`}</Text>
         </Button>
         {open ? got.lines.slice(-LEARNED_SHOWN).map((l, i) => (
           <Box key={`fact-${i}`}>
@@ -406,7 +427,8 @@ export const register: Register = on => {
     // news starts no Python)
     const found = await firstRecall($, String((e as any).text ?? ''))
     const news = await learnedNews($)
-    const extra = [found, news].filter((t): t is string => Boolean(t))
+    const offer = await teamOffer($)
+    const extra = [found, news, offer].filter((t): t is string => Boolean(t))
     if (extra.length) return next({ ...e, context: [...((e as any).context ?? []), ...extra] } as any)
     return next(e)
   })

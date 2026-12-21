@@ -7,6 +7,8 @@ export type Learned = {
   identity: string
   today: number
   cost: number
+  /** Of today's facts, those that went to the identity's team (0 without a team). */
+  shared?: number
   notice: string
   lines: { text: string; forget: string; removed: boolean }[]
   memory?: Memory | null

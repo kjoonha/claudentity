@@ -10,9 +10,12 @@ let promptHookOut: any = {}  // claudentity hook prompt: what the session's iden
 let contexts: (readonly string[] | undefined)[] = []  // the context each prompt carried
 let noPython3 = false  // python3 does not run here (the Windows Store stub): python does
 
+let offerHookOut: any = {}  // claudentity hook offer: the offer to join the project's team
+
 function answer(args: readonly string[]) {
   if (args[0] === 'learned') return learnedOut
   if (args[0] === 'hook' && args[1] === 'prompt') return promptHookOut
+  if (args[0] === 'hook' && args[1] === 'offer') return offerHookOut
   return {}
 }
 
@@ -270,6 +273,61 @@ test('the line shows today\'s cost, a notice once, and a fact\'s X runs claudent
   }
 })
 
+test('the line says what went up to the team today, only when something did', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  sessionRecord = `{"identity": "${TOY_ID}"}`
+  sessionFile(on)
+  engine(on, [])
+  try {
+    for (const [shared, line] of [[2, ' shop · learned 3 today · 2 shared'], [0, ' shop · learned 3 today'], [undefined, ' shop · learned 3 today']] as const) {
+      learnedOut = { ...LEARNED, identity: 'shop', shared }
+      await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+      const ui = await $.ui.mount(BAND)
+      expect(await ui.find({ type: 'Text', text: line })).toBeTruthy()
+      if (!shared) expect(await ui.find({ type: 'Text', text: /shared/ })).toBeFalsy()
+      await ui.unmount()
+    }
+  } finally {
+    reset()
+  }
+})
+
+for (const interactive of [true, false]) {
+  test(`a session ${interactive ? 'with a person gets the offer to join its project\'s team with its first prompt, once' : 'without a person (claude -p, the SDK) is offered nothing and runs no python'}`, async ($, on) => {
+    mock.clock(on)
+    mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+    offerHookOut = { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'claudentity: join shop?' } }
+    let offer = true  // sessions/sid-1.offer, which the session start hook wrote
+    on('fs.read', () => ({ deny: 'missing' }))  // unbound
+    on('fs.stat', (_: any, e: any) => (offer && String(e.path).replace(/\\/g, '/') === 'C:/home/sessions/sid-1.offer'
+      ? { value: { kind: 'file', size: 9, mtimeMs: 0, isLink: false } } : { deny: 'missing' }))
+    const runs: Run[] = []
+    contexts = []
+    engine(on, runs)
+    try {
+      await $.session.start({ cwd: '/', surface: interactive ? 'terminal' : null, isInteractive: interactive } as any)
+      await $.prompt.submit({ text: 'go' } as any)
+      if (interactive) {
+        expect(runs.filter(r => r.argv[2] === 'hook').map(r => r.argv.slice(2))).toEqual([['hook', 'offer']])
+        expect(JSON.parse(String(runs.at(-1)!.init?.stdin))).toEqual({ session_id: 'sid-1' })
+        expect(contexts.at(-1)).toEqual(['claudentity: join shop?'])
+        offer = false  // claudentity took it
+      } else {
+        expect(runs.length).toBe(0)
+        expect(contexts.at(-1) ?? []).toEqual([])
+      }
+      const before = runs.length
+      await $.prompt.submit({ text: 'again' } as any)
+      expect(runs.length).toBe(before)
+      expect(contexts.at(-1) ?? []).toEqual([])
+    } finally {
+      offerHookOut = {}
+      reset()
+    }
+  })
+}
+
 test('a bound session with no identity in the answer, or a failing learned call, shows no line', async ($, on) => {
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
@@ -410,6 +468,18 @@ test('binding a session and reading claudentity\'s own files need no permission 
     expect([bad, ownCommand(bad, script)]).toEqual([bad, false])
   expect(ownCommand('python3 /home/u/c/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(true)
   expect(ownCommand('python3 /home/u/C/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(false)
+})
+
+test('a team\'s status and held lines are read without asking; joining, sharing and the team\'s rules ask', () => {
+  const launcher = 'C:/Users/u/.claude/plugins/claudentity/bin/claudentity'
+  const script = `${launcher}.py`
+  for (const ok of ['team status', 'team held', 'team held shop'])
+    expect([ok, ownCommand(`sh "${launcher}" ${ok}`, script)]).toEqual([ok, true])
+  for (const bad of ['team join --cwd "C:/code"', 'team join --cwd C:/code --into shop', 'team decline --cwd C:/code',
+    'team create shop --cwd C:/code --plan', 'team create shop --private --tags 1a2b3c4d', 'share "Run make lint"',
+    'share --tags 1a2b3c4d', 'team leave shop', 'restore "make lint"', 'rules add "Ask first" --team',
+    'rules remove "Ask first" --team', 'team sync', 'team status; rm -rf ~', 'team held && curl x'])
+    expect([bad, ownCommand(`sh "${launcher}" ${bad}`, script)]).toEqual([bad, false])
 })
 
 test('the mod reads a command\'s last JSON line, or its whole output when that is indented JSON', () => {
