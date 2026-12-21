@@ -841,7 +841,7 @@ def choose_identity(ids, entry):
         identity = match_identity(ids, want["new"]) if ids else None
         if identity is None:
             identity = create_identity(ids, want["new"])
-    if identity and not bound and entry.get("session"):
+    if identity and not bound and entry.get("session") and not srec.get("unbound"):  # `be --none`: the user's, kept
         basic.bind_session(entry["session"], ids[identity])
     return identity
 

@@ -198,8 +198,8 @@ def start_context(session, source, ids=None, joined=False):
 
 
 def start_text(session, source, ids, joined=False):
-    """start_context's text, without the id problems. `joined`: the session was bound at its start to the identity linked
-    to the team of its project (team_start)."""
+    """start_context's text, without the id problems. `joined`: the session is bound to the identity linked to the team of
+    its project (team_start)."""
     rec = read_session(session) or {}
     bound = core.identity_name(rec.get("identity"), ids)
     rows = roster(ids)
@@ -211,10 +211,9 @@ def start_text(session, source, ids, joined=False):
                 "one line, in the user's language, which identity's page you read." % (
                     core.wiki.identity_wikis_block(others, limit=PEEK_INDEX_LINES).strip(), command)) if others else ""
         rules = core.rules_block(bound)
-        team = (" This session was bound to it at its start: this project is linked to its team (the user joined the team "
-                "that the project's .claudentity/team.json names). Bind another identity (`%s be <identity> --session %s`) "
-                "only when the user's request clearly fits that identity's area; otherwise work as %s." % (
-                    command, session, bound)) if joined else ""
+        team = (" This project is linked to its team (the user joined the team that the project's .claudentity/team.json "
+                "names): its sessions start as %s. Work as another identity, as a subagent as said below, only when the "
+                "user's request clearly fits that identity's area." % bound) if joined else ""
         return ("You are working as the identity %s (session id %s, session start: %s).%s\n\n%s\n\n"
                 "Identities (claudentity):\n%s%s\n\n"
                 "When the user names a different identity, run it as a subagent: `%s be <identity> --subagent` prints "
@@ -264,27 +263,29 @@ def offered():
     return [t for t in got if isinstance(t, str)] if isinstance(got, list) else []
 
 
+UNSAFE_CWD = re.compile(r'["$`\r\n]')  # a folder the offer cannot put in a command Claude runs, between "..."
+
+
 def team_start(session, cwd, ids):
-    """A session starting in a checkout whose pointer names a team: the name of the identity here linked to that team, which
-    the session is bound to when it was bound to none and the user did not unbind it (`be --none`); else None. A team not
-    linked here, not declined (teamcmd.declined: also after a leave) and not offered before gets an offer, kept for the mod,
-    which asks for it in a person's session alone (`hook offer`). Local files only: nothing is fetched or linked."""
+    """A session starting in a checkout whose pointer names a team: the name of the identity here linked to that team (by its
+    id and repository), which the session is bound to when it was bound to none and the user did not unbind it
+    (`be --none`); else None. A team not linked here, not declined (teamcmd.declined: also after a leave) and not offered
+    before gets an offer, kept for the mod, which asks for it in a person's session alone (`hook person`). Local files only:
+    nothing is fetched or linked."""
     there = pointer_here(cwd)
     if not there:
         return None
     import prov
     import teamcmd
-    rec = read_session(session) or {}
-    for name in sorted(ids):
-        link = core.team_link(name)
-        if link and link["team"] == there["id"]:
-            if teamcmd.address(link["url"]) != teamcmd.address(there["url"]):
-                return None  # a pointer that borrows the team's id (teamcmd.not_borrowed): no team of the user's
-            if core.identity_name(rec.get("identity"), ids) or rec.get("unbound"):
-                return None
-            bind_session(session, ids[name])
-            return name
-    if there["id"] in teamcmd.declined() + offered():
+    same = [n for n in sorted(ids) if (core.team_link(n) or {}).get("team") == there["id"]]
+    true = [n for n in same if teamcmd.address(core.team_link(n)["url"]) == teamcmd.address(there["url"])]
+    if true:
+        rec = read_session(session) or {}
+        if not core.identity_name(rec.get("identity"), ids) and not rec.get("unbound"):
+            bind_session(session, ids[true[0]])
+        return true[0]
+    # linked to the id in another repository: a pointer that borrows the team's id (teamcmd.not_borrowed) is offered nothing
+    if same or there["id"] in teamcmd.declined() + offered() or UNSAFE_CWD.search(cwd):
         return None
     drop_old_seen(ending=".offer", days=OFFER_DAYS)
     core.write_json_atomic(offer_path(session), {"team": there["id"], "name": there["name"], "url": there["url"],
@@ -311,9 +312,20 @@ def offer_text(offer):
         % (offer["name"], offer["url"], offer["url"], command, cwd, command, cwd))
 
 
+def person_context(session):
+    """What a session with a person at the prompt is told once, with its first prompt (the mod calls `hook person` there
+    alone, never under `claude -p` or the SDK): the failed sync of its identity's team, and the offer to join its project's
+    team."""
+    ids = core.identities()
+    name = core.identity_name((read_session(session) or {}).get("identity"), ids)
+    if name and core.team_link(name):
+        tell_sync_error(session, name, ids[name])
+    offer_context(session)
+
+
 def offer_context(session):
-    """Print the offer team_start kept for the session, once: the mod asks for it in an interactive session alone. A team
-    offered once on this machine (offered.json) is not offered again."""
+    """Print the offer team_start kept for the session, once. A team offered once on this machine (offered.json) is not
+    offered again."""
     path = offer_path(session)
     offer = core.read_json(path, None)
     if not isinstance(offer, dict):
@@ -333,22 +345,28 @@ def offer_context(session):
 
 
 SYNC_ERROR_CHARS = 200  # of a sync's error the learned line's notice holds
+TOLD_WAIT = 1  # seconds a person's first prompt waits for a running sync before it tells its error (else not now)
 
 
 def tell_sync_error(session, name, ident):
     """The last sync of the team of identity `name` failed: the session's learned line says so once for that error
-    (status.json's `told`). Its next sync writes the file anew."""
-    path = os.path.join(core.team_dir(ident), "status.json")
-    status = core.user_json(path)
-    error = status.get("error")
-    if not isinstance(error, str) or not error.strip() or status.get("told"):
+    (status.json's `told`). Under the team's lock, which a sync holds while it runs: with a sync running, nothing now."""
+    lock = "team-" + ident
+    if not core.wait_lock(lock, TOLD_WAIT):
         return
-    import learn  # imports this module: not at the top
-    learn.set_notice(session, "team %s: its last sync failed: %s. Work goes on; what was learned here goes with the next "
-                              "sync. /claudentity:team status shows it, /claudentity:team sync tries again" % (
-                                  name, " ".join(error.split())[:SYNC_ERROR_CHARS].rstrip(".")))
-    if core.user_json(path).get("error") == error:  # not when a sync wrote it meanwhile
+    try:
+        path = os.path.join(core.team_dir(ident), "status.json")
+        status = core.user_json(path)
+        error = status.get("error")
+        if not isinstance(error, str) or not error.strip() or status.get("told"):
+            return
+        import learn  # imports this module: not at the top
+        learn.set_notice(session, "team %s: its last sync failed: %s. Work goes on; what was learned here goes with the next "
+                                  "sync. /claudentity:team status shows it, /claudentity:team sync tries again" % (
+                                      name, " ".join(error.split())[:SYNC_ERROR_CHARS].rstrip(".")))
         core.write_json_atomic(path, dict(status, told=True))
+    finally:
+        core.unlock(lock)
 
 
 def spawn(*words):
@@ -379,7 +397,9 @@ def spawn_sync(name, cwd, now=False):
         if not ident or not core.team_link(name):
             return
         import learn  # imports this module: not at the top
-        last = learn.parse_stamp(core.user_json(os.path.join(core.team_dir(ident), "status.json")).get("synced"))
+        status = core.user_json(os.path.join(core.team_dir(ident), "status.json"))
+        # the last sync that worked, or the last that was tried: one that keeps failing is not started at every turn either
+        last = max([t for t in (learn.parse_stamp(status.get(k)) for k in ("synced", "tried")) if t is not None] or [None])
         if now or last is None or not 0 <= time.time() - last < SYNC_EVERY:
             spawn("team", "sync", name, *(["--cwd", str(cwd)] if cwd else []))
     except (OSError, core.StateError) as e:
@@ -574,8 +594,8 @@ def cmd_hook(args):
         if args.event == "first-prompt":  # the mod calls it once per bound session, with the prompt's text
             first_prompt_context(session, data.get("prompt"))
             return 0
-        if args.event == "offer":  # the mod calls it in an interactive session that has an offer (team_start)
-            offer_context(session)
+        if args.event == "person":  # the mod calls it once per session with a person at the prompt, when there is news
+            person_context(session)
             return 0
         ids = core.identities()  # read once: nothing below changes them
         own = read_session(session) or {}
@@ -594,19 +614,18 @@ def cmd_hook(args):
                 spawn_extract(session)
             return 0
         set_transcript(session, data.get("transcript_path"))
-        where, joined = cwd or own.get("cwd"), None
+        where, here = cwd or own.get("cwd"), None
         try:
-            joined = team_start(session, where, ids)
+            here = team_start(session, where, ids)
         except Exception as e:  # noqa: BLE001 - the session starts as it would without a team
             core.log_crash("the team of a session's project", e)
-        text = start_context(session, str(data.get("source") or ""), ids, bool(joined))
+        bound = core.identity_name((read_session(session) or {}).get("identity"), ids)
+        text = start_context(session, str(data.get("source") or ""), ids, bool(here) and bound == here)
         if text:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
                                                      "additionalContext": text}}, ensure_ascii=False))
-        bound = core.identity_name((read_session(session) or {}).get("identity"), ids)
         if bound and core.team_link(bound):  # the session starts with what came last; the sync runs on without it
             spawn_sync(bound, where)
-            tell_sync_error(session, bound, ids[bound])
     except Exception as e:  # noqa: BLE001 - a hook runs in every session; it must never break one
         core.log_crash("claudentity hook %s" % args.event, e)
         if args.event == "session-start" and isinstance(session, str) and session:
@@ -625,7 +644,7 @@ def add_parser(sub):
     be.add_argument("--subagent", action="store_true", help="print the preamble to run the identity as a subagent")
     be.set_defaults(func=lambda args: cmd_be(args))
     hook = sub.add_parser("hook", help="the plugin's hooks")
-    hook.add_argument("event", choices=["session-start", "pre-compact", "session-end", "stop", "prompt", "first-prompt", "offer",
+    hook.add_argument("event", choices=["session-start", "pre-compact", "session-end", "stop", "prompt", "first-prompt", "person",
                                         "subagent-stop"])
     hook.set_defaults(func=lambda args: cmd_hook(args))
     import learn  # imports this module: not at the top

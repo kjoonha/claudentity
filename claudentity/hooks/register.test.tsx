@@ -10,12 +10,12 @@ let promptHookOut: any = {}  // claudentity hook prompt: what the session's iden
 let contexts: (readonly string[] | undefined)[] = []  // the context each prompt carried
 let noPython3 = false  // python3 does not run here (the Windows Store stub): python does
 
-let offerHookOut: any = {}  // claudentity hook offer: the offer to join the project's team
+let offerHookOut: any = {}  // claudentity hook person: the offer to join the project's team
 
 function answer(args: readonly string[]) {
   if (args[0] === 'learned') return learnedOut
   if (args[0] === 'hook' && args[1] === 'prompt') return promptHookOut
-  if (args[0] === 'hook' && args[1] === 'offer') return offerHookOut
+  if (args[0] === 'hook' && args[1] === 'person') return offerHookOut
   return {}
 }
 
@@ -307,9 +307,13 @@ for (const interactive of [true, false]) {
     engine(on, runs)
     try {
       await $.session.start({ cwd: '/', surface: interactive ? 'terminal' : null, isInteractive: interactive } as any)
+      // a slash command or a machine's prompt (a task notification, a loop's wakeup) may never reach the model: no offer yet
+      await $.prompt.submit({ text: '/claudentity:memory', command: { name: 'claudentity:memory', args: '' } } as any)
+      await $.prompt.submit({ text: '<task-notification>', isMeta: true } as any)
+      expect(runs.filter(r => r.argv[2] === 'hook')).toEqual([])
       await $.prompt.submit({ text: 'go' } as any)
       if (interactive) {
-        expect(runs.filter(r => r.argv[2] === 'hook').map(r => r.argv.slice(2))).toEqual([['hook', 'offer']])
+        expect(runs.filter(r => r.argv[2] === 'hook').map(r => r.argv.slice(2))).toEqual([['hook', 'person']])
         expect(JSON.parse(String(runs.at(-1)!.init?.stdin))).toEqual({ session_id: 'sid-1' })
         expect(contexts.at(-1)).toEqual(['claudentity: join shop?'])
         offer = false  // claudentity took it
@@ -323,6 +327,37 @@ for (const interactive of [true, false]) {
       expect(contexts.at(-1) ?? []).toEqual([])
     } finally {
       offerHookOut = {}
+      reset()
+    }
+  })
+}
+
+for (const interactive of [true, false]) {
+  test(`a failed team sync is told ${interactive ? 'once, with a person\'s first prompt' : 'to nobody without a person'}`, async ($, on) => {
+    mock.clock(on)
+    mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+    learnedOut = { ...LEARNED, identity: 'shop' }
+    let status = '{"synced": null, "error": "no access", "told": false}'
+    on('fs.read', (_: any, e: any) => {
+      const p = String(e.path).replace(/\\/g, '/')
+      if (p === `C:/home/team/${TOY_ID}/status.json`) return { value: status }
+      return p.endsWith('sid-1.json') ? { value: `{"identity": "${TOY_ID}"}` } : { deny: 'missing' }
+    })
+    on('fs.stat', () => ({ deny: 'missing' }))
+    const runs: Run[] = []
+    engine(on, runs)
+    const asked = () => runs.filter(r => r.argv[2] === 'hook' && r.argv[3] === 'person').length
+    try {
+      await $.session.start({ cwd: '/', surface: interactive ? 'terminal' : null, isInteractive: interactive } as any)
+      const before = runs.filter(r => r.argv[2] === 'learned').length
+      await $.prompt.submit({ text: 'go' } as any)
+      expect(asked()).toBe(interactive ? 1 : 0)
+      // the line is drawn again: it shows the notice claudentity set
+      expect(runs.filter(r => r.argv[2] === 'learned').length > before).toBe(interactive)
+      status = '{"synced": null, "error": "no access", "told": true}'
+      await $.prompt.submit({ text: 'again' } as any)
+      expect(asked()).toBe(interactive ? 1 : 0)
+    } finally {
       reset()
     }
   })

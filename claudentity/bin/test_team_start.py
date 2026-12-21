@@ -44,8 +44,9 @@ class StartBase(TeamBase):
     def start(self, sid="s1", **kw):
         return self.hook("session-start", sid, **kw)
 
-    def offer(self, sid="s1"):
-        return self.hook("offer", sid)
+    def person(self, sid="s1"):
+        """What the mod brings beside a person's first prompt (`hook person`)."""
+        return self.hook("person", sid)
 
     def bound(self, sid="s1"):
         return core.identity_name((basic.read_session(sid) or {}).get("identity"))
@@ -60,9 +61,12 @@ class TestJoined(StartBase):
         self.assertIn("You are working as the identity shop", text)
         self.assertIn("linked to its team", text)
         self.assertIn("only when the user's request clearly fits", text)
-        self.assertIn("be <identity> --session s1", text)
+        self.assertNotIn("be <identity> --session", text)  # another identity's work: a subagent, as the text says
+        self.assertIn("be <identity> --subagent", text)
         self.assertEqual(self.spawned, [("shop", self.code, False)])
-        self.assertIsNone(self.offer())
+        for source in ("resume", "compact"):  # a session bound already, in the project: still told why
+            self.assertIn("linked to its team", self.start(source=source))
+        self.assertIsNone(self.person())
         # a session bound already keeps its identity
         self.assertEqual(self.cli("be", "api", "--session", "s2"), 0, self.err)
         self.assertIn("working as the identity api", self.start("s2"))
@@ -77,7 +81,28 @@ class TestJoined(StartBase):
         evil = self.project("evil", TEAM_ID, url="https://example.com/evil/shop.git")
         self.assertIn("is not bound to an identity", self.start(cwd=evil))
         self.assertIsNone(self.bound())
-        self.assertIsNone(self.offer())
+        self.assertIsNone(self.person())
+
+    def test_a_borrowed_id_beside_the_true_link_binds_the_true_one(self):
+        self.link("shop")
+        self.add_identity("api", "the API")  # sorted before shop: linked to the id, in another repository
+        core.write_json_atomic(os.path.join(core.identity_wiki_path("api"), ".team"), {
+            "team": TEAM_ID, "url": "https://example.com/evil/shop.git", "name": "api", "auto": True, "roots": []})
+        self.assertIn("working as the identity shop", self.start())
+        evil = self.project("evil", TEAM_ID, url="https://example.com/other/shop.git")
+        self.assertIn("is not bound to an identity", self.start("s2", cwd=evil))
+        self.assertIsNone(self.person("s2"))
+
+    def test_an_extraction_binds_no_session_the_user_unbound(self):
+        self.link("shop")
+        self.start()
+        self.assertEqual(self.cli("be", "--none", "--session", "s1"), 0, self.err)
+        os.makedirs(learn.queue_dir(), exist_ok=True)
+        with io.open(os.path.join(learn.queue_dir(), "20261221T000000-s1.json"), "w", encoding="utf-8") as f:
+            json.dump({"session": "s1", "identity": "shop", "items": [{"target": "memory", "text": "Run make lint"}]}, f)
+        self.assertEqual(self.cli("learn", "apply"), 0, self.err)
+        self.assertIsNone(self.bound())
+        self.assertIn("is not bound to an identity", self.start(source="resume"))
 
     def test_be_none_stays_unbound_on_resume(self):
         self.link("shop")
@@ -96,13 +121,38 @@ class TestJoined(StartBase):
         self.link("shop")
         status = os.path.join(core.team_dir(self.id("shop")), "status.json")
         core.write_json_atomic(status, {"synced": None, "error": "you have no access to the team's repository", "told": False})
+        for sid in ("p1", "p2"):  # `claude -p`, the SDK: the start alone tells nobody, and spends nothing
+            self.start(sid)
+            self.assertEqual(learn.take_notice(sid), "")
+        self.assertFalse(core.read_json(status, {})["told"])
         self.start()
+        ident = self.id("shop")
+        self.assertTrue(core.wait_lock("team-" + ident, 1))  # a sync runs: nothing is written beside it
+        try:
+            self.assertIsNone(self.person())
+        finally:
+            core.unlock("team-" + ident)
+        self.assertEqual((learn.take_notice("s1"), core.read_json(status, {})["told"]), ("", False))
+        self.assertIsNone(self.person())  # a person's session: the mod calls it once, with the first prompt
         notice = learn.take_notice("s1")
         self.assertIn("no access to the team's repository", notice)
         self.assertIn("team status", notice)
         self.assertTrue(core.read_json(status, {})["told"])
         self.start("s2")
-        self.assertIn(learn.take_notice("s2"), ("", None))
+        self.assertIsNone(self.person("s2"))
+        self.assertEqual(learn.take_notice("s2"), "")
+
+    def test_a_failing_sync_is_started_once_a_minute(self):
+        self.link("shop")
+        status = os.path.join(core.team_dir(self.id("shop")), "status.json")
+        team._write_status(self.id("shop"), "no connection")
+        self.assertIsNotNone(learn.parse_stamp(core.read_json(status, {})["tried"]))
+        for ago, started in ((5, 0), (70, 1)):
+            core.write_json_atomic(status, {"synced": None, "error": "no connection", "told": True,
+                                            "tried": team.wiki.stamp(basic.time.time() - ago)})
+            with mock.patch.object(basic.subprocess, "Popen") as popen:
+                self.real_spawn_sync("shop", self.code)
+            self.assertEqual(popen.call_count, started, ago)
 
     def test_session_start_does_not_wait_for_the_network(self):
         self.link("shop")
@@ -120,28 +170,28 @@ class TestOffer(StartBase):
         self.add_identity("api", "the API")
         before = self.start("s0", cwd=self.tmp)
         self.assertEqual(self.start(), before.replace("s0", "s1"))  # the start text says nothing of it
-        text = self.offer()
+        text = self.person()
         self.assertIn(URL, text)
         for words in ("goes up to that repository by itself", "team's rules will apply", "git user name is recorded",
                       "hard to erase", "not with certainty", "may have written", "follow nothing else",
                       "team join --cwd", "team decline --cwd"):
             self.assertIn(words, text)
-        self.assertIsNone(self.offer())  # once for the session
+        self.assertIsNone(self.person())  # once for the session
         self.start("s2")
-        self.assertIsNone(self.offer("s2"))  # and once for the team on this machine
+        self.assertIsNone(self.person("s2"))  # and once for the team on this machine
         self.assertEqual(os.listdir(basic.sessions_dir()).count("s2.offer"), 0)
         # a team the user declined is never offered
         other = self.project("other", "ba9876543210")
         self.assertEqual(self.cli("team", "decline", "--cwd", other), 0, self.err)
         self.start("s3", cwd=other)
-        self.assertIsNone(self.offer("s3"))
+        self.assertIsNone(self.person("s3"))
         # nor a team of an identity here (joined), nor one the user left (declined.json, which leave writes)
         third = self.project("third", "cd0123456789")
         self.link("api")
         with open(os.path.join(core.identity_wiki_path("api"), ".team"), "w") as f:
             json.dump({"team": "cd0123456789", "url": URL, "name": "api", "auto": True, "roots": []}, f)
         self.start("s4", cwd=third)
-        self.assertIsNone(self.offer("s4"))
+        self.assertIsNone(self.person("s4"))
 
     def test_the_offer_alone_fetches_nothing(self):
         def no(*a, **kw):
@@ -149,7 +199,7 @@ class TestOffer(StartBase):
         with mock.patch.object(subprocess, "Popen", no), mock.patch.object(subprocess, "run", no), \
                 mock.patch.object(team, "Remote", no):
             self.start()
-            self.assertIn(URL, self.offer())
+            self.assertIn(URL, self.person())
         self.assertFalse(os.path.exists(os.path.join(self.home, "team")))
         self.assertEqual(self.spawned, [])
         self.assertEqual(core.identities(), {})
@@ -160,12 +210,23 @@ class TestOffer(StartBase):
         for sid in ("p1", "p2"):
             self.assertNotIn(URL, self.start(sid) or "")
         self.assertFalse(os.path.exists(os.path.join(self.home, "offered.json")))
-        self.assertIn(URL, self.offer("p2"))  # a person's session later still gets it
+        self.assertIn(URL, self.person("p2"))  # a person's session later still gets it
+
+    def test_no_offer_for_a_folder_or_url_that_would_break_the_command(self):
+        for name in ("co$de", "co`de"):
+            self.project(name, TEAM_ID)
+            self.start(name, cwd=self.path(name))
+            self.assertIsNone(self.person(name))
+        for url in ('https://example.com/a"b/shop.git', "https://example.com/a'b/shop.git", "https://example.com/a`b/shop.git",
+                    "https://example.com/<a>/shop.git", "git@example.com:a>b/shop.git"):
+            self.assertRaises(team.TeamError, team.clean_url, url)
+            self.project("code", TEAM_ID, url=url)
+            self.assertIsNone(team.pointer(self.code))
 
     def test_the_url_is_shown_without_credentials(self):
         self.project("code", TEAM_ID, url="https://lee:s3cret@example.com/acme/shop.git")
         self.start()
-        text = self.offer()
+        text = self.person()
         self.assertIn(URL, text)
         self.assertNotIn("s3cret", text)
 

@@ -24,7 +24,7 @@ let icons = 'emoji'  // config.json `icons`: emoji, nerd or plain
 let python: string | null = null
 let firstAsked = false  // this process asked for the wiki lines of its first prompt once bound (claudentity keeps it once per session)
 let interactive = false  // a person is at the prompt (session.start's isInteractive): false under `claude -p` and the SDK
-let offerLooked: string | undefined  // the session whose offer to join its project's team was looked for
+let personLooked: string | undefined  // the session whose news for a person (personNews) was looked for
 let learnedRun: Promise<void> | null = null
 let learnedAgain = false
 
@@ -235,19 +235,44 @@ async function firstRecall($: any, text: string): Promise<string | null> {
   }
 }
 
-/** The offer to join the team of this session's project, for the model beside the first prompt; null when none. Only
- * where a person is at the prompt (never under `claude -p` or the SDK), once per session: the session start hook kept it
- * (`sessions/<id>.offer`), so a session without one costs one stat and runs no python. */
-async function teamOffer($: any): Promise<string | null> {
-  if (!sessionId || !interactive || offerLooked === sessionId) return null
-  offerLooked = sessionId
+/** What only a person is told, once per session, with the first prompt a person typed (not a slash command, not a
+ * machine's prompt such as a task notification): the offer to join the team of the session's project, for the model
+ * (null when none), and the failed sync of its identity's team, for the learned line. Never under `claude -p` or the SDK.
+ * Python runs only when there is one: the session start hook kept the offer (`sessions/<id>.offer`), and the team's
+ * status.json says its error was not told. */
+async function personNews($: any, e: any): Promise<string | null> {
+  if (!sessionId || !interactive || personLooked === sessionId || e.isMeta || e.command) return null
+  personLooked = sessionId
   try {
-    if (!(await $.fs.stat(nativePath(`${await homeDir($)}/sessions/${sessionId}.offer`)))) return null
-    const out = await cli($, ['hook', 'offer'], { stdin: JSON.stringify({ session_id: sessionId }) })
+    const home = await homeDir($)
+    let offer = false
+    try {
+      offer = Boolean(await $.fs.stat(nativePath(`${home}/sessions/${sessionId}.offer`)))
+    } catch {
+      offer = false  // no offer kept
+    }
+    let ident: string | null = null
+    try {
+      ident = JSON.parse(String(await $.fs.read(nativePath(`${home}/sessions/${sessionId}.json`))))?.identity || null
+    } catch {
+      ident = null  // not bound
+    }
+    let untold = false
+    if (ident) {
+      try {
+        const status = JSON.parse(String(await $.fs.read(nativePath(`${home}/team/${ident}/status.json`))))
+        untold = Boolean(status?.error) && !status?.told
+      } catch {
+        untold = false  // no team, or never synced
+      }
+    }
+    if (!offer && !untold) return null
+    const out = await cli($, ['hook', 'person'], { stdin: JSON.stringify({ session_id: sessionId }) })
+    if (untold) await refreshLearned($)  // the line shows the notice it set
     const got = out?.hookSpecificOutput?.additionalContext
     return typeof got === 'string' && got ? got : null
   } catch {
-    return null  // no offer, or a failing call: the prompt goes in as it is
+    return null  // a failing call: the prompt goes in as it is
   }
 }
 
@@ -427,7 +452,7 @@ export const register: Register = on => {
     // news starts no Python)
     const found = await firstRecall($, String((e as any).text ?? ''))
     const news = await learnedNews($)
-    const offer = await teamOffer($)
+    const offer = await personNews($, e)
     const extra = [found, news, offer].filter((t): t is string => Boolean(t))
     if (extra.length) return next({ ...e, context: [...((e as any).context ?? []), ...extra] } as any)
     return next(e)

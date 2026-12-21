@@ -52,6 +52,8 @@ FILE = re.compile(r"file://(?P<host>[A-Za-z0-9][A-Za-z0-9._-]*)?/(?P<path>[^\\]+
 def _parse(url):
     """(`url` without credentials, host or None, path). Raises TeamError, which does not repeat the URL."""
     url = url.strip() if isinstance(url, str) else ""
+    if re.search(r"[\"'`<>]", url):  # never in a URL claudentity uses; a text Claude is shown would carry them
+        raise TeamError("not a repository URL claudentity uses: it holds a quote, a backtick, < or >")
     url = re.sub(r"^[A-Za-z]+://", lambda m: m.group(0).lower(), url)
     if not re.search(r"[\x00-\x1f\x7f]", url):
         for form in (HTTPS, SSH, SCP, FILE):
@@ -1868,11 +1870,12 @@ def _sync(name, ident, link, cwd, done):
 
 
 def _write_status(ident, error):
-    """status.json: {"synced": when the last sync without an error was, "error": the last one's, "told": whether the user
-    was told of that error}."""
+    """status.json: {"synced": when the last sync without an error was, "tried": when the last one ended, "error": the last
+    one's, "told": whether the user was told of that error}."""
     path = _state(ident, "status.json")
     old = core.user_json(path)
-    core.write_json_atomic(path, {"synced": old.get("synced") if error else wiki.stamp(), "error": error,
+    core.write_json_atomic(path, {"synced": old.get("synced") if error else wiki.stamp(), "tried": wiki.stamp(),
+                                  "error": error,
                                   "told": bool(error and error == old.get("error") and old.get("told"))})
 
 
