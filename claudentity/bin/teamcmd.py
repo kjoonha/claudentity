@@ -709,6 +709,8 @@ def finish(name, ident, link, state, cwd, origin):
         with core.locked("team-" + ident, team.LOCK_WAIT):
             remote = at(ident, link["url"], cwd)
             remote.fetch()
+            base = remote.default_commit()  # a soul the repository has stays, and is not proposed
+            had_soul = base is not None and SOUL in remote.read_some(base, [SOUL])
             if state.get("branch") and remote.has_branch(state["branch"]):
                 out["proposed"] = {"branch": state["branch"], "url": None}  # an earlier run's, which stopped behind its push
             else:
@@ -716,8 +718,8 @@ def finish(name, ident, link, state, cwd, origin):
                 core.write_json_atomic(team._state(ident, "creating.json"), state)
                 out["proposed"] = send(remote, three_files(name, state), TITLES["create"], approved_files(name, state),
                                        state["branch"])  # None: they are on the default branch
-            if out["proposed"]:
-                made(ident, state, out["proposed"])
+            # None: the files went straight to the default branch of an empty repository; the next sync tidies then
+            note_made(ident, state, out["proposed"] or {"branch": None, "url": None}, had_soul)
             os.remove(team._state(ident, "creating.json"))
     except (team.TeamError, core.StateError, Stop) as e:
         raise Stop("the team is made and %d facts are shared, but the files that let teammates join are not proposed yet: %s. "
@@ -729,11 +731,12 @@ def finish(name, ident, link, state, cwd, origin):
     return dict(out, notes=[NOTES[n] for n in notes])
 
 
-def made(ident, state, proposed):
+def note_made(ident, state, proposed, had_soul):
     """Note in proposals.json the rules and soul that `team create` proposed (`proposed`: its branch and pull request),
     as sent: the merge then takes the user's own copies of those rules out, and `team status` lists them while they
-    wait."""
-    kinds = [("add", text) for text in state["rules"]] + ([("soul", state["soul"])] if state["soul"] else [])
+    wait. No soul when the repository had one (`had_soul`): create keeps that, so there is nothing to merge."""
+    kinds = [("add", text) for text in state["rules"]]
+    kinds += [("soul", state["soul"])] if state["soul"] and not had_soul else []
     with core.locked():
         rows = [r for r in proposals(ident) if not any(same(r, kind, text) for kind, text in kinds)]
         keep(ident, rows + [{"kind": kind, "text": text, "state": "sent", "branch": proposed["branch"],

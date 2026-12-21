@@ -225,6 +225,23 @@ class TestCreate(Commands):
         self.assertEqual(json.loads(got["pointer"]["text"])["url"], OTHER)
         self.assertEqual(json.loads(got["pointer"]["text"]), json.loads(self.run_git(srv, "show", "trunk:.claudentity/team.json")))
         self.sync(pushed=0)
+        # the rule is the team's from the start: the own copy goes, and nothing waits
+        self.assertEqual(wiki.memory_entries(self.own, "rules"), [])
+        self.assertEqual(self.ask("team", "status")["shop"]["proposals"], [])
+        self.assertEqual(core.memory_snapshot("shop").count("Never push to main"), 1)
+
+    def test_a_soul_the_repository_has_is_not_listed_as_proposed(self):
+        self.run_git(None, "clone", "-q", self.srv, self.path("seed"))
+        self.write("seed/.claudentity/soul.md", "# shop\n\nthe team's own words\n")
+        self.run_git(self.path("seed"), "add", ".")
+        self.run_git(self.path("seed"), "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "soul")
+        self.run_git(self.path("seed"), "push", "-q", "origin", "HEAD:refs/heads/main")
+        self.know(LINT)
+        wiki.memory_add(self.own, "rules", "Never push to main", "test")
+        got = self.create(self.tag(LINT), rules=[self.tag("Never push to main", "rules.md")])
+        self.assertEqual(self.bare("show", got["proposed"]["branch"] + ":.claudentity/soul.md"), "# shop\n\nthe team's own words")
+        rows = self.ask("team", "status")["shop"]["proposals"]
+        self.assertEqual([(p["kind"], p["text"]) for p in rows], [("add", "Never push to main")])
 
     def test_create_stopped_after_making_the_default_branch(self):
         srv = self.bare_repo("team.git", OTHER)
