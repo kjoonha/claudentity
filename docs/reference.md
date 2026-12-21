@@ -23,7 +23,7 @@ There is nothing to run. Work as you always do.
 | See what claudentity knows | `/claudentity:memory`, or click the line above the prompt |
 | Search what it knows, and what past sessions did | `/claudentity:memory search <words>` |
 | Give an identity a rule every session follows | `/claudentity:memory pin <rule>` (see them: `/claudentity:memory rules`) |
-| Remove a wrong fact | `/claudentity:memory forget <text>`, or the ✕ beside it |
+| Remove a wrong fact | `/claudentity:memory forget <text>`, or the ✕ beside it (for a team fact, it asks first) |
 | See where a fact came from | `/claudentity:memory why <text>` |
 | Undo the newest learning (once) | `/claudentity:memory undo` |
 | Keep a folder private | `/claudentity:memory exclude` |
@@ -40,9 +40,9 @@ An identity linked to a team shares its facts through the project's git reposito
 | You want to | Do this |
 |---|---|
 | Make a team of an identity | `/claudentity:team create <identity>`: `claudentity team create <identity> --plan` lists what could go and what stays, then `team create <identity> --private` (or `--public`) `--tags <tags> --rules <tags>` shares the chosen lines and proposes the chosen rules, the soul and `.claudentity/team.json` by pull request. `--repo <git URL>` keeps the team in another repository |
-| Join the team a project names | `/claudentity:team join`, or "Join" when a session asks: `claudentity team join` (`--as <name>`: another name here; `--into <name>`: an identity you have becomes your own notes of the team) |
+| Join the team a project names | `/claudentity:team join`, or "Join" when a session asks: `claudentity team join` (`--as <name>`: another name here; `--into <name>`: an identity you have becomes your own notes of the team, and the team's soul takes the place of its own until you leave) |
 | Not be asked again in a project | `claudentity team decline` |
-| Leave a team | `claudentity team leave <identity>`; `--keep` first copies the team's facts and rules into your own notes |
+| Leave a team | `claudentity team leave <identity>`; `--keep` first copies the team's facts and rules into your own notes. An identity joined with `--into` gets its own soul back |
 | Sync now | `claudentity team sync [<identity>]` (it also runs by itself) |
 | See the linked identities, the last sync and the proposals (`team create`'s pull request too) | `claudentity team status` |
 | See what stays on this machine, and why | `claudentity team held [<identity>]`, or `/claudentity:memory held`. What `team create` left back is listed by `team create <identity> --plan`, not here: create writes no `held.json` |
