@@ -39,13 +39,13 @@
 
 | 하고 싶은 것 | 방법 |
 |---|---|
-| 아이덴티티로 팀 만들기 | `/claudentity:team create <identity>`: `claudentity team create <identity> --plan` 이 올라갈 수 있는 것과 남는 것을 보여 주고, `team create <identity> --private` (또는 `--public`) `--tags <태그> --rules <태그>` 가 고른 줄을 올리고 나머지는 pull request 로 제안한다. `--repo <git URL>` 은 팀을 다른 저장소에 둔다 |
+| 아이덴티티로 팀 만들기 | `/claudentity:team create <identity>`: `claudentity team create <identity> --plan` 이 올라갈 수 있는 것과 남는 것을 보여 주고, `team create <identity> --private` (또는 `--public`) `--tags <태그> --rules <태그>` 가 고른 줄을 올리고, 고른 규칙, soul, `.claudentity/team.json` 을 pull request 로 제안한다. `--repo <git URL>` 은 팀을 다른 저장소에 둔다 |
 | 프로젝트가 가리키는 팀에 연결하기 | `/claudentity:team join`, 또는 세션이 물을 때 "Join": `claudentity team join` (`--as <이름>`: 여기서는 다른 이름으로. `--into <이름>`: 가진 아이덴티티를 그 팀의 내 개인 메모로) |
 | 이 프로젝트에서 다시 묻지 않게 하기 | `claudentity team decline` |
 | 팀에서 나가기 | `claudentity team leave <identity>`. `--keep` 은 팀의 사실과 규칙을 먼저 내 개인 메모로 복사한다 |
 | 지금 동기화하기 | `claudentity team sync [<identity>]` (알아서도 돈다) |
-| 연결된 아이덴티티, 마지막 동기화, 제안 보기 | `claudentity team status` |
-| 이 컴퓨터에 남은 것과 그 이유 보기 | `claudentity team held [<identity>]`, 또는 `/claudentity:memory held` |
+| 연결된 아이덴티티, 마지막 동기화, 제안 보기 (`team create` 의 pull request 도) | `claudentity team status` |
+| 이 컴퓨터에 남은 것과 그 이유 보기 | `claudentity team held [<identity>]`, 또는 `/claudentity:memory held`. `team create` 가 남긴 줄은 여기가 아니라 `team create <identity> --plan` 이 보여 준다: create 는 `held.json` 을 쓰지 않는다 |
 | 개인 메모의 줄을 팀에 보내기 | `/claudentity:memory share <글>`: `claudentity share "<글>"`, 또는 `--tags <태그> ...` |
 | 잊은 사실 되살리기 (팀의 것이든 내 것이든) | `/claudentity:memory restore <글>`: `claudentity restore "<글 또는 태그>"` |
 | 팀에 규칙 추가나 삭제 제안하기 | `claudentity rules add "<규칙>" --team`, `rules remove "<조각>" --team`. `--again` 은 pull request 가 닫힌 뒤 한 번 더 제안한다 |

@@ -39,13 +39,13 @@ An identity linked to a team shares its facts through the project's git reposito
 
 | You want to | Do this |
 |---|---|
-| Make a team of an identity | `/claudentity:team create <identity>`: `claudentity team create <identity> --plan` lists what could go and what stays, then `team create <identity> --private` (or `--public`) `--tags <tags> --rules <tags>` shares the chosen lines and proposes the rest by pull request. `--repo <git URL>` keeps the team in another repository |
+| Make a team of an identity | `/claudentity:team create <identity>`: `claudentity team create <identity> --plan` lists what could go and what stays, then `team create <identity> --private` (or `--public`) `--tags <tags> --rules <tags>` shares the chosen lines and proposes the chosen rules, the soul and `.claudentity/team.json` by pull request. `--repo <git URL>` keeps the team in another repository |
 | Join the team a project names | `/claudentity:team join`, or "Join" when a session asks: `claudentity team join` (`--as <name>`: another name here; `--into <name>`: an identity you have becomes your own notes of the team) |
 | Not be asked again in a project | `claudentity team decline` |
 | Leave a team | `claudentity team leave <identity>`; `--keep` first copies the team's facts and rules into your own notes |
 | Sync now | `claudentity team sync [<identity>]` (it also runs by itself) |
-| See the linked identities, the last sync and the proposals | `claudentity team status` |
-| See what stays on this machine, and why | `claudentity team held [<identity>]`, or `/claudentity:memory held` |
+| See the linked identities, the last sync and the proposals (`team create`'s pull request too) | `claudentity team status` |
+| See what stays on this machine, and why | `claudentity team held [<identity>]`, or `/claudentity:memory held`. What `team create` left back is listed by `team create <identity> --plan`, not here: create writes no `held.json` |
 | Send a line of your own notes to the team | `/claudentity:memory share <text>`: `claudentity share "<text>"`, or `--tags <tag> ...` |
 | Bring back a forgotten fact, the team's or your own | `/claudentity:memory restore <text>`: `claudentity restore "<text or tag>"` |
 | Propose a rule to the team, or its removal | `claudentity rules add "<rule>" --team`, `rules remove "<piece>" --team`; `--again` proposes it once more after its pull request was closed |

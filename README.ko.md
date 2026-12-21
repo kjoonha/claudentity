@@ -84,7 +84,7 @@ claude plugin install claudentity@claudentity
 
 팀이 아이덴티티 하나를 프로젝트의 git 저장소로 함께 쓸 수 있다. 한 사람의 세션이 프로젝트에 대해 배운 것을 팀원 모두의 다음 세션이 안다. 아무도 명령을 칠 필요가 없다. 팀의 규칙은 pull request 로만 바뀐다. 내 개인 메모는 내 컴퓨터에 남는다.
 
-프로젝트마다 직접 켜야 한다. 한 사람이 checkout 에서 `/claudentity:team create <identity>` 를 실행한다: 어떤 사실이 올라가고 나머지는 왜 남는지 보여 주고, 저장소가 비공개인지 묻고, `.claudentity/team.json` 파일을 pull request 로 제안한다. 그것이 merge 되면, 터미널에서 프로젝트를 연 팀원에게 연결할지 한 번 묻는다 (VS Code 와 Desktop 에서는 `/claudentity:team join`). 승낙하지 않으면 아무도 연결되지 않는다.
+프로젝트마다 직접 켜야 한다. 한 사람이 checkout 에서 `/claudentity:team create <identity>` 를 실행한다: 어떤 사실이 올라가고 나머지는 왜 남는지 보여 주고, 알 수 없으면 저장소가 비공개인지 묻고, `.claudentity/team.json` 파일을 pull request 로 제안한다. 그것이 merge 되면, 터미널에서 프로젝트를 연 팀원에게 연결할지 한 번 묻는다 (VS Code 와 Desktop 에서는 `/claudentity:team join`). 승낙하지 않으면 아무도 연결되지 않는다.
 
 [무엇이 팀으로 가고 무엇이 남는지, 그리고 한계 →](docs/memory.ko.md#팀-아이덴티티)
 
@@ -93,4 +93,4 @@ claude plugin install claudentity@claudentity
 - [레퍼런스](docs/reference.ko.md): 모든 명령, 벤치마크, claudentity 와 claude-mem 비교
 - [동작 방식](docs/memory.ko.md): 설정, 내 언어로 찾기, 오프라인 설치
 
-🔒 모두 내 컴퓨터에 남는다. 예외는 내가 연결한 팀 아이덴티티가 배운 것이다: 그것은 팀의 저장소로 간다. 학습은 내 Claude 계정을 쓰고, 세션당 2센트쯤 들며, 하루 $2 에 이르면 그날은 멈춘다. 비밀번호, 토큰, 키는 학습기가 보기 전에 지운다.
+🔒 모두 내 컴퓨터에 남는다. 내가 연결한 팀 아이덴티티가 배운 것만은 팀의 저장소로 간다. 학습은 내 Claude 계정을 쓰고, 세션당 2센트쯤 들며, 하루 $2 에 이르면 그날은 멈춘다. 아는 형식의 비밀번호, 토큰, 키는 학습기가 보기 전에 지운다.
