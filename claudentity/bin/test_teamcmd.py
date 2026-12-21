@@ -290,6 +290,23 @@ class TestCreate(Commands):
         self.assertIn("branch claudentity", self.create(self.tag(LUNCH), code=1)["error"])  # not merged
         self.assertEqual((self.own_facts(), os.path.isdir(self.dir)), ([LUNCH], False))
 
+    def test_the_rule_create_proposed_leaves_the_own_rules_when_merged(self):
+        self.know(LINT)
+        wiki.memory_add(self.own, "rules", "Never push to main", "test")
+        got = self.create(self.tag(LINT), rules=[self.tag("Never push to main", "rules.md")])
+        branch = got["proposed"]["branch"]
+        rows = self.ask("team", "status")["shop"]["proposals"]
+        self.assertEqual(sorted((p["kind"], p["text"], p["state"], p["branch"]) for p in rows),
+                         [("add", "Never push to main", "sent", branch), ("soul", "the shop code", "sent", branch)])
+        self.sync(pushed=0)  # a sent proposal is not sent again
+        self.assertEqual(self.bare("for-each-ref", "--format=%(refname)", "refs/heads/claudentity-rules").split(),
+                         ["refs/heads/" + branch])
+        self.merge(branch)
+        self.sync(pushed=0)
+        self.assertEqual(wiki.memory_entries(self.own, "rules"), [])
+        self.assertEqual(self.ask("team", "status")["shop"]["proposals"], [])
+        self.assertEqual(core.memory_snapshot("shop").count("Never push to main"), 1)
+
     def test_a_stopped_create_is_finished_by_running_it_again(self):
         """Each push fails once, then each step between them stops once."""
         self.know(LINT, LUNCH)

@@ -296,9 +296,11 @@ def send_row(name, ident, remote, row):
 
 
 def rules_came(name, default):
-    """The default branch's rules and soul came (`default`: team._fetch_default's; one it has not is not known). A rule that
-    this user proposed is theirs alone no more: its line leaves their own rules.md (one they had before stays theirs), and
-    what is merged leaves the list. For a caller that holds the records lock."""
+    """The default branch's rules and soul came (`default`: team._fetch_default's; one it has not is not known). A line
+    of the user's own rules.md that is now a rule of the team and that this user proposed (an "add" row of proposals:
+    from a session, `rules add --team` or `team create`) leaves their own rules.md, whether or not they had it before
+    they proposed it; a line they never proposed stays theirs. What is merged leaves the list. For a caller that holds
+    the records lock."""
     import learn
     own, ident = core.identity_wiki_path(name), core.identities()[name]
     rules, soul, rows = default.get("rules"), default.get("soul"), proposals(ident)
@@ -714,6 +716,8 @@ def finish(name, ident, link, state, cwd, origin):
                 core.write_json_atomic(team._state(ident, "creating.json"), state)
                 out["proposed"] = send(remote, three_files(name, state), TITLES["create"], approved_files(name, state),
                                        state["branch"])  # None: they are on the default branch
+            if out["proposed"]:
+                made(ident, state, out["proposed"])
             os.remove(team._state(ident, "creating.json"))
     except (team.TeamError, core.StateError, Stop) as e:
         raise Stop("the team is made and %d facts are shared, but the files that let teammates join are not proposed yet: %s. "
@@ -723,6 +727,18 @@ def finish(name, ident, link, state, cwd, origin):
         out["pointer"] = {"path": team.POINTER, "text": pointer_text(name, state)}
         notes.append("pointer")
     return dict(out, notes=[NOTES[n] for n in notes])
+
+
+def made(ident, state, proposed):
+    """Note in proposals.json the rules and soul that `team create` proposed (`proposed`: its branch and pull request),
+    as sent: the merge then takes the user's own copies of those rules out, and `team status` lists them while they
+    wait."""
+    kinds = [("add", text) for text in state["rules"]] + ([("soul", state["soul"])] if state["soul"] else [])
+    with core.locked():
+        rows = [r for r in proposals(ident) if not any(same(r, kind, text) for kind, text in kinds)]
+        keep(ident, rows + [{"kind": kind, "text": text, "state": "sent", "branch": proposed["branch"],
+                             "url": proposed.get("url"), "time": wiki.stamp(), "session": None, "error": None}
+                            for kind, text in kinds])
 
 
 def address(url):
