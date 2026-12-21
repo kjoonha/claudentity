@@ -33,6 +33,36 @@
 | 저장소의 커밋 메시지로 아이덴티티 시작하기 | `claudentity identity import --from-git <repo>` |
 | 아이덴티티를 Codex, Cursor 같은 다른 에이전트에 주기 | `claudentity identity export <identity> --agents-md -o AGENTS.md` |
 
+## 팀 아이덴티티
+
+팀에 연결한 아이덴티티는 배운 사실을 프로젝트의 git 저장소로 함께 쓴다. 동작 방식, 무엇이 가고 무엇이 남는지: [memory.ko.md](memory.ko.md#팀-아이덴티티). `/claudentity:team` 과 `/claudentity:memory` 가 이 명령을 대신 실행하고, 무언가를 보내거나 연결하거나 나가는 단계마다 먼저 묻는다.
+
+| 하고 싶은 것 | 방법 |
+|---|---|
+| 아이덴티티로 팀 만들기 | `/claudentity:team create <identity>`: `claudentity team create <identity> --plan` 이 올라갈 수 있는 것과 남는 것을 보여 주고, `team create <identity> --private` (또는 `--public`) `--tags <태그> --rules <태그>` 가 고른 줄을 올리고 나머지는 pull request 로 제안한다. `--repo <git URL>` 은 팀을 다른 저장소에 둔다 |
+| 프로젝트가 가리키는 팀에 연결하기 | `/claudentity:team join`, 또는 세션이 물을 때 "Join": `claudentity team join` (`--as <이름>`: 여기서는 다른 이름으로. `--into <이름>`: 가진 아이덴티티를 그 팀의 내 개인 메모로) |
+| 이 프로젝트에서 다시 묻지 않게 하기 | `claudentity team decline` |
+| 팀에서 나가기 | `claudentity team leave <identity>`. `--keep` 은 팀의 사실과 규칙을 먼저 내 개인 메모로 복사한다 |
+| 지금 동기화하기 | `claudentity team sync [<identity>]` (알아서도 돈다) |
+| 연결된 아이덴티티, 마지막 동기화, 제안 보기 | `claudentity team status` |
+| 이 컴퓨터에 남은 것과 그 이유 보기 | `claudentity team held [<identity>]`, 또는 `/claudentity:memory held` |
+| 개인 메모의 줄을 팀에 보내기 | `/claudentity:memory share <글>`: `claudentity share "<글>"`, 또는 `--tags <태그> ...` |
+| 잊은 사실 되살리기 (팀의 것이든 내 것이든) | `/claudentity:memory restore <글>`: `claudentity restore "<글 또는 태그>"` |
+| 팀에 규칙 추가나 삭제 제안하기 | `claudentity rules add "<규칙>" --team`, `rules remove "<조각>" --team`. `--again` 은 pull request 가 닫힌 뒤 한 번 더 제안한다 |
+| 팀 아이덴티티의 soul 바꾸기 제안 | `claudentity identity soul <identity> --about "<soul>"` |
+| 나를 기다리는 제안 보기 | `/claudentity:memory review` |
+
+팀 명령은 JSON 한 줄을 출력한다. `"error"` 가 있으면 요청한 일을 하지 않은 것이다.
+
+**파일.** 아이덴티티 폴더의 `.team` 이 팀을 가리킨다 (이 파일이 없으면 그 아이덴티티의 어떤 것도 공유되지 않는다). `~/.claudentity/team/` 에는:
+
+- `<identity id>/repo/`: claudentity 만 쓰는 저장소의 bare git 복사본 (`claudentity` 브랜치와 기본 브랜치의 `.claudentity/`). claudentity 가 팀을 위해 git 을 쓰는 곳은 여기뿐이고, 내 checkout 은 건드리지 않는다.
+- `<identity id>/wiki/`: 마지막 동기화 때의 팀 사실: `memory.md`, `pages/`, `.meta.json` (출처 기록), `forgotten.json`.
+- `<identity id>/status.json` (마지막 동기화와 그 오류), `held.json` (이 컴퓨터에 남은 줄과 이유), `approved.json` (내가 공유하기로 고른 줄의 태그: 검사가 통과시킨다), `proposals.json` (규칙과 soul 제안), `creating.json` (끝나지 않은 `team create`), 그리고 `base.json`, `level.json`, `default.json`, `both.json` (다음 동기화의 출발점).
+- `declined.json`: 거절했거나 나간 팀. 다시 묻지 않는다.
+
+`~/.claudentity/offered.json` 은 이 컴퓨터에서 이미 물어본 팀의 목록이다.
+
 ## 효과가 있나?
 
 **함정.** 함정이 하나씩 숨은 프로젝트 다섯 개에서 (예: 환경 변수가 있어야 도는 테스트), 기억이 있는 세션 15번과 없는 세션 15번을 돌렸다:
@@ -72,7 +102,7 @@
 
 ## 개인정보와 비용
 
-- claudentity 가 남기는 것은 모두 당신 컴퓨터의 `~/.claudentity` 에 있는 평범한 markdown 이다.
+- claudentity 가 남기는 것은 모두 당신 컴퓨터의 `~/.claudentity` 에 있는 평범한 markdown 이다. 예외는 팀에 연결한 아이덴티티다: 그 팀의 프로젝트에서 배운 것은 당신의 git 이름과 함께 팀의 저장소로 간다 ([무엇이 가고 무엇이 남나](memory.ko.md#팀-아이덴티티)).
 - 학습은 당신의 Claude 계정을 쓴다. 세션당 2센트쯤 들고, 하루 $2 에 이르면 그날은 멈춘다.
-- 비밀번호, 토큰, 키는 저장하지 않고, 세션이 학습기에 닿기 전에 지운다. 그 밖의 것은 `<private>...</private>` 로 감싸면 claudentity 가 읽지 않는다. 어시스턴트가 그 내용을 되풀이한 곳도 마찬가지다.
+- claudentity 가 아는 형식의 비밀번호, 토큰, 키는 저장하지 않고, 세션이 학습기에 닿기 전에 지운다. 아는 형식이 아닌 비밀은 알아보지 못한다. 그 밖의 것은 `<private>...</private>` 로 감싸면 claudentity 가 읽지 않는다. 어시스턴트가 그 내용을 되풀이한 곳도 마찬가지다.
 

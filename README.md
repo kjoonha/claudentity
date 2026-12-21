@@ -75,13 +75,22 @@ That's it. Work as you always do. When it learns something, the line above your 
 | Search it, past sessions included | `/claudentity:memory search <words>` |
 | Add a rule | `/claudentity:memory pin <rule>` |
 | Remove a wrong fact | `/claudentity:memory forget <text>` |
+| Share an identity with your team | `/claudentity:team create <identity>` |
 | Give the identity to Codex or Cursor | `claudentity identity export <identity> --agents-md -o AGENTS.md` |
 
 [Every command →](docs/reference.md#control-it)
+
+## 👥 Team identities
+
+A team can share one identity through the project's git repository. What one person's sessions learn about the project, every teammate's next session knows, with nobody typing a command. The team's rules change only by pull request. Your own notes stay on your machine.
+
+It is opt-in, per project. One person runs `/claudentity:team create <identity>` in a checkout: it shows which facts would go and why the others stay, asks whether the repository is private, and proposes the file `.claudentity/team.json` as a pull request. Once that is merged, a teammate who opens the project in the terminal is asked once whether to join (in VS Code and Desktop: `/claudentity:team join`). Nobody is linked without saying yes.
+
+[What goes to the team, what stays, and the limits →](docs/memory.md#team-identities)
 
 ## 📖 Learn more
 
 - [Reference](docs/reference.md): every command, the benchmarks, and claudentity vs claude-mem
 - [How it works](docs/memory.md): settings, search in your language, offline install
 
-🔒 Everything stays on your machine. Learning uses your own Claude account, costs about two cents a session, and stops for the day at $2. Passwords, tokens and keys are blanked before the learner sees them.
+🔒 Everything stays on your machine, except what a team identity you linked learns: that goes to the team's repository. Learning uses your own Claude account, costs about two cents a session, and stops for the day at $2. Passwords, tokens and keys are blanked before the learner sees them.

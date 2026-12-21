@@ -33,6 +33,36 @@ There is nothing to run. Work as you always do.
 | Start an identity from a repository's commit messages | `claudentity identity import --from-git <repo>` |
 | Give the identity to Codex, Cursor and other agents | `claudentity identity export <identity> --agents-md -o AGENTS.md` |
 
+## Team identities
+
+An identity linked to a team shares its facts through the project's git repository. How it works, what goes and what stays: [memory.md](memory.md#team-identities). `/claudentity:team` and `/claudentity:memory` run these commands for you and ask before each step that sends, links or leaves.
+
+| You want to | Do this |
+|---|---|
+| Make a team of an identity | `/claudentity:team create <identity>`: `claudentity team create <identity> --plan` lists what could go and what stays, then `team create <identity> --private` (or `--public`) `--tags <tags> --rules <tags>` shares the chosen lines and proposes the rest by pull request. `--repo <git URL>` keeps the team in another repository |
+| Join the team a project names | `/claudentity:team join`, or "Join" when a session asks: `claudentity team join` (`--as <name>`: another name here; `--into <name>`: an identity you have becomes your own notes of the team) |
+| Not be asked again in a project | `claudentity team decline` |
+| Leave a team | `claudentity team leave <identity>`; `--keep` first copies the team's facts and rules into your own notes |
+| Sync now | `claudentity team sync [<identity>]` (it also runs by itself) |
+| See the linked identities, the last sync and the proposals | `claudentity team status` |
+| See what stays on this machine, and why | `claudentity team held [<identity>]`, or `/claudentity:memory held` |
+| Send a line of your own notes to the team | `/claudentity:memory share <text>`: `claudentity share "<text>"`, or `--tags <tag> ...` |
+| Bring back a forgotten fact, the team's or your own | `/claudentity:memory restore <text>`: `claudentity restore "<text or tag>"` |
+| Propose a rule to the team, or its removal | `claudentity rules add "<rule>" --team`, `rules remove "<piece>" --team`; `--again` proposes it once more after its pull request was closed |
+| Propose a new soul for a team identity | `claudentity identity soul <identity> --about "<soul>"` |
+| See proposals that wait for you | `/claudentity:memory review` |
+
+Each team command prints one JSON line; with `"error"` it did not do what was asked.
+
+**Files.** In the identity's folder, `.team` names the team (without it nothing of the identity is shared). In `~/.claudentity/team/`:
+
+- `<identity id>/repo/`: claudentity's own bare git copy of the repository (the branch `claudentity` and the default branch's `.claudentity/`). It is the only place claudentity runs git for a team; your checkout is left alone.
+- `<identity id>/wiki/`: the team's facts as of the last sync: `memory.md`, `pages/`, `.meta.json` (records), `forgotten.json`.
+- `<identity id>/status.json` (the last sync and its error), `held.json` (lines kept on this machine and why), `approved.json` (the tags of the lines you chose to share: the check lets them pass), `proposals.json` (rule and soul proposals), `creating.json` (a `team create` that did not end), and `base.json`, `level.json`, `default.json`, `both.json` (what the next sync starts from).
+- `declined.json`: the teams you declined or left, which are not offered again.
+
+`~/.claudentity/offered.json` lists the teams already offered on this machine.
+
 ## Does it help?
 
 **Traps.** Five projects each hide a trap, such as a test that needs an environment variable. We ran 15 sessions with memory and 15 without:
@@ -72,7 +102,7 @@ Both remember across Claude Code sessions. They make different trades:
 
 ## Privacy and cost
 
-- Everything claudentity keeps is plain markdown in `~/.claudentity`, on your machine.
+- Everything claudentity keeps is plain markdown in `~/.claudentity`, on your machine. The exception is an identity you linked to a team: what it learns in the team's project goes to the team's repository, with your git name ([what goes, what stays](memory.md#team-identities)).
 - Learning uses your own Claude account. It costs about two cents a session and stops for the day at $2.
-- Passwords, tokens and keys are never stored, and are blanked before a session reaches the learner. Wrap anything else in `<private>...</private>` and claudentity never reads it, even where the assistant repeats it.
+- Passwords, tokens and keys in the forms claudentity knows are not stored, and are blanked before a session reaches the learner. A secret in no known form is not seen. Wrap anything else in `<private>...</private>` and claudentity never reads it, even where the assistant repeats it.
 
