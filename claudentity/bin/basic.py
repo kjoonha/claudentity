@@ -349,22 +349,31 @@ TOLD_WAIT = 1  # seconds a person's first prompt waits for a running sync before
 
 
 def tell_sync_error(session, name, ident):
-    """The last sync of the team of identity `name` failed: the session's learned line says so once for that error
-    (status.json's `told`). Under the team's lock, which a sync holds while it runs: with a sync running, nothing now."""
+    """What a sync of the team of identity `name` found for the user: the session's learned line says once that the last
+    sync failed (status.json's `told`, for that error), and once that the repository is public now, so nothing is shared
+    by itself any more (`public_told`). Under the team's lock, which a sync holds while it runs: with a sync running,
+    nothing now."""
     lock = "team-" + ident
     if not core.wait_lock(lock, TOLD_WAIT):
         return
     try:
         path = os.path.join(core.team_dir(ident), "status.json")
         status = core.user_json(path)
-        error = status.get("error")
-        if not isinstance(error, str) or not error.strip() or status.get("told"):
+        error, said, told = status.get("error"), [], {}
+        if status.get("public") and not status.get("public_told"):
+            said.append("team %s: its repository is public now, so facts are not shared by themselves any more: "
+                        "/claudentity:team held shows what waits, `claudentity share` sends it" % name)
+            told["public_told"] = True
+        if isinstance(error, str) and error.strip() and not status.get("told"):
+            said.append("team %s: its last sync failed: %s. Work goes on; what was learned here goes with the next "
+                        "sync. /claudentity:team status shows it, /claudentity:team sync tries again" % (
+                            name, " ".join(error.split())[:SYNC_ERROR_CHARS].rstrip(".")))
+            told["told"] = True
+        if not said:
             return
         import learn  # imports this module: not at the top
-        learn.set_notice(session, "team %s: its last sync failed: %s. Work goes on; what was learned here goes with the next "
-                                  "sync. /claudentity:team status shows it, /claudentity:team sync tries again" % (
-                                      name, " ".join(error.split())[:SYNC_ERROR_CHARS].rstrip(".")))
-        core.write_json_atomic(path, dict(status, told=True))
+        learn.set_notice(session, ". ".join(said))
+        core.write_json_atomic(path, dict(status, **told))
     finally:
         core.unlock(lock)
 

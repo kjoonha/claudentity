@@ -182,6 +182,27 @@ class TestSyncDefaultBranch(TwoHomes):
         self.assertEqual(wiki.memory_entries(self.wiki, "rules"), [])  # the team took them out
         self.assertEqual(wiki.soul_about(self.own), "The shop's API")
 
+    def test_a_repository_made_public_stops_sharing_by_itself_and_says_so_once(self):
+        import basic
+        self.sync()
+        self.push_main({".claudentity/team.json": self.pointer(public=None)})  # nobody can tell: as it was
+        self.sync()
+        self.assertTrue(core.team_link("shop")["auto"])
+        self.push_main({".claudentity/team.json": self.pointer(public=True)})
+        self.sync()
+        self.assertFalse(core.team_link("shop")["auto"])
+        self.assertEqual((core.team_link("shop")["team"], core.team_link("shop")["url"]), (TEAM_ID, self.url))
+        basic.bind_session("s-person", self.id("shop"))
+        basic.person_context("s-person")
+        self.assertIn("public", learn.take_notice("s-person"))
+        basic.person_context("s-person")
+        self.assertEqual(learn.take_notice("s-person"), "")
+        self.push_main({".claudentity/team.json": self.pointer(public=False)})
+        self.sync()
+        self.assertFalse(core.team_link("shop")["auto"])  # never turned on by itself
+        basic.person_context("s-person")
+        self.assertEqual(learn.take_notice("s-person"), "")
+
     def test_no_claudentity_folder_there_yet(self):
         self.push_main({".claudentity/rules.md": None})
         os.makedirs(self.wiki)

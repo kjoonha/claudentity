@@ -164,10 +164,29 @@ async function refreshLearned($: any): Promise<void> {
   return learnedRun
 }
 
-/** The X of a learned fact: claudentity forgets that one entry, and the line shows what was removed. */
-async function forget($: any, text: string): Promise<void> {
+const FORGET_TEAM = 'Forget it for the team'
+const KEEP_IT = 'Keep it'
+/** What the X of a team's fact asks first: forgetting it takes it from every teammate. */
+export const FORGET_TEAM_QUESTION = 'This fact is the team\'s: forget it for every teammate? Its text stays in the team\'s git history.'
+
+/** The X of a learned fact: claudentity forgets that one entry, and the line shows what was removed. A fact of the team's
+ * wiki goes from every teammate: the person is asked first, and told after what stays (the text in the git history and on
+ * the team's list of forgotten facts). */
+async function forget($: any, line: { forget: string, team?: boolean }): Promise<void> {
   const identity = (await read($, learned))?.identity
-  if (!identity || !(await cli($, ['forget', text, '--identity', identity]))) return $.ui.status('claudentity: could not forget that')
+  if (!identity) return $.ui.status('claudentity: could not forget that')
+  if (line.team) {
+    let answer = ''
+    try {
+      answer = await $.ui.ask(FORGET_TEAM_QUESTION, { options: [FORGET_TEAM, KEEP_IT], header: 'Team fact' })
+    } catch {
+      answer = ''  // dismissed, or nobody to ask: nothing is forgotten
+    }
+    if (answer !== FORGET_TEAM) return
+  }
+  const out = await cli($, ['forget', line.forget, '--identity', identity])
+  if (!out) return $.ui.status('claudentity: could not forget that')
+  if (out.team === true) $.ui.status(`claudentity: forgotten for the whole team. ${String(out.note ?? '')}`.trim())
   await refreshLearned($)
 }
 
@@ -184,7 +203,7 @@ async function refreshLearnedOnce($: any): Promise<void> {
           identity: out.identity, today: Number(out.today) || 0, cost: Number(out.cost) || 0, notice: String(out.notice ?? ''),
           shared: Number(out.shared) || 0,
           memory: memoryOf(out.memory),
-          lines: Array.isArray(out.lines) ? out.lines.map((l: any) => ({ text: String(l?.text ?? ''), forget: String(l?.forget ?? l?.text ?? ''), removed: l?.action === 'remove' })) : [],
+          lines: Array.isArray(out.lines) ? out.lines.map((l: any) => ({ text: String(l?.text ?? ''), forget: String(l?.forget ?? l?.text ?? ''), removed: l?.action === 'remove', team: l?.wiki === 'team' })) : [],
         }
       }
     }
@@ -239,7 +258,7 @@ async function firstRecall($: any, text: string): Promise<string | null> {
  * machine's prompt such as a task notification): the offer to join the team of the session's project, for the model
  * (null when none), and the failed sync of its identity's team, for the learned line. Never under `claude -p` or the SDK.
  * Python runs only when there is one: the session start hook kept the offer (`sessions/<id>.offer`), and the team's
- * status.json says its error was not told. */
+ * status.json says its error, or that the repository is public now, was not told. */
 async function personNews($: any, e: any): Promise<string | null> {
   if (!sessionId || !interactive || personLooked === sessionId || e.isMeta || e.command) return null
   personLooked = sessionId
@@ -261,7 +280,8 @@ async function personNews($: any, e: any): Promise<string | null> {
     if (ident) {
       try {
         const status = JSON.parse(String(await $.fs.read(nativePath(`${home}/team/${ident}/status.json`))))
-        untold = Boolean(status?.error) && !status?.told
+        // a failed sync, or a repository found public (sharing by itself stopped): each told once
+        untold = (Boolean(status?.error) && !status?.told) || (Boolean(status?.public) && !status?.public_told)
       } catch {
         untold = false  // no team, or never synced
       }
@@ -426,7 +446,7 @@ export const register: Register = on => {
         {open ? got.lines.slice(-LEARNED_SHOWN).map((l, i) => (
           <Box key={`fact-${i}`}>
             <Text dimColor wrap="truncate-end">{`• ${l.text.replace(/\s+/g, ' ')}`}</Text>
-            {l.removed ? '' : <Button key={`forget-${i}`} label=" ✕" onPress={() => void forget($, l.forget)} />}
+            {l.removed ? '' : <Button key={`forget-${i}`} label=" ✕" onPress={() => void forget($, l)} />}
           </Box>
         )) : null}
       </Box>

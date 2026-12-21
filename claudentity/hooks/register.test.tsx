@@ -11,11 +11,13 @@ let contexts: (readonly string[] | undefined)[] = []  // the context each prompt
 let noPython3 = false  // python3 does not run here (the Windows Store stub): python does
 
 let offerHookOut: any = {}  // claudentity hook person: the offer to join the project's team
+let forgetOut: any = {}  // claudentity forget
 
 function answer(args: readonly string[]) {
   if (args[0] === 'learned') return learnedOut
   if (args[0] === 'hook' && args[1] === 'prompt') return promptHookOut
   if (args[0] === 'hook' && args[1] === 'person') return offerHookOut
+  if (args[0] === 'forget') return forgetOut
   return {}
 }
 
@@ -62,6 +64,7 @@ const reset = () => {
   learnedOut = { identity: null, today: 0, lines: [] }
   sessionRecord = null
   promptHookOut = {}
+  forgetOut = {}
 }
 
 test('an unbound session runs no python, ever', async ($, on) => {
@@ -273,6 +276,53 @@ test('the line shows today\'s cost, a notice once, and a fact\'s X runs claudent
   }
 })
 
+test('the X of a team\'s fact asks first, and says after what stays of it; another fact is forgotten at once', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  learnedOut = { identity: 'toy', today: 2, lines: [
+    { text: 'my fact', forget: 'my fact', identity: TOY_ID }, { text: 'team fact', forget: 'team fact', identity: TOY_ID, wiki: 'team' }] }
+  sessionRecord = `{"identity": "${TOY_ID}"}`
+  const runs: Run[] = []
+  sessionFile(on)
+  engine(on, runs)
+  const NOTE = 'the text stays in the git history and in the team\'s list of forgotten facts'
+  forgetOut = { identity: 'toy', removed: 'my fact' }
+  const statuses: (string | undefined)[] = []
+  on('ui.status', (_: any, e: any) => {
+    statuses.push(e.text)
+    return { value: undefined }
+  })
+  const questions: string[] = []
+  let choice = 'Keep it'
+  on('tool.call', (_: any, e: any) => {
+    if (e.tool !== 'AskUserQuestion') return { result: { stdout: '' } }
+    const q = String(e.questions?.[0]?.question ?? '')
+    questions.push(q)
+    return { result: { answers: { [q]: choice } } }
+  })
+  const forgets = () => runs.filter(r => r.argv[2] === 'forget').map(r => r.argv.slice(3).join(' '))
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    const ui = await $.ui.mount(BAND)
+    await ui.press({ key: 'learned' })
+    await ui.press({ key: 'forget-0' })  // the user's own: no question
+    expect(questions).toEqual([])
+    expect(forgets()).toEqual(['my fact --identity toy'])
+    await ui.press({ key: 'forget-1' })  // the team's: asked, and kept
+    expect(questions.length).toBe(1)
+    expect(questions[0]).toMatch(/team/)
+    expect(forgets()).toEqual(['my fact --identity toy'])
+    choice = 'Forget it for the team'
+    forgetOut = { identity: 'toy', team: true, removed: 'team fact', note: NOTE }
+    await ui.press({ key: 'forget-1' })
+    expect(forgets()).toEqual(['my fact --identity toy', 'team fact --identity toy'])
+    expect(statuses.some(t => String(t).includes(NOTE))).toBe(true)
+    await ui.unmount()
+  } finally {
+    reset()
+  }
+})
+
 test('the line says what went up to the team today, only when something did', async ($, on) => {
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
@@ -362,6 +412,27 @@ for (const interactive of [true, false]) {
     }
   })
 }
+
+test('a repository found public is told with a person\'s first prompt, as a failed sync is', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+  learnedOut = { ...LEARNED, identity: 'shop' }
+  on('fs.read', (_: any, e: any) => {
+    const p = String(e.path).replace(/\\/g, '/')
+    if (p === `C:/home/team/${TOY_ID}/status.json`) return { value: '{"synced": "t", "error": null, "told": false, "public": "t", "public_told": false}' }
+    return p.endsWith('sid-1.json') ? { value: `{"identity": "${TOY_ID}"}` } : { deny: 'missing' }
+  })
+  on('fs.stat', () => ({ deny: 'missing' }))
+  const runs: Run[] = []
+  engine(on, runs)
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+    await $.prompt.submit({ text: 'go' } as any)
+    expect(runs.filter(r => r.argv[2] === 'hook' && r.argv[3] === 'person').length).toBe(1)
+  } finally {
+    reset()
+  }
+})
 
 test('a bound session with no identity in the answer, or a failing learned call, shows no line', async ($, on) => {
   mock.clock(on)

@@ -121,14 +121,23 @@ def pointer(cwd):
         return None
 
 
+def names_team(there, link):
+    """Whether the pointer `there` (see pointer) names the team of `link`: its id, in the same repository. A pointer that
+    anybody may have written can borrow a team's id (teamcmd.not_borrowed)."""
+    import teamcmd
+    if not there or there.get("id") != link.get("team"):
+        return False
+    here = teamcmd.address(there.get("url"))
+    return here is not None and here == teamcmd.address(link.get("url"))
+
+
 def eligible(link, cwd):
     """Whether what a session in the folder `cwd` learned may go to the team of `link` (core.team_link): the pointer of
     its checkout names that team, or it is one of link["roots"], the checkouts where the team was made and whose pointer
     is not merged yet. A root whose checkout shows the pointer is dropped, from `link` and its .team: an old branch there
     then counts as any other folder. For a caller that holds the records lock."""
     def shows(folder):
-        there = pointer(folder)
-        return bool(there) and there["id"] == link["team"]
+        return names_team(pointer(folder), link)
     roots = link["roots"] if isinstance(link.get("roots"), list) else []
     left = [r for r in roots if not (isinstance(r, str) and os.path.isdir(r) and shows(r))]
     if left != roots:
@@ -1202,6 +1211,8 @@ def _fetch_default(remote, link, cache):
                         "Until then nothing is received or sent" % data["version"])
     if ours and data.get("id") != link["team"]:
         raise TeamError("the repository belongs to another team now: nothing was received or sent")
+    if ours and "public" in data:
+        out["public"] = data["public"]
     if "soul.md" in texts:
         out["soul"] = " ".join(" ".join(l for l in texts["soul.md"].splitlines() if not l.startswith("#")).split())
     if "rules.md" in texts or ours:  # a team without a rules.md has no rules; without a team.json nothing is known
@@ -1582,7 +1593,7 @@ def _slug_at(root):
 def _checkout(cwd, link):
     """{slug: checkout} of the checkout holding `cwd` when its pointer names the team, else {}."""
     there = pointer(cwd) if cwd else None
-    if not there or there["id"] != link["team"]:
+    if not names_team(there, link):
         return {}
     root = prov.git_info(cwd)["main_root"]
     return {_slug_at(root) or slug(there["url"]): root}
@@ -1789,7 +1800,7 @@ def _print(own, folder):
 def _where_from(cwd, link):
     """`cwd` when it is in a checkout whose pointer names the team (_checkout has something to find), else None."""
     there = pointer(cwd) if cwd else None
-    return prov.fwd(str(cwd)) if there and there["id"] == link["team"] else None
+    return prov.fwd(str(cwd)) if names_team(there, link) else None
 
 
 def _write_level(ident, link, remote, facts_commit, here, cwd):
@@ -1837,6 +1848,8 @@ def _sync(name, ident, link, cwd, done):
             base = None
         base, unsure = _settled(ident, remote, base) if base else ({"facts": _empty()}, set())
         default = _fetch_default(remote, link, _state(ident, "default.json"))
+        if default.get("public") is True and link.get("auto") is True:
+            _went_public(name, ident, link)
         theirs, unread = _fetch_facts(remote, base["facts"])
         shown, hidden = _visible(theirs)
         roots = _checkout(cwd, link)
@@ -1869,14 +1882,29 @@ def _sync(name, ident, link, cwd, done):
     raise TeamError("others pushed at the same time, %d times in a row: what was learned here goes with the next sync" % TRIES)
 
 
+def _went_public(name, ident, link):
+    """The default branch's team.json says the repository is public: facts are shared by themselves no more (the link's
+    `auto` goes off, never on by itself), and status.json keeps it for the user, told once (basic.tell_sync_error)."""
+    with core.locked(timeout=RECORDS_WAIT):
+        now = core.team_link(name)
+        if not now or (now.get("team"), now.get("url")) != (link["team"], link["url"]) or now.get("auto") is not True:
+            return
+        core.write_json_atomic(os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), dict(now, auto=False))
+        path = _state(ident, "status.json")
+        core.write_json_atomic(path, dict(core.user_json(path), public=wiki.stamp(), public_told=False))
+    link["auto"] = False
+
+
 def _write_status(ident, error):
     """status.json: {"synced": when the last sync without an error was, "tried": when the last one ended, "error": the last
-    one's, "told": whether the user was told of that error}."""
+    one's, "told": whether the user was told of that error, "public": when a sync found the repository public and stopped
+    sharing by itself, "public_told": whether the user was told of that}."""
     path = _state(ident, "status.json")
     old = core.user_json(path)
-    core.write_json_atomic(path, {"synced": old.get("synced") if error else wiki.stamp(), "tried": wiki.stamp(),
-                                  "error": error,
-                                  "told": bool(error and error == old.get("error") and old.get("told"))})
+    core.write_json_atomic(path, dict(
+        dict((k, old[k]) for k in ("public", "public_told") if k in old),
+        synced=old.get("synced") if error else wiki.stamp(), tried=wiki.stamp(), error=error,
+        told=bool(error and error == old.get("error") and old.get("told"))))
 
 
 def sync(name, cwd=None):

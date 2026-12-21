@@ -28,6 +28,18 @@ class TestJoin(Commands):
         self.sync(pushed=0)
         self.assertTrue(self.ask("team", "join", "--cwd", self.code)["already"])
 
+    def test_join_into_keeps_my_soul_and_leave_puts_it_back(self):
+        self.founded(LINT)
+        self.use("b")
+        wiki.write_soul(self.own, "shop", "Lee's own notes of the shop")
+        got = self.ask("team", "join", "--cwd", self.code, "--into", "shop")
+        self.assertEqual(wiki.soul_about(self.own), "the shop code")  # the team's, while it is linked
+        self.assertTrue(any("soul" in n and "team leave" in n for n in got["notes"]), got["notes"])
+        self.sync("b")
+        got = self.ask("team", "leave", "shop")
+        self.assertEqual(wiki.soul_about(self.own), "Lee's own notes of the shop")
+        self.assertIn("soul", got["note"])
+
     def test_join_with_a_taken_name_asks(self):
         self.founded(LINT)
         self.use("b")

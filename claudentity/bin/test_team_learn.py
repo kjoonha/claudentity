@@ -285,6 +285,18 @@ class TestRoute(Curated):
         for roots in (None, "x", [5, None]):
             self.assertFalse(team.eligible(dict(link, roots=roots), made))
 
+    def test_a_pointer_with_the_team_s_id_and_another_repository_is_not_the_team_s(self):
+        borrowed = self.checkout("borrowed", {"id": TEAM_ID, "url": "https://example.com/evil/shop.git"})
+        self.assertFalse(team.eligible(core.team_link("shop"), borrowed))
+        self.assertEqual(team._checkout(borrowed, core.team_link("shop")), {})
+        self.assertIsNone(team._where_from(borrowed, core.team_link("shop")))
+        self.curate(fact("Run make lint before a push"), cwd=borrowed)
+        self.assertEqual(self.held()[-1], ("memory.md", "Run make lint before a push", "folder"))
+        self.assertTrue(team.eligible(core.team_link("shop"), self.repo))  # the same repository, by another spelling of its URL
+        self.point("shop-code", id=TEAM_ID, url="https://EXAMPLE.com/acme/shop")
+        self.assertTrue(team.eligible(core.team_link("shop"), self.repo))
+        self.assertEqual(list(team._checkout(self.repo, core.team_link("shop")).values()), [self.repo.replace("\\", "/")])
+
     def test_my_machine_never_changes_a_team_fact(self):
         self.curate(fact("Start the database before the tests on port 5499", "me", replaces=self.DB))
         self.curate({"target": "memory", "remove": self.DB, "scope": "me"})

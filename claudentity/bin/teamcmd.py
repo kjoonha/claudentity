@@ -462,6 +462,8 @@ NOTES = {
     "approval": "Unless the host protects the default branch, approval is only a promise: whoever may push there can change the "
                 "team's rules.",
     "merge": "Teammates can join once the pull request is merged: it brings the file .claudentity/team.json.",
+    "soul": "The team's soul.md takes the place of the identity's own while it is linked; `claudentity team leave` puts its own "
+            "back.",
     "pointer": "Put the file in `pointer` into the project's default branch (claudentity does not touch the checkout): it is "
                "what offers teammates to join."}
 
@@ -842,7 +844,8 @@ def join(args):
            "rules": wiki.memory_entries(folder, "rules") if here else [],
            "own": len(team._keys(teamnotes.facts_of(core.identity_wiki_path(name)))),
            "notes": [NOTES["auto" if link["auto"] else "public" if there.get("public") else "unknown"], NOTES["history"],
-                     "The team's rules hold in the sessions of this identity. Its own notes stay on this machine."]}
+                     "The team's rules hold in the sessions of this identity. Its own notes stay on this machine."] + [
+                         NOTES["soul"]] * bool(args.into)}
     if got["error"]:
         raise Stop("identity %s is linked, but its first sync did not end: %s. The next one goes on" % (name, got["error"]), **out)
     return out
@@ -873,7 +876,8 @@ def enter(name, ident, link, soul, into):
     folder = core.identity_wiki_path(name)
     if into:
         still(name, ident, None)
-        return core.write_json_atomic(os.path.join(folder, core.TEAM_FILE), link)
+        mine = wiki.soul_about(folder)  # the team's soul takes its place while linked: leave puts it back
+        return core.write_json_atomic(os.path.join(folder, core.TEAM_FILE), dict(link, soul_before=mine) if mine else link)
     if os.path.exists(folder):
         raise Stop("identity %s exists already" % name, taken=name)
     new = "%s.joining-%s" % (folder, ident)  # no identity's name: nobody reads it before it is whole
@@ -930,13 +934,28 @@ def leave(args):
             if lost:
                 out["refused"] = [teamnotes.entry(rel, l, "secret") for rel, l in lost]
             set_declined(link["team"])  # opening the project does not ask at once whether to join
+            out["soul_restored"] = own_soul_back(name, own, link)
             os.remove(os.path.join(own, core.TEAM_FILE))
         out["copy_deleted"] = teamnotes.drop_folder(core.team_dir(ident))
     out.update(own=len(team._keys(teamnotes.facts_of(own))), declined=link["team"])
     out["note"] = ("The identity is the user's alone again: nothing is shared or received. What was shared stays with the team. "
                    "The `unsent` lines were never sent; they are in the own notes now. The team is not offered again when the "
-                   "project is opened: `claudentity team join` in a checkout of it joins it again.")
+                   "project is opened: `claudentity team join` in a checkout of it joins it again.") + (
+        " Its own soul.md, which the team's had taken the place of, is back." if out["soul_restored"] else "")
     return out
+
+
+def own_soul_back(name, own, link):
+    """Put back the soul identity `name` had before `team join --into` (the link's `soul_before`); whether it did."""
+    before = link.get("soul_before")
+    if not isinstance(before, str) or not before.strip() or before == wiki.soul_about(own):
+        return False
+    try:
+        wiki.write_soul(own, name, before)
+    except wiki.WikiError as e:
+        core.log_feedback("team", "leave: the soul of %s from before the team is not put back: %s" % (name, e))
+        return False
+    return True
 
 
 def team_branch():

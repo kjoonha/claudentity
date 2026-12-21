@@ -245,6 +245,12 @@ TOKENS = dict([
     token("slack app token", "xap" + "p-1-A", 10, UPPER, "-" + made("slack 3", 13, string.digits) + "-" + made("slack 4", 64, HEX_DIGITS)),
     ("slack webhook", "https://hooks.slack" + ".com/services/T" + made("hook", 9, UPPER) + "/B" + made("hook 2", 9, UPPER) + "/" +
      made("hook 3", 24)),
+    ("slack workflow webhook", "https://hooks.slack" + ".com/workflows/T" + made("flow", 9, UPPER) + "/A" + made("flow 2", 10, UPPER) + "/" +
+     made("flow 3", 18, string.digits) + "/" + made("flow 4", 24)),
+    ("slack trigger webhook", "https://hooks.slack" + ".com/triggers/T" + made("trigger", 9, UPPER) + "/" + made("trigger 2", 13, string.digits) +
+     "/" + made("trigger 3", 32, HEX_DIGITS)),
+    ("slack webhook in upper case", "HTTPS://HOOKS.SLACK" + ".COM/services/T" + made("loud", 9, UPPER) + "/B" + made("loud 2", 9, UPPER) +
+     "/" + made("loud 3", 24)),
     ("discord webhook", "https://discord" + ".com/api/webhooks/" + made("discord", 18, string.digits) + "/" + made("discord 2", 68)),
     ("discord bot token", "M" + made("bot", 23) + "." + made("bot 2", 6) + "." + made("bot 3", 27)),
     ("teams webhook", "https://acme.webhook.office" + ".com/webhookb2/" + "@".join(
@@ -258,6 +264,14 @@ TOKENS = dict([
     token("stripe webhook secret", "whs" + "ec_", 32),
     token("telegram bot token", "", 10, "123456789", ":AA" + made("telegram", 33)),
     ("terraform cloud token", made("terraform", 14) + ".atlas" + "v1." + made("terraform 2", 67)),
+    token("supabase token", "sb" + "p_", 40, HEX_DIGITS),
+    token("tailscale key", "tskey-" + "auth-", 12, LETTERS, "-" + made("tailscale 2", 32)),
+    token("groq key", "gs" + "k_", 52),
+    token("replicate token", "r8" + "_", 37),
+    token("langsmith personal token", "lsv2_" + "pt_", 32, HEX_DIGITS, "_" + made("langsmith", 10, HEX_DIGITS)),
+    token("langsmith service key", "lsv2_" + "sk_", 32, HEX_DIGITS, "_" + made("langsmith 2", 10, HEX_DIGITS)),
+    token("buildkite token", "bku" + "a_", 40, HEX_DIGITS),
+    token("netlify token", "nf" + "p_", 36),
     token("twilio key", "S" + "K", 32, HEX_DIGITS),
     token("typeform token", "tf" + "p_", 59),
     token("vault token", "hv" + "s.", 95),
@@ -369,6 +383,13 @@ class TestServiceTokens(unittest.TestCase):
             self.assertNotIn(value[-8:], learn.unshared(line), kind)
         for kind, rows in BLOCKS.items():
             self.assertEqual(learn.unshared("\n".join(["a"] + rows + ["b"])), "a\n[secret]\nb", kind)
+
+    def test_the_names_of_their_prefixes_are_ordinary_words(self):
+        for t in ["the sbp_handler_registry module", "gsk_client = Groq()", "r8_cache_dir = '/tmp/r8'", "tskey-auth ones expire in 90 days",
+                  "nfp_config.toml holds the site id", "bkua_ prefixes belong to a Buildkite user", "lsv2_pt_ prefixes are LangSmith's",
+                  "set LANGSMITH_ENDPOINT before lsv2_sk_ works", "the hooks.slack.com/services/ path takes an id",
+                  "https://hooks.slack.com/workflows/ is where a workflow's address lives"]:
+            self.assertIsNone(share.check(t, ENV), t)
 
     def test_sentences_about_them_pass(self):
         sha = "9f8e7d6c5b4a3928" + "1706f5e4d3c2b1a0"

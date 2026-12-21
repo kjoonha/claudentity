@@ -185,7 +185,9 @@ SERVICE_TOKENS = (
     r"shp(?:at|ca|pa|ss)_[0-9a-fA-F]{32}", r"xapp-[0-9]-[A-Z0-9]+-[0-9]+-[a-z0-9]{20,}", r"sq0(?:atp|csp)-[A-Za-z0-9_-]{22,}",
     r"[0-9]{8,10}:AA[A-Za-z0-9_-]{32,}", r"[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,}", r"SK[0-9a-fA-F]{32}",
     r"tfp_[A-Za-z0-9_=.-]{40,}", r"hv[sbr]\.[A-Za-z0-9_-]{24,}", r"ops_eyJ[A-Za-z0-9+/_=-]{50,}",
-    r"[A-Za-z0-9_~.]{3}[0-9]Q~[A-Za-z0-9_~.-]{31,}", r"[MNO](?=[A-Za-z_-]{0,25}[0-9])[A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}")
+    r"[A-Za-z0-9_~.]{3}[0-9]Q~[A-Za-z0-9_~.-]{31,}",
+    r"sbp_(?:v0_)?[0-9a-f]{40}", r"tskey-[a-z]+-[A-Za-z0-9]{6,}-[A-Za-z0-9]{20,}", r"gsk_[A-Za-z0-9]{48,}", r"r8_[A-Za-z0-9]{37,}",
+    r"lsv2_(?:pt|sk)_[0-9a-f]{32}_[0-9a-f]{10}", r"bkua_[0-9a-f]{40}", r"nfp_[A-Za-z0-9]{36,}", r"[MNO](?=[A-Za-z_-]{0,25}[0-9])[A-Za-z0-9_-]{23,25}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}")
 
 
 class _Finder(object):
@@ -308,7 +310,7 @@ SECRET_VALUES = [
     (re.compile(LB + r"AIza[0-9A-Za-z_-]{35}" + RB), "a Google API key"),
     (re.compile(LB + r"ya29\.[A-Za-z0-9_-]{20,}"), "a Google OAuth token"),
     (re.compile(LB + r"xox[abeoprs]-[A-Za-z0-9-]{10,}"), "a Slack token"),
-    (re.compile(r"https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{16,}"), "a Slack webhook"),
+    (re.compile(r"(?i:https?://hooks\.slack\.com)/(?:services|workflows|triggers)/[A-Za-z0-9+/_-]{20,}"), "a Slack webhook"),
     (re.compile(r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[A-Za-z0-9_-]{20,}"),
      "a Discord webhook"),
     (re.compile(LB + r"gl(?:pat|rt|dt|cbt|ptt|ft|soat|agent|imt|oas)-[A-Za-z0-9_-]{20,}"), "a GitLab token"),

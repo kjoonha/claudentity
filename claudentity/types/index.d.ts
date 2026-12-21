@@ -10,7 +10,8 @@ export type Learned = {
   /** Of today's facts, those that went to the identity's team (0 without a team). */
   shared?: number
   notice: string
-  lines: { text: string; forget: string; removed: boolean }[]
+  /** `team`: a line of the team's wiki, which a forget takes from every teammate. */
+  lines: { text: string; forget: string; removed: boolean; team?: boolean }[]
   memory?: Memory | null
 }
 
