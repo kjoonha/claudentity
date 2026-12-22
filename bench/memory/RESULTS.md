@@ -311,3 +311,16 @@ Scripts `ext_search.py`, `ext_memorycode.py`, `ext_hindsight.py`; datasets stay 
 **Extractor cases 16 to 21** (an identity linked to a team: an own port, an installed version, a team fact, a mix of both, a branch that is not merged, a team line that does not hold here; three in Korean). They are summed up apart from the 15 cases above, whose grading is as it was. The result is read by hand: for each case `eval.py extract` prints what was expected in the team's wiki and in the user's own notes beside the lines that were kept and the lines that are gone, and `--rescore` prints the same from a stored run for free. `hint_me_in_team` (facts of one machine or person that went to the team) and `hint_team_in_own` (facts of the team that stayed in the own notes) are found by words: each is a hint; the result is read by hand. `team_lines_gone` counts lines of the team that were changed or removed.
 
 Run once on Sonnet (2026-12-21) and read by hand: 6 of 6 right. No line true only on the user's machine went to the team, and both team facts went up. One team line named the version seen on that machine as the cause of the error; that stays true for a teammate, so it is no mistake. Six cases and one run: a small measure, not a rate.
+
+### More cases, more runs, and the language of the wiki (2026-12-22, sonnet, $3.55)
+
+Cases 22 to 33 are new and closer to the line: the user's own rights, a slow home network, 8 GB of memory, a fork as `origin`, a free API key, a habit "the others" do not share, a condition of one operating system, a decision of a meeting, a team line that is wrong for everybody. All read by hand.
+
+| run | cases | right |
+|---|---|---|
+| `results/20261222-team-before.json` | 16 to 33, 3 runs each | 54 of 54: the 12 own facts never went to the team, the 9 team facts always did |
+| `results/20261222-team-after.json` | 34, 3 runs; the 8 Korean ones of 16 to 33, 3 runs; the 10 English ones, 1 run | 37 of 37 |
+
+**Found: the wiki's language was left to chance.** The wiki is meant to be in English, but the instructions never said so: in the Korean cases with a team 8 of 35 items were written in Korean, the same case now in one language, now in the other. Words do not find a line in the other language, and a teammate may not read it. `extract.md` and `seed.md` now say it (seed.md was not measured): 0 of 43 items in the Korean cases. Case 34 (a wrong team line in Korean) then showed one of 3 replacements in Korean, so the sentence got clearer; after it 3 of 3 were English, and the old line was quoted right in all 6. The journal stays in the user's language.
+
+The 15 cases without a team score the same before and after (recall 10 of 11, no distractor, one run each). The cases are short and ours: this shows no rate for real sessions.

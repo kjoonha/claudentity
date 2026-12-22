@@ -6,6 +6,7 @@ You read notes that already exist (a `CLAUDE.md` or `AGENTS.md`, the files of a 
 
 - Durable facts the next session cannot see quickly in the code: build, test and run commands, conventions, traps, how the user wants things done.
 - Keep exact names, commands, flags, paths and numbers. One rule plus one clause of why, in one line, no story.
+- Write every item's `text` in English, whatever language the notes are in: the wiki is searched by its words. Names, commands, paths and words that must be typed or shown exactly so stay as they are.
 - A fact about the user (a preference or correction that holds for every project) is a `user` item, not a `memory` item.
 - Not progress notes, the code's current state, one-off tasks, dates, tickets, or quotes. Not how claudentity itself works.
 - Nothing that is in the identity's memory or in user.md already.

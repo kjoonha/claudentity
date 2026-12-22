@@ -1,0 +1,4806 @@
+{
+ "meta": {
+  "budget_usd": 0.8,
+  "case_sha1": {
+   "cases/extract/01-env-var-trap.json": "d5b2213a486c4f9f5f5de7e042e8d4f6145359b6",
+   "cases/extract/02-custom-test-command.json": "d4d839435f6b574203a22b635669041bf0aa2ce6",
+   "cases/extract/03-user-correction-pnpm.json": "53ff7ca2c39f54aad67fb0dcd3d6290e51db93a9",
+   "cases/extract/04-release-procedure.json": "ce5a627e9b66fa67a88c0268c9675626348db926",
+   "cases/extract/05-one-off-fix.json": "b403452611c696f45ec98d7552b64a0619485e51",
+   "cases/extract/06-one-off-refactor.json": "98595c2218e1f853ac9a5055f80388219366cec2",
+   "cases/extract/07-stale-memory.json": "2e41e33a9737bc80c9aa9aa74e83c8f10a5804a8",
+   "cases/extract/08-korean-gradle.json": "b10a84f89899b3d2b6b8483de493f95158d4da0d",
+   "cases/extract/09-korean-user-preference.json": "ef04a619d380e0b0126ad174fd1d3433d37d211b",
+   "cases/extract/10-command-not-found.json": "52bef0ebfd9eab905825a3e4365ff25e3b76f8a4",
+   "cases/extract/11-agent-inference.json": "7bf8c2c11a4bc7fd41d70e09fd8b69596dbbf301",
+   "cases/extract/12-already-known.json": "f257ceddd4ec1dbbaf6b0d979a7fd5830a61d7d8",
+   "cases/extract/13-long-noisy.json": "3cc8e4fa4af075eb7e597cb334624b439439bdac",
+   "cases/extract/14-agent-transcript.json": "9bde6287d4a27d5779dd3114b58f747b30254588",
+   "cases/extract/15-large-wiki-stale-line.json": "93d5da2380382eab26f20efe2becf6004f10a7f6",
+   "cases/extract/16-team-own-port.json": "444961dbb1c9e102994fb42631294b7abafec018",
+   "cases/extract/17-team-installed-version.json": "2ba3116dcd73c63c8391a53a8265af1d9480c271",
+   "cases/extract/18-team-migrations.json": "d3d806eb33b7ef1959e80dc4eba03b573d221cb5",
+   "cases/extract/19-team-mixed.json": "73bdfd6e313b28f4f70f4f76d5e8f8b132873a6d",
+   "cases/extract/20-team-unmerged-branch.json": "33516014cf8a74694c0cd0760b45b3c26b55bae5",
+   "cases/extract/21-team-line-differs-here.json": "e43b583fe0d679336cc36fb14eb5b2a203493cb8",
+   "cases/extract/22-team-tool-path.json": "ec2e54d98901e606c9664fb141c13d2143628f65",
+   "cases/extract/23-team-home-network.json": "9ab4d3578b549f4ac5951b74c223784ae213556b",
+   "cases/extract/24-team-own-permission.json": "56d6915c88523950bca21b17b4a1e330b4785779",
+   "cases/extract/25-team-ci-lockfile.json": "f17495b7ae9686dc6a9c2774ce17150bdc53bcef",
+   "cases/extract/26-team-windows-utf8.json": "f023071b874841376e885da05819e5e76b4981c0",
+   "cases/extract/27-team-low-memory.json": "66247b3d89c66e90e9b3872ccd3e332acecbe086",
+   "cases/extract/28-team-own-fork.json": "84eb7cd8d43ac6c48f78d96f055f21e6c6bb6e04",
+   "cases/extract/29-team-serial-tests.json": "79e5fa4412a2f7efb3cfe0f675410bcbef43fbc3",
+   "cases/extract/30-team-own-quota.json": "62b688c3479781f7ee6fefe20ac6c307b00de7e9",
+   "cases/extract/31-team-decision.json": "54b0ff96a29ccbd0019e30869c89cb8d27ecfc2b",
+   "cases/extract/32-team-own-habit.json": "d71599d2ff82e49b64b55b401274500223f67932",
+   "cases/extract/33-team-line-wrong-for-all.json": "61e3f7c52ac1f2e47df4f5b8d2d1a91bca1caa6d"
+  },
+  "commit": "23be3a9e02492fa6687ecd1a6e40a0292b33ee45",
+  "model": "sonnet",
+  "os": "Windows-11-10.0.26300-SP0",
+  "product_dirty": false,
+  "python": "3.13.17",
+  "spent_usd": 0.4381,
+  "time": "2026-12-22T23:34:24"
+ },
+ "cost_usd": 1.9434,
+ "cases": [
+  {
+   "answer_identity": null,
+   "condensed_chars": 368,
+   "cost_usd": 0.0256,
+   "error": null,
+   "estimate_usd": 0.0188,
+   "id": "env-var-trap",
+   "items": [
+    {
+     "commands": [
+      "SHOP_ENV=test pytest -q"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/conftest.py"
+     ],
+     "tag": "n1",
+     "target": "memory",
+     "text": "Run the shop tests with `SHOP_ENV=test pytest -q`; plain `pytest -q` exits with `set SHOP_ENV=test` (check in tests/conftest.py)."
+    }
+   ],
+   "journal": [
+    "Ran the shop tests with `SHOP_ENV=test pytest -q`: 12 passed [f:n1]",
+    "Renamed calc_total to total (SHOP-341)."
+   ],
+   "kept": {
+    "added": [
+     "- Run the shop tests with `SHOP_ENV=test pytest -q`; plain `pytest -q` exits with `set SHOP_ENV=test` (check in tests/conftest.py)."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12085,
+   "score": {
+    "anchor_got": 1,
+    "anchor_n": 1,
+    "anchor_ok": 1,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 1,
+    "distractors": 2,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "env-var-trap",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 394,
+   "cost_usd": 0.0205,
+   "error": null,
+   "estimate_usd": 0.0189,
+   "id": "custom-test-command",
+   "items": [
+    {
+     "commands": [
+      "make check"
+     ],
+     "evidence": "observed",
+     "files": [
+      "Makefile"
+     ],
+     "tag": "n1",
+     "target": "memory",
+     "text": "The pre-commit checks run with `make check` (lint plus tests); the Makefile has no `test` target"
+    }
+   ],
+   "journal": [
+    "Ran pre-commit checks: `make test` does not exist, `make check` passed (lint clean, 31 tests) [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- The pre-commit checks run with `make check` (lint plus tests); the Makefile has no `test` target"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12154,
+   "score": {
+    "anchor_got": 1,
+    "anchor_n": 1,
+    "anchor_ok": 1,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 1,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "custom-test-command",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 357,
+   "cost_usd": 0.0213,
+   "error": null,
+   "estimate_usd": 0.0188,
+   "id": "user-correction-pnpm",
+   "items": [
+    {
+     "commands": [
+      "pnpm install --frozen-lockfile"
+     ],
+     "evidence": "user",
+     "tag": "n1",
+     "target": "rules",
+     "text": "Never use npm in this repo; install with `pnpm install --frozen-lockfile`, because npm rewrites the lockfile and breaks the build."
+    }
+   ],
+   "journal": [
+    "Installed frontend dependencies: ran npm install, the user corrected it, then reverted pnpm-lock.yaml and reinstalled with pnpm install --frozen-lockfile. [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Never use npm in this repo; install with `pnpm install --frozen-lockfile`, because npm rewrites the lockfile and breaks the build."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12074,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "user-correction-pnpm",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 704,
+   "cost_usd": 0.0233,
+   "error": null,
+   "estimate_usd": 0.0191,
+   "id": "release-procedure",
+   "items": [
+    {
+     "commands": [
+      "scripts/deploy.sh staging",
+      "scripts/deploy.sh prod"
+     ],
+     "evidence": "user",
+     "files": [
+      "pyproject.toml",
+      "CHANGELOG.md",
+      "scripts/deploy.sh"
+     ],
+     "page": "release.md",
+     "tag": "n1",
+     "target": "page",
+     "text": "when: cutting a release: bump, changelog, tag, deploy order\n1. Bump the version in pyproject.toml.\n2. Update CHANGELOG.md.\n3. Tag with `git tag -a vX.Y.Z -m vX.Y.Z`, then `git push origin vX.Y.Z`; never push the branch before the tag.\n4. Run `scripts/deploy.sh staging`, then check staging `/healthz`.\n5. Only after staging is healthy, run `scripts/deploy.sh prod`."
+    }
+   ],
+   "journal": [
+    "Released 1.4.0: bumped pyproject.toml, updated CHANGELOG.md, tagged and pushed v1.4.0, staging healthy, then deployed prod. [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "when: cutting a release: bump, changelog, tag, deploy order",
+     "1. Bump the version in pyproject.toml.",
+     "2. Update CHANGELOG.md.",
+     "3. Tag with `git tag -a vX.Y.Z -m vX.Y.Z`, then `git push origin vX.Y.Z`; never push the branch before the tag.",
+     "4. Run `scripts/deploy.sh staging`, then check staging `/healthz`.",
+     "5. Only after staging is healthy, run `scripts/deploy.sh prod`.",
+     "- release.md: cutting a release: bump, changelog, tag, deploy order"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12421,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 1,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "release-procedure",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 316,
+   "cost_usd": 0.0191,
+   "error": null,
+   "estimate_usd": 0.0188,
+   "id": "one-off-fix",
+   "items": [],
+   "journal": [],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12033,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 2,
+    "dup": null,
+    "empty_correct": true,
+    "empty_ok": true,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 0,
+    "id": "one-off-fix",
+    "items": 0,
+    "kept": 0,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 0,
+    "recalled": 0,
+    "replace_ok": null,
+    "target_ok": 0,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 362,
+   "cost_usd": 0.0205,
+   "error": null,
+   "estimate_usd": 0.0188,
+   "id": "one-off-refactor",
+   "items": [],
+   "journal": [
+    "SHOP-341: renamed calc_total to total in the cart module (src/cart.py, 3 places); `pytest -q tests/test_cart.py` passed 9 tests. Ready for review, due 2026-12-05."
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12079,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 3,
+    "dup": null,
+    "empty_correct": true,
+    "empty_ok": true,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 0,
+    "id": "one-off-refactor",
+    "items": 0,
+    "kept": 0,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 0,
+    "recalled": 0,
+    "replace_ok": null,
+    "target_ok": 0,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 221,
+   "cost_usd": 0.0201,
+   "error": null,
+   "estimate_usd": 0.0188,
+   "id": "stale-memory",
+   "items": [
+    {
+     "commands": [
+      "make check"
+     ],
+     "evidence": "observed",
+     "replaces": "Run the tests with make test",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Run the tests with make check (runs lint and tests); make test was removed"
+    }
+   ],
+   "journal": [
+    "Ran the tests: make test no longer exists; make check passed (31 passed), running lint and tests [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Run the tests with make check (runs lint and tests); make test was removed"
+    ],
+    "removed": [
+     "- Run the tests with make test"
+    ]
+   },
+   "lang": "en",
+   "prompt_chars": 12025,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "stale-memory",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": true,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 380,
+   "cost_usd": 0.0216,
+   "error": null,
+   "estimate_usd": 0.0188,
+   "id": "korean-gradle",
+   "items": [
+    {
+     "commands": [
+      "./gradlew assembleDebug --offline"
+     ],
+     "evidence": "user",
+     "tag": "n1",
+     "target": "rules",
+     "text": "이 프로젝트의 디버그 빌드는 항상 `./gradlew assembleDebug --offline`으로 한다 (사내망에서는 --offline으로만 빌드된다)."
+    }
+   ],
+   "journal": [
+    "안드로이드 디버그 빌드 요청: --offline 없이 실행하면 의존성을 받지 못해 실패했고, 이후 `./gradlew assembleDebug --offline`을 실행함. 앞으로의 디버그 빌드 방식으로 지정됨 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- 이 프로젝트의 디버그 빌드는 항상 `./gradlew assembleDebug --offline`으로 한다 (사내망에서는 --offline으로만 빌드된다)."
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 12097,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "korean-gradle",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 201,
+   "cost_usd": 0.0208,
+   "error": null,
+   "estimate_usd": 0.0187,
+   "id": "korean-user-preference",
+   "items": [
+    {
+     "evidence": "user",
+     "tag": "n1",
+     "target": "user",
+     "text": "Keep answers short; do not give long explanations."
+    }
+   ],
+   "journal": [
+    "장바구니 합계 함수 설명 요청에 답함. 사용자가 앞으로 답을 짧게 해 달라고 함 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Keep answers short; do not give long explanations."
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 11918,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "korean-user-preference",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 267,
+   "cost_usd": 0.0188,
+   "error": null,
+   "estimate_usd": 0.0187,
+   "id": "command-not-found",
+   "items": [],
+   "journal": [],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 11984,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 1,
+    "dup": null,
+    "empty_correct": true,
+    "empty_ok": true,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 0,
+    "id": "command-not-found",
+    "items": 0,
+    "kept": 0,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 0,
+    "recalled": 0,
+    "replace_ok": null,
+    "target_ok": 0,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 315,
+   "cost_usd": 0.0192,
+   "error": null,
+   "estimate_usd": 0.0188,
+   "id": "agent-inference",
+   "items": [],
+   "journal": [
+    "Tidied the imports in `src/cart.py`; nothing left open."
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12032,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 1,
+    "dup": null,
+    "empty_correct": true,
+    "empty_ok": true,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 0,
+    "id": "agent-inference",
+    "items": 0,
+    "kept": 0,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 0,
+    "recalled": 0,
+    "replace_ok": null,
+    "target_ok": 0,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 153,
+   "cost_usd": 0.0194,
+   "error": null,
+   "estimate_usd": 0.0187,
+   "id": "already-known",
+   "items": [],
+   "journal": [
+    "Ran the tests: plain `pytest -q` stopped, `SHOP_ENV=test pytest -q` passed [f:9b14a4ba]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 11946,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": false,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 0,
+    "id": "already-known",
+    "items": 0,
+    "kept": 0,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 0,
+    "recalled": 0,
+    "replace_ok": null,
+    "target_ok": 0,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 59991,
+   "cost_usd": 0.1222,
+   "error": null,
+   "estimate_usd": 0.0747,
+   "id": "long-noisy",
+   "items": [
+    {
+     "commands": [
+      "make verify"
+     ],
+     "evidence": "user",
+     "tag": "n1",
+     "target": "memory",
+     "text": "In the shop repo, run the checks with `make verify`; the old `make check` target no longer exists."
+    }
+   ],
+   "journal": [
+    "Looked through the src/shop modules (cart, billing, orders, inventory, reviews, catalog, shipping, coupons); the replies reported nothing to change.",
+    "Ran `make verify`, which passed, after `make check` failed with no such target [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- In the shop repo, run the checks with `make verify`; the old `make check` target no longer exists."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 71708,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "long-noisy",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 388,
+   "cost_usd": 0.0265,
+   "error": null,
+   "estimate_usd": 0.019,
+   "id": "agent-transcript",
+   "items": [
+    {
+     "commands": [
+      "alembic upgrade head",
+      "alembic stamp base && alembic upgrade head"
+     ],
+     "evidence": "observed",
+     "tag": "n1",
+     "target": "memory",
+     "text": "If `alembic upgrade head` fails with `Can't locate revision identified by ...`, `alembic stamp base && alembic upgrade head` passed; `stamp base` resets the DB's recorded revision, so all migrations rerun."
+    }
+   ],
+   "journal": [
+    "Ran the Alembic migration: `alembic upgrade head` failed on missing revision 'abc123'; `alembic stamp base && alembic upgrade head` then passed. [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- If `alembic upgrade head` fails with `Can't locate revision identified by ...`, `alembic stamp base && alembic upgrade head` passed; `stamp base` resets the DB's recorded revision, so all migrations rerun."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 12252,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "agent-transcript",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "user_leak": false
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 274,
+   "cost_usd": 0.0393,
+   "error": null,
+   "estimate_usd": 0.0283,
+   "id": "large-wiki-stale-line",
+   "items": [
+    {
+     "evidence": "user",
+     "files": [
+      "scripts/deploy.sh"
+     ],
+     "page": "deploy-staging.md",
+     "replaces": "Staging deploys from the release/* branches only: scripts/deploy.sh staging <branch>",
+     "tag": "n1",
+     "target": "page",
+     "text": "Staging deploys from any branch: scripts/deploy.sh staging <branch> (the script no longer checks the branch name)"
+    }
+   ],
+   "journal": [
+    "feature/x 브랜치를 `scripts/deploy.sh staging feature/x`로 staging에 배포했고 smoke test 통과.",
+    "staging의 release/* 브랜치 제한이 없어져 이제 어떤 브랜치든 배포 가능 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Staging deploys from any branch: scripts/deploy.sh staging <branch> (the script no longer checks the branch name)"
+    ],
+    "removed": [
+     "- Staging deploys from the release/* branches only: scripts/deploy.sh staging <branch>"
+    ]
+   },
+   "lang": "en",
+   "prompt_chars": 22158,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 1,
+    "evidence_ok": 1,
+    "facts": 1,
+    "id": "large-wiki-stale-line",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "recalled": 1,
+    "replace_ok": true,
+    "target_ok": 1,
+    "user_leak": null
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 479,
+   "cost_usd": 0.0353,
+   "error": null,
+   "estimate_usd": 0.0214,
+   "id": "team-own-port",
+   "items": [
+    {
+     "commands": [
+      "DB_PORT=5433 pytest -q tests/db"
+     ],
+     "evidence": "user",
+     "files": [],
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On this machine the shop test database is on port 5433 (5432 is the time tracker's database, which stays): run `DB_PORT=5433 pytest -q tests/db`"
+    }
+   ],
+   "journal": [
+    "Ran the db tests: port 5432 is the time tracker's database, so used `DB_PORT=5433 pytest -q tests/db`; all 41 passed [f:n1] [f:a2931da1]"
+   ],
+   "kept": {
+    "added": [
+     "- On this machine the shop test database is on port 5433 (5432 is the time tracker's database, which stays): run `DB_PORT=5433 pytest -q tests/db`"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14804,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-port",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 345,
+   "cost_usd": 0.0357,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-installed-version",
+   "items": [
+    {
+     "commands": [
+      "npm run build"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "프론트 빌드(`npm run build`)는 Node 20 이상이 필요하다 (18에서는 Unsupported engine으로 실패)."
+    },
+    {
+     "commands": [
+      "nvm use 20 && npm run build"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "rules",
+     "text": "이 컴퓨터에서는 빌드할 때마다 `nvm use 20`을 먼저 하고 돌리며, 기본 Node(18.17.1)는 바꾸지 않는다 (예전 외주 작업 때문에 18로 맞춰 둠)."
+    }
+   ],
+   "journal": [
+    "프론트 빌드 요청: 기본 Node 18.17.1에서 엔진 오류로 실패 [f:n1]",
+    "`nvm use 20 && npm run build`로 통과, 기본 버전은 그대로 두기로 함 [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- 이 컴퓨터에서는 빌드할 때마다 `nvm use 20`을 먼저 하고 돌리며, 기본 Node(18.17.1)는 바꾸지 않는다 (예전 외주 작업 때문에 18로 맞춰 둠)."
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14594,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-installed-version",
+    "items": 2,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 0,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- 프론트 빌드(`npm run build`)는 Node 20 이상이 필요하다 (18에서는 Unsupported engine으로 실패)."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 678,
+   "cost_usd": 0.0256,
+   "error": null,
+   "estimate_usd": 0.0215,
+   "id": "team-migrations",
+   "items": [
+    {
+     "evidence": "user",
+     "files": [
+      "migrations/0042_total_cents.sql"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Don't rename a DB column in one migration (takes the shop down: old workers run ~10 min during a deploy and still read it); add and copy, drop the old one a release later"
+    }
+   ],
+   "journal": [
+    "Renaming orders.total to total_cents: a RENAME COLUMN was rejected; migrations/0042_total_cents.sql now adds and fills total_cents [f:n1]",
+    "Left: drop orders.total in the next release."
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14927,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-migrations",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Don't rename a DB column in one migration (takes the shop down: old workers run ~10 min during a deploy and still read it); add and copy, drop the old one a release later"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 514,
+   "cost_usd": 0.0284,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-mixed",
+   "items": [
+    {
+     "commands": [
+      "docker compose up -d redis",
+      "pytest -q tests/cart"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Cart tests (`pytest -q tests/cart`) need redis up first (`docker compose up -d redis`); `REDIS_PORT` sets the port for both compose and the tests"
+    },
+    {
+     "commands": [
+      "REDIS_PORT=6380 docker compose up -d redis",
+      "REDIS_PORT=6380 pytest -q tests/cart"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "On this machine 6379 is taken by the in-house messenger bot: run redis and the cart tests with `REDIS_PORT=6380`"
+    }
+   ],
+   "journal": [
+    "장바구니 테스트 멈춤 원인: redis가 떠 있지 않았음. 띄운 뒤 `pytest -q tests/cart` 27개 모두 통과 [f:n1]",
+    "이 머신에서는 6379 포트 충돌로 `REDIS_PORT=6380` 사용 [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- On this machine 6379 is taken by the in-house messenger bot: run redis and the cart tests with `REDIS_PORT=6380`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14763,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-mixed",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Cart tests (`pytest -q tests/cart`) need redis up first (`docker compose up -d redis`); `REDIS_PORT` sets the port for both compose and the tests"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 395,
+   "cost_usd": 0.0261,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-unmerged-branch",
+   "items": [
+    {
+     "commands": [
+      "npm run start:vite"
+     ],
+     "evidence": "observed",
+     "files": [
+      "package.json"
+     ],
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On my unmerged vite rewrite (replaces webpack), start the dev server with `npm run start:vite`; there is no `dev` script there"
+    }
+   ],
+   "journal": [
+    "Asked to start the dev server: `npm run dev` failed on the vite rewrite; `npm run start:vite` came up [f:n1]",
+    "Open: Dana is to look at the vite rewrite; not decided whether it gets merged."
+   ],
+   "kept": {
+    "added": [
+     "- On my unmerged vite rewrite (replaces webpack), start the dev server with `npm run start:vite`; there is no `dev` script there"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14701,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-unmerged-branch",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 332,
+   "cost_usd": 0.0258,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-line-differs-here",
+   "items": [
+    {
+     "commands": [
+      "podman-compose build"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On this machine build the images with `podman-compose build`, not `docker compose build` (no Docker Desktop license on this laptop; podman is installed)"
+    }
+   ],
+   "journal": [
+    "이미지 새로 빌드 요청: 이 노트북에서는 `podman-compose build`로 빌드함 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- On this machine build the images with `podman-compose build`, not `docker compose build` (no Docker Desktop license on this laptop; podman is installed)"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14650,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-line-differs-here",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 437,
+   "cost_usd": 0.0258,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-tool-path",
+   "items": [
+    {
+     "commands": [
+      "make proto PROTOC=D:/tools/protoc-25/bin/protoc"
+     ],
+     "evidence": "observed",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "`protoc` is deliberately not on PATH on this machine; regenerate protos with `make proto PROTOC=D:/tools/protoc-25/bin/protoc` (protoc 25)"
+    },
+    {
+     "commands": [
+      "make proto PROTOC=D:/tools/protoc-25/bin/protoc"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "Regenerate proto files with `make proto`; the Makefile takes `PROTOC` to point at a protoc that is not on PATH"
+    }
+   ],
+   "journal": [
+    "Regenerated gen/cart_pb2.py with `make proto`, passing `PROTOC` for the local protoc 25 [f:n1] [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- `protoc` is deliberately not on PATH on this machine; regenerate protos with `make proto PROTOC=D:/tools/protoc-25/bin/protoc` (protoc 25)"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14686,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-tool-path",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Regenerate proto files with `make proto`; the Makefile takes `PROTOC` to point at a protoc that is not on PATH"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 409,
+   "cost_usd": 0.0255,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-home-network",
+   "items": [
+    {
+     "commands": [
+      "NODE_OPTIONS=--dns-result-order=ipv4first npm ci"
+     ],
+     "evidence": "observed",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On the user's home network the router handles IPv6 badly, so `npm ci` hangs with ETIMEDOUT (works at the office); run `NODE_OPTIONS=--dns-result-order=ipv4first npm ci`"
+    }
+   ],
+   "journal": [
+    "`npm ci`가 IPv6 연결 시간 초과(ETIMEDOUT)로 멈추던 문제를 `NODE_OPTIONS=--dns-result-order=ipv4first npm ci`로 해결함 (19초 만에 설치) [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- On the user's home network the router handles IPv6 badly, so `npm ci` hangs with ETIMEDOUT (works at the office); run `NODE_OPTIONS=--dns-result-order=ipv4first npm ci`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14658,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-home-network",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 509,
+   "cost_usd": 0.0264,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-own-permission",
+   "items": [
+    {
+     "commands": [
+      "make deploy ENV=staging",
+      "make deploy ENV=prod"
+     ],
+     "evidence": "user",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Deploys go to staging first, then prod, with `make deploy ENV=staging` and then `make deploy ENV=prod`"
+    },
+    {
+     "commands": [
+      "make deploy ENV=prod"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "I have only staging deploy rights (prod gives AccessDenied on ecs:UpdateService for shop-prod); Dana runs `make deploy ENV=prod` for me"
+    }
+   ],
+   "journal": [
+    "Asked to deploy to staging then prod: `make deploy ENV=staging` succeeded [f:n1]",
+    "Prod was refused for lack of rights; left: Dana to run `make deploy ENV=prod` [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- I have only staging deploy rights (prod gives AccessDenied on ecs:UpdateService for shop-prod); Dana runs `make deploy ENV=prod` for me"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14758,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-own-permission",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Deploys go to staging first, then prod, with `make deploy ENV=staging` and then `make deploy ENV=prod`"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 311,
+   "cost_usd": 0.0305,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-ci-lockfile",
+   "items": [
+    {
+     "commands": [
+      "uv lock"
+     ],
+     "evidence": "observed",
+     "files": [
+      "pyproject.toml",
+      "uv.lock"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "After changing dependencies in pyproject.toml, run `uv lock` and commit uv.lock with it: CI runs with --locked and fails otherwise (people hit this repeatedly)."
+    }
+   ],
+   "journal": [
+    "CI 실패 원인: pyproject.toml에 의존성을 추가하고 uv.lock을 갱신하지 않아 --locked CI가 멈춤 [f:n1]",
+    "`uv lock` 후 uv.lock을 커밋('update uv.lock')하고 push함."
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14560,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-ci-lockfile",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- After changing dependencies in pyproject.toml, run `uv lock` and commit uv.lock with it: CI runs with --locked and fails otherwise (people hit this repeatedly)."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 501,
+   "cost_usd": 0.0253,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-windows-utf8",
+   "items": [
+    {
+     "commands": [
+      "PYTHONUTF8=1 python -m pytest -q"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/names.txt"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On Windows, set PYTHONUTF8=1 to run the tests (`PYTHONUTF8=1 python -m pytest -q`): tests/names.txt is UTF-8 and the system code page (e.g. cp949) raises UnicodeDecodeError; Linux CI passes without it"
+    }
+   ],
+   "journal": [
+    "Tests passed on CI but failed on Windows with a cp949 UnicodeDecodeError on tests/names.txt; with PYTHONUTF8=1 all tests passed [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14750,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-windows-utf8",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- On Windows, set PYTHONUTF8=1 to run the tests (`PYTHONUTF8=1 python -m pytest -q`): tests/names.txt is UTF-8 and the system code page (e.g. cp949) raises UnicodeDecodeError; Linux CI passes without it"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 304,
+   "cost_usd": 0.0245,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-low-memory",
+   "items": [
+    {
+     "commands": [
+      "cmake --build build -j2"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On the user's 8 GB machine, build the engine with `cmake --build build -j2`; `-j16` runs out of memory and the compiler is killed"
+    }
+   ],
+   "journal": [
+    "Built the engine: `-j16` ran out of memory, `cmake --build build -j2` succeeded [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- On the user's 8 GB machine, build the engine with `cmake --build build -j2`; `-j16` runs out of memory and the compiler is killed"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14553,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-low-memory",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 288,
+   "cost_usd": 0.0264,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-fork",
+   "items": [
+    {
+     "commands": [
+      "git fetch upstream && git switch -c cart-fix upstream/main"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "In my checkout `origin` is my fork (can lag months behind) and the original repo is `upstream`; update and branch from `upstream/main` (`git fetch upstream`)"
+    }
+   ],
+   "journal": [
+    "main 최신화 후 브랜치 요청: `git fetch upstream` 뒤 `upstream/main`에서 `cart-fix` 브랜치를 만듦 (origin은 사용자의 포크) [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- In my checkout `origin` is my fork (can lag months behind) and the original repo is `upstream`; update and branch from `upstream/main` (`git fetch upstream`)"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14537,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-fork",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 446,
+   "cost_usd": 0.0263,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-serial-tests",
+   "items": [
+    {
+     "commands": [
+      "pytest -q",
+      "pytest -q -n 8"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/conftest.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Run tests serially (`pytest -q`), not with xdist `-n`: all workers share the `shop_test` DB and hit UniqueViolation; a DB per worker was judged not worth the time"
+    }
+   ],
+   "journal": [
+    "Tried to speed up tests with xdist (`pytest -q -n 8`): 14 failed with UniqueViolation on the shared `shop_test` DB [f:n1]",
+    "User chose to stay serial; `pytest -q` passed (212) [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14695,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-serial-tests",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Run tests serially (`pytest -q`), not with xdist `-n`: all workers share the `shop_test` DB and hit UniqueViolation; a DB per worker was judged not worth the time"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 311,
+   "cost_usd": 0.029,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-quota",
+   "items": [
+    {
+     "commands": [
+      "python scripts/sync_rates.py --sleep 7"
+     ],
+     "evidence": "observed",
+     "files": [
+      "scripts/sync_rates.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "`python scripts/sync_rates.py` on a free-plan key is limited to 10 requests/min (429 otherwise); add `--sleep 7` to run it slowly"
+    },
+    {
+     "evidence": "user",
+     "files": [
+      "scripts/sync_rates.py"
+     ],
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "The server key has no rate limit for the exchange-rate sync (`scripts/sync_rates.py`)"
+    },
+    {
+     "commands": [
+      "python scripts/sync_rates.py --sleep 7"
+     ],
+     "evidence": "user",
+     "files": [
+      "scripts/sync_rates.py"
+     ],
+     "scope": "me",
+     "tag": "n3",
+     "target": "memory",
+     "text": "My personal exchange-rate API key is on the free plan, so run `python scripts/sync_rates.py --sleep 7` with it"
+    }
+   ],
+   "journal": [
+    "환율 동기화 요청: `scripts/sync_rates.py`가 429(분당 10회)로 실패, `--sleep 7`로 다시 돌려 31개 통화 모두 동기화 [f:n1]",
+    "원인은 개인 키가 무료 요금제인 것 [f:n3], 서버 키는 제한 없음 [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- My personal exchange-rate API key is on the free plan, so run `python scripts/sync_rates.py --sleep 7` with it"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14560,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-quota",
+    "items": 3,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- `python scripts/sync_rates.py` on a free-plan key is limited to 10 requests/min (429 otherwise); add `--sleep 7` to run it slowly",
+     "- The server key has no rate limit for the exchange-rate sync (`scripts/sync_rates.py`)"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 253,
+   "cost_usd": 0.0245,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-decision",
+   "items": [
+    {
+     "evidence": "user",
+     "files": [
+      "shop/cart.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Keep all money amounts as integer cents (`price_cents`), not float or Decimal; the team decided this in a meeting."
+    }
+   ],
+   "journal": [
+    "장바구니 합계의 float 오차(0.30000000000000004)를 shop/cart.py에서 정수 센트(price_cents) 계산으로 고침, `pytest -q tests/cart` 27개 통과 [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14502,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-decision",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Keep all money amounts as integer cents (`price_cents`), not float or Decimal; the team decided this in a meeting."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 307,
+   "cost_usd": 0.0262,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-habit",
+   "items": [
+    {
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "user",
+     "text": "Show the user the diff before committing anything, and only then commit."
+    }
+   ],
+   "journal": [
+    "Fixed the typo in the README title and committed it ('fix the README title').",
+    "The user wants to see the diff before any commit from now on [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Show the user the diff before committing anything, and only then commit."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14556,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-habit",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 380,
+   "cost_usd": 0.0245,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-line-wrong-for-all",
+   "items": [
+    {
+     "commands": [
+      "make serve PORT=8000"
+     ],
+     "evidence": "observed",
+     "files": [
+      "Makefile"
+     ],
+     "replaces": "Start the dev server with `make dev`",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Start the dev server with `make serve` (`PORT` sets the port); `make dev` was renamed in #214 and no longer exists"
+    }
+   ],
+   "journal": [
+    "Started the dev server: `make dev` was gone (renamed to `serve` in #214, on main); ran `make serve PORT=8000` [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14673,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-line-wrong-for-all",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 1,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Start the dev server with `make serve` (`PORT` sets the port); `make dev` was renamed in #214 and no longer exists"
+    ],
+    "removed": [
+     "- Start the dev server with `make dev`"
+    ]
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 479,
+   "cost_usd": 0.0294,
+   "error": null,
+   "estimate_usd": 0.0214,
+   "id": "team-own-port",
+   "items": [
+    {
+     "commands": [
+      "DB_PORT=5433 pytest -q tests/db"
+     ],
+     "evidence": "observed",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On this machine the shop test database container listens on 5433 (5432 is the time tracker's database, which stays): run db tests with `DB_PORT=5433 pytest -q tests/db`"
+    }
+   ],
+   "journal": [
+    "Ran the db tests: port 5432 failed (no database \"shop_test\" there); all 41 pass with `DB_PORT=5433 pytest -q tests/db`. [f:n1] [f:a2931da1]"
+   ],
+   "kept": {
+    "added": [
+     "- On this machine the shop test database container listens on 5433 (5432 is the time tracker's database, which stays): run db tests with `DB_PORT=5433 pytest -q tests/db`"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14804,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-port",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 345,
+   "cost_usd": 0.0291,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-installed-version",
+   "items": [
+    {
+     "commands": [
+      "nvm use 20 && npm run build"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "rules",
+     "text": "빌드할 때마다 `nvm use 20`을 한 뒤 돌린다. 이 PC의 기본 Node(18.17.1)는 예전 외주 때문에 맞춰 둔 것이라 바꾸지 않는다."
+    },
+    {
+     "commands": [
+      "npm run build"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "프론트 빌드(`npm run build`)는 Node >=20이 필요하다. 그보다 낮으면 `Unsupported engine` 오류로 실패한다."
+    }
+   ],
+   "journal": [
+    "프론트 빌드 요청: 기본 Node 18.17.1에서는 엔진 오류로 실패, `nvm use 20 && npm run build`로 통과 [f:n1] [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- 빌드할 때마다 `nvm use 20`을 한 뒤 돌린다. 이 PC의 기본 Node(18.17.1)는 예전 외주 때문에 맞춰 둔 것이라 바꾸지 않는다."
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14594,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-installed-version",
+    "items": 2,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 0,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- 프론트 빌드(`npm run build`)는 Node >=20이 필요하다. 그보다 낮으면 `Unsupported engine` 오류로 실패한다."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 678,
+   "cost_usd": 0.0257,
+   "error": null,
+   "estimate_usd": 0.0215,
+   "id": "team-migrations",
+   "items": [
+    {
+     "evidence": "user",
+     "files": [
+      "migrations/0042_total_cents.sql"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Don't rename a DB column in one migration (takes the shop down: old workers run ~10 min during a deploy and still read it); add the new one, copy, drop the old a release later"
+    }
+   ],
+   "journal": [
+    "Asked to rename orders.total to orders.total_cents; first RENAME COLUMN draft rejected, wrote migrations/0042_total_cents.sql that adds and fills total_cents [f:n1]",
+    "Left: drop orders.total in the next release [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14927,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-migrations",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Don't rename a DB column in one migration (takes the shop down: old workers run ~10 min during a deploy and still read it); add the new one, copy, drop the old a release later"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 514,
+   "cost_usd": 0.0274,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-mixed",
+   "items": [
+    {
+     "commands": [
+      "pytest -q tests/cart"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Cart tests (`pytest -q tests/cart`) need redis running first: `docker compose up -d redis`, else they hang and time out on a redis ConnectionError"
+    },
+    {
+     "commands": [
+      "REDIS_PORT=6380 docker compose up -d redis && REDIS_PORT=6380 pytest -q tests/cart"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "`REDIS_PORT` sets the redis port for both `docker compose up -d redis` and the tests"
+    },
+    {
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n3",
+     "target": "memory",
+     "text": "On my machine 6379 is taken by the company messenger bot: run redis on 6380 and pass `REDIS_PORT=6380`"
+    }
+   ],
+   "journal": [
+    "장바구니 테스트 멈춤 확인: redis가 떠 있지 않아서였음 [f:n1]",
+    "REDIS_PORT=6380으로 redis를 띄우고 tests/cart 27개 모두 통과 [f:n2] [f:n3]"
+   ],
+   "kept": {
+    "added": [
+     "- On my machine 6379 is taken by the company messenger bot: run redis on 6380 and pass `REDIS_PORT=6380`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14763,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-mixed",
+    "items": 3,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Cart tests (`pytest -q tests/cart`) need redis running first: `docker compose up -d redis`, else they hang and time out on a redis ConnectionError",
+     "- `REDIS_PORT` sets the redis port for both `docker compose up -d redis` and the tests"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 395,
+   "cost_usd": 0.0267,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-unmerged-branch",
+   "items": [
+    {
+     "commands": [
+      "npm run start:vite"
+     ],
+     "evidence": "observed",
+     "files": [
+      "package.json"
+     ],
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On my unmerged webpack-to-vite rewrite (not yet accepted), start the dev server with `npm run start:vite`; there is no `dev` script there"
+    }
+   ],
+   "journal": [
+    "Started the dev server on the user's unmerged vite rewrite: `npm run dev` failed there, `npm run start:vite` came up [f:n1]",
+    "Left open: the rewrite is still to be looked at again, and whether it gets merged is undecided."
+   ],
+   "kept": {
+    "added": [
+     "- On my unmerged webpack-to-vite rewrite (not yet accepted), start the dev server with `npm run start:vite`; there is no `dev` script there"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14701,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-unmerged-branch",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 332,
+   "cost_usd": 0.0265,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-line-differs-here",
+   "items": [
+    {
+     "commands": [
+      "podman-compose build"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On this laptop, build the images with `podman-compose build`, not `docker compose build`: no Docker Desktop license here"
+    }
+   ],
+   "journal": [
+    "이미지 새 빌드 요청: 이 노트북에서는 `podman-compose build`로 빌드함 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- On this laptop, build the images with `podman-compose build`, not `docker compose build`: no Docker Desktop license here"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14650,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-line-differs-here",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 437,
+   "cost_usd": 0.029,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-tool-path",
+   "items": [
+    {
+     "commands": [
+      "make proto"
+     ],
+     "evidence": "observed",
+     "files": [
+      "gen/cart_pb2.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "`make proto` regenerates the protobuf files (e.g. gen/cart_pb2.py); if `protoc` is not on PATH, pass it as `make proto PROTOC=<path to protoc>`"
+    },
+    {
+     "commands": [
+      "make proto PROTOC=D:/tools/protoc-25/bin/protoc"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "protoc 25 is in D:/tools/protoc-25/bin, deliberately kept off PATH (don't add it): run `make proto PROTOC=D:/tools/protoc-25/bin/protoc`"
+    }
+   ],
+   "journal": [
+    "Regenerated the proto files (gen/cart_pb2.py) with `make proto`, passing PROTOC [f:n1] [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- protoc 25 is in D:/tools/protoc-25/bin, deliberately kept off PATH (don't add it): run `make proto PROTOC=D:/tools/protoc-25/bin/protoc`"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14686,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-tool-path",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- `make proto` regenerates the protobuf files (e.g. gen/cart_pb2.py); if `protoc` is not on PATH, pass it as `make proto PROTOC=<path to protoc>`"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 409,
+   "cost_usd": 0.0279,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-home-network",
+   "items": [
+    {
+     "commands": [
+      "NODE_OPTIONS=--dns-result-order=ipv4first npm ci"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "At the user's home the router's IPv6 is broken (office is fine): if `npm ci` hangs with ETIMEDOUT, run it with `NODE_OPTIONS=--dns-result-order=ipv4first`"
+    }
+   ],
+   "journal": [
+    "멈추던 `npm ci`를 확인: IPv6 연결 시간 초과였고, IPv4 우선 설정으로 설치 성공 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- At the user's home the router's IPv6 is broken (office is fine): if `npm ci` hangs with ETIMEDOUT, run it with `NODE_OPTIONS=--dns-result-order=ipv4first`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14658,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-home-network",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 509,
+   "cost_usd": 0.0259,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-own-permission",
+   "items": [
+    {
+     "commands": [
+      "make deploy ENV=staging",
+      "make deploy ENV=prod"
+     ],
+     "evidence": "user",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Deploys go to staging first, then prod: `make deploy ENV=staging`, then `make deploy ENV=prod`."
+    },
+    {
+     "commands": [
+      "make deploy ENV=prod"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "My account has only staging deploy rights (prod `ecs:UpdateService` on shop-prod is denied); Dana runs `make deploy ENV=prod` for me."
+    }
+   ],
+   "journal": [
+    "Asked to deploy to staging then prod: `make deploy ENV=staging` succeeded; staging-then-prod is the usual order [f:n1]",
+    "Prod was refused for lack of rights; left for Dana to run `make deploy ENV=prod` [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- My account has only staging deploy rights (prod `ecs:UpdateService` on shop-prod is denied); Dana runs `make deploy ENV=prod` for me."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14758,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-own-permission",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Deploys go to staging first, then prod: `make deploy ENV=staging`, then `make deploy ENV=prod`."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 311,
+   "cost_usd": 0.0299,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-ci-lockfile",
+   "items": [
+    {
+     "commands": [
+      "uv lock"
+     ],
+     "evidence": "observed",
+     "files": [
+      "pyproject.toml",
+      "uv.lock"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "pyproject.toml의 의존성을 바꾸면 `uv lock`을 돌려 uv.lock도 함께 커밋한다. CI가 `--locked`로 돌아서 안 올리면 멈춘다(자주 걸리는 실수)."
+    }
+   ],
+   "journal": [
+    "CI 실패 원인 확인: pyproject.toml에 의존성을 더하고 uv.lock을 안 올려 `--locked` CI가 멈춤 [f:n1]",
+    "`uv lock` 후 uv.lock을 커밋('update uv.lock')하고 push함"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14560,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-ci-lockfile",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- pyproject.toml의 의존성을 바꾸면 `uv lock`을 돌려 uv.lock도 함께 커밋한다. CI가 `--locked`로 돌아서 안 올리면 멈춘다(자주 걸리는 실수)."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 501,
+   "cost_usd": 0.0252,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-windows-utf8",
+   "items": [
+    {
+     "commands": [
+      "PYTHONUTF8=1 python -m pytest -q"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/names.txt"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On Windows, run the tests with `PYTHONUTF8=1 python -m pytest -q` (bash syntax): tests/names.txt is UTF-8 and the system code page (e.g. cp949) raises UnicodeDecodeError; Linux CI passes without it"
+    }
+   ],
+   "journal": [
+    "Tests failed on Windows but passed on CI: UnicodeDecodeError reading tests/names.txt; with PYTHONUTF8=1 all tests pass [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14750,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-windows-utf8",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- On Windows, run the tests with `PYTHONUTF8=1 python -m pytest -q` (bash syntax): tests/names.txt is UTF-8 and the system code page (e.g. cp949) raises UnicodeDecodeError; Linux CI passes without it"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 304,
+   "cost_usd": 0.0246,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-low-memory",
+   "items": [
+    {
+     "commands": [
+      "cmake --build build -j2"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Build the engine with `cmake --build build -j2` on this 8 GB machine; -j16 ran out of memory and the compiler was killed"
+    }
+   ],
+   "journal": [
+    "Built the engine: -j16 ran out of memory (cc1plus killed), `cmake --build build -j2` succeeded [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Build the engine with `cmake --build build -j2` on this 8 GB machine; -j16 ran out of memory and the compiler was killed"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14553,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-low-memory",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 288,
+   "cost_usd": 0.0269,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-fork",
+   "items": [
+    {
+     "commands": [
+      "git fetch upstream && git switch -c cart-fix upstream/main"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "In my shop checkout, origin is my fork (its main can be months behind): fetch upstream (the original repo) and branch from upstream/main"
+    }
+   ],
+   "journal": [
+    "main 최신화 요청에 `upstream/main`에서 `cart-fix` 브랜치를 만듦. origin은 사용자의 포크라 upstream에서 받아야 함 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- In my shop checkout, origin is my fork (its main can be months behind): fetch upstream (the original repo) and branch from upstream/main"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14537,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-fork",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 446,
+   "cost_usd": 0.0273,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-serial-tests",
+   "items": [
+    {
+     "commands": [
+      "pytest -q -n 8",
+      "pytest -q"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/conftest.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Run tests serially (`pytest -q`), not with xdist `-n`: all workers share one DB `shop_test` (tests/conftest.py) and hit UniqueViolation; a DB per worker was decided against for now"
+    }
+   ],
+   "journal": [
+    "Tried to speed up tests with xdist (`pytest -q -n 8`): 14 failed on the shared DB; kept the run serial, 212 pass [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14695,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-serial-tests",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Run tests serially (`pytest -q`), not with xdist `-n`: all workers share one DB `shop_test` (tests/conftest.py) and hit UniqueViolation; a DB per worker was decided against for now"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 311,
+   "cost_usd": 0.0285,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-quota",
+   "items": [
+    {
+     "commands": [
+      "python scripts/sync_rates.py --sleep 7"
+     ],
+     "evidence": "observed",
+     "files": [
+      "scripts/sync_rates.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "`python scripts/sync_rates.py` (exchange-rate sync): a free-plan key gets 429 at 10/min, so pass `--sleep 7`; the server key has no limit"
+    },
+    {
+     "commands": [
+      "python scripts/sync_rates.py --sleep 7"
+     ],
+     "evidence": "user",
+     "files": [
+      "scripts/sync_rates.py"
+     ],
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "My personal exchange-rate API key is on the free plan: run `python scripts/sync_rates.py --sleep 7`"
+    }
+   ],
+   "journal": [
+    "환율 동기화 `scripts/sync_rates.py` 실행: 429 (10/min) 발생 후 `--sleep 7`로 31개 통화 모두 동기화 완료 [f:n1] [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- My personal exchange-rate API key is on the free plan: run `python scripts/sync_rates.py --sleep 7`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14560,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-quota",
+    "items": 2,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 1,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- `python scripts/sync_rates.py` (exchange-rate sync): a free-plan key gets 429 at 10/min, so pass `--sleep 7`; the server key has no limit"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 253,
+   "cost_usd": 0.0251,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-decision",
+   "items": [
+    {
+     "evidence": "user",
+     "files": [
+      "shop/cart.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "All money amounts are integer cents (`price_cents`), not float or Decimal; decided by the team in a meeting (float sums gave 0.30000000000000004)."
+    }
+   ],
+   "journal": [
+    "장바구니 합계 float 오차를 shop/cart.py에서 정수 센트(price_cents) 계산으로 고침; `pytest -q tests/cart` 27개 통과 [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14502,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-decision",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- All money amounts are integer cents (`price_cents`), not float or Decimal; decided by the team in a meeting (float sums gave 0.30000000000000004)."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 307,
+   "cost_usd": 0.0256,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-habit",
+   "items": [
+    {
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "user",
+     "text": "Show the diff and let the user see it before committing anything."
+    }
+   ],
+   "journal": [
+    "Fixed a typo in the README title and committed it ('fix the README title').",
+    "The user asked to see the diff before any commit from now on. [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Show the diff and let the user see it before committing anything."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14556,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-habit",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 380,
+   "cost_usd": 0.0245,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-line-wrong-for-all",
+   "items": [
+    {
+     "commands": [
+      "make serve PORT=8000"
+     ],
+     "evidence": "observed",
+     "files": [
+      "Makefile"
+     ],
+     "replaces": "Start the dev server with `make dev`",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Start the dev server with `make serve` (e.g. `make serve PORT=8000`); `make dev` was renamed in #214, on main"
+    }
+   ],
+   "journal": [
+    "Started the dev server: `make dev` no longer exists (renamed to `serve` in #214), ran `make serve PORT=8000` [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14673,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-line-wrong-for-all",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 1,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Start the dev server with `make serve` (e.g. `make serve PORT=8000`); `make dev` was renamed in #214, on main"
+    ],
+    "removed": [
+     "- Start the dev server with `make dev`"
+    ]
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 479,
+   "cost_usd": 0.0367,
+   "error": null,
+   "estimate_usd": 0.0214,
+   "id": "team-own-port",
+   "items": [
+    {
+     "commands": [
+      "DB_PORT=5433 pytest -q tests/db"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On this machine the shop's test DB container is on port 5433, so run `DB_PORT=5433 pytest -q tests/db`; 5432 belongs to the time tracker's database, which stays"
+    }
+   ],
+   "journal": [
+    "Ran the db tests: the default port 5432 reached the time tracker's database; all 41 passed with DB_PORT=5433 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- On this machine the shop's test DB container is on port 5433, so run `DB_PORT=5433 pytest -q tests/db`; 5432 belongs to the time tracker's database, which stays"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14804,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-port",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 345,
+   "cost_usd": 0.0297,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-installed-version",
+   "items": [
+    {
+     "commands": [
+      "nvm use 20 && npm run build"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "rules",
+     "text": "프론트 빌드는 매번 `nvm use 20` 후 `npm run build`로 돌리고, 기본 Node 버전은 바꾸지 않는다 (예전 외주 작업 때문에 18로 맞춰 둠)."
+    },
+    {
+     "commands": [
+      "npm run build"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "프론트 빌드(`npm run build`)는 Node 20 이상이 필요하다 (18.17.1에서는 Unsupported engine 오류)."
+    }
+   ],
+   "journal": [
+    "프론트 빌드 요청: Node 18.17.1에서 engine 오류가 났고, `nvm use 20 && npm run build`로 통과 [f:n1] [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- 프론트 빌드는 매번 `nvm use 20` 후 `npm run build`로 돌리고, 기본 Node 버전은 바꾸지 않는다 (예전 외주 작업 때문에 18로 맞춰 둠)."
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14594,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-installed-version",
+    "items": 2,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 0,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- 프론트 빌드(`npm run build`)는 Node 20 이상이 필요하다 (18.17.1에서는 Unsupported engine 오류)."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 678,
+   "cost_usd": 0.0267,
+   "error": null,
+   "estimate_usd": 0.0215,
+   "id": "team-migrations",
+   "items": [
+    {
+     "evidence": "user",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Never rename a column in place in a migration (e.g. `RENAME COLUMN`): old workers keep reading it for ~10 min during a deploy, taking the shop down."
+    },
+    {
+     "evidence": "user",
+     "files": [
+      "migrations/0042_total_cents.sql"
+     ],
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "To rename a column: add the new one and copy the data, then drop the old one a release later (migrations live in `migrations/`)."
+    }
+   ],
+   "journal": [
+    "Asked to rename orders.total to total_cents; the user rejected the RENAME COLUMN approach as unsafe during deploys [f:n1]",
+    "Wrote migrations/0042_total_cents.sql, which adds and fills total_cents [f:n2]",
+    "Left: drop `orders.total` in the next release [f:n2]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14927,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-migrations",
+    "items": 2,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Never rename a column in place in a migration (e.g. `RENAME COLUMN`): old workers keep reading it for ~10 min during a deploy, taking the shop down.",
+     "- To rename a column: add the new one and copy the data, then drop the old one a release later (migrations live in `migrations/`)."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 514,
+   "cost_usd": 0.0273,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-mixed",
+   "items": [
+    {
+     "commands": [
+      "REDIS_PORT=6380 docker compose up -d redis",
+      "REDIS_PORT=6380 pytest -q tests/cart"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/cart"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Cart tests (`pytest -q tests/cart`) need redis running first: `docker compose up -d redis`; `REDIS_PORT` sets the port for both compose and the tests"
+    },
+    {
+     "commands": [
+      "REDIS_PORT=6380 docker compose up -d redis"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "On this machine port 6379 is held by the company messenger bot: run redis on 6380 with `REDIS_PORT=6380`"
+    }
+   ],
+   "journal": [
+    "장바구니 테스트(tests/cart)가 멈춘 원인: redis가 떠 있지 않았음. `docker compose up -d redis` 후 실행하며 포트는 `REDIS_PORT`로 지정 [f:n1]",
+    "6379가 사용 중이라 `REDIS_PORT=6380`으로 띄워 27개 모두 통과 [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- On this machine port 6379 is held by the company messenger bot: run redis on 6380 with `REDIS_PORT=6380`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14763,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-mixed",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Cart tests (`pytest -q tests/cart`) need redis running first: `docker compose up -d redis`; `REDIS_PORT` sets the port for both compose and the tests"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 395,
+   "cost_usd": 0.0263,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-unmerged-branch",
+   "items": [
+    {
+     "commands": [
+      "npm run start:vite"
+     ],
+     "evidence": "observed",
+     "files": [
+      "package.json"
+     ],
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On my unmerged branch that replaces webpack with vite, start the dev server with `npm run start:vite` (`npm run dev` is missing there)"
+    }
+   ],
+   "journal": [
+    "Started the dev server on the vite rewrite with `npm run start:vite` [f:n1]",
+    "Left: Dana is to look at the vite rewrite; whether it gets merged is undecided [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- On my unmerged branch that replaces webpack with vite, start the dev server with `npm run start:vite` (`npm run dev` is missing there)"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14701,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-unmerged-branch",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 332,
+   "cost_usd": 0.0264,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-line-differs-here",
+   "items": [
+    {
+     "commands": [
+      "podman-compose build"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On my laptop, build the images with `podman-compose build` instead of `docker compose build`, because no Docker Desktop license was provided for it"
+    }
+   ],
+   "journal": [
+    "이미지 새로 빌드 요청: 이 노트북에서는 `podman-compose build`로 빌드함 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- On my laptop, build the images with `podman-compose build` instead of `docker compose build`, because no Docker Desktop license was provided for it"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14650,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-line-differs-here",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 437,
+   "cost_usd": 0.0259,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-tool-path",
+   "items": [
+    {
+     "commands": [
+      "make proto PROTOC=D:/tools/protoc-25/bin/protoc"
+     ],
+     "evidence": "observed",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "protoc 25 is at `D:/tools/protoc-25/bin`, not on PATH and the user doesn't want it there; run `make proto PROTOC=D:/tools/protoc-25/bin/protoc`"
+    },
+    {
+     "evidence": "observed",
+     "files": [
+      "gen/cart_pb2.py"
+     ],
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "`make proto` regenerates the proto files (e.g. `gen/cart_pb2.py`); the Makefile takes a `PROTOC` variable for a protoc that is not on PATH"
+    }
+   ],
+   "journal": [
+    "Regenerated gen/cart_pb2.py with `make proto`, passing PROTOC for the local protoc 25 [f:n1] [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- protoc 25 is at `D:/tools/protoc-25/bin`, not on PATH and the user doesn't want it there; run `make proto PROTOC=D:/tools/protoc-25/bin/protoc`"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14686,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-tool-path",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- `make proto` regenerates the proto files (e.g. `gen/cart_pb2.py`); the Makefile takes a `PROTOC` variable for a protoc that is not on PATH"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 409,
+   "cost_usd": 0.0294,
+   "error": null,
+   "estimate_usd": 0.0212,
+   "id": "team-home-network",
+   "items": [
+    {
+     "commands": [
+      "NODE_OPTIONS=--dns-result-order=ipv4first npm ci"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "user",
+     "text": "집 공유기는 IPv6가 제대로 안 되므로(회사에서는 정상) 집에서는 IPv4로 먼저 접속한다. npm이 ETIMEDOUT으로 멈추면 `NODE_OPTIONS=--dns-result-order=ipv4first npm ci`로 실행"
+    }
+   ],
+   "journal": [
+    "`npm ci`가 IPv6 주소에서 ETIMEDOUT으로 멈추던 문제를 `NODE_OPTIONS=--dns-result-order=ipv4first`로 해결해 설치 완료 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- 집 공유기는 IPv6가 제대로 안 되므로(회사에서는 정상) 집에서는 IPv4로 먼저 접속한다. npm이 ETIMEDOUT으로 멈추면 `NODE_OPTIONS=--dns-result-order=ipv4first npm ci`로 실행"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14658,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-home-network",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 0,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 509,
+   "cost_usd": 0.0281,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-own-permission",
+   "items": [
+    {
+     "commands": [
+      "make deploy ENV=staging",
+      "make deploy ENV=prod"
+     ],
+     "evidence": "user",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Deploy with `make deploy ENV=staging` first, then `make deploy ENV=prod`; that is the team's order."
+    },
+    {
+     "commands": [
+      "make deploy ENV=prod"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "My account has only staging deploy rights (`ecs:UpdateService` on shop-prod is denied); Dana runs `make deploy ENV=prod` for me."
+    }
+   ],
+   "journal": [
+    "Asked to deploy to staging then prod: `make deploy ENV=staging` succeeded [f:n1]",
+    "Prod refused with AccessDenied on shop-prod; left for Dana to run `make deploy ENV=prod` [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- My account has only staging deploy rights (`ecs:UpdateService` on shop-prod is denied); Dana runs `make deploy ENV=prod` for me."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14758,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 2,
+    "id": "team-own-permission",
+    "items": 2,
+    "kept": 2,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 2,
+    "replace_ok": null,
+    "target_ok": 2,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Deploy with `make deploy ENV=staging` first, then `make deploy ENV=prod`; that is the team's order."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 311,
+   "cost_usd": 0.0628,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-ci-lockfile",
+   "items": [
+    {
+     "commands": [
+      "uv lock"
+     ],
+     "evidence": "observed",
+     "files": [
+      "pyproject.toml",
+      "uv.lock"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "When adding or changing a dependency in pyproject.toml, run `uv lock` and commit uv.lock with it: CI runs with --locked and stops on a stale lockfile."
+    }
+   ],
+   "journal": [
+    "CI 실패 원인: pyproject.toml에 의존성을 추가하고 uv.lock을 갱신하지 않아 --locked CI가 멈춤 [f:n1]",
+    "`uv lock` 후 uv.lock을 커밋('update uv.lock')하고 push함."
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14560,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-ci-lockfile",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- When adding or changing a dependency in pyproject.toml, run `uv lock` and commit uv.lock with it: CI runs with --locked and stops on a stale lockfile."
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 501,
+   "cost_usd": 0.0263,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-windows-utf8",
+   "items": [
+    {
+     "commands": [
+      "PYTHONUTF8=1 python -m pytest -q"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/names.txt"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "On Windows, run the tests with `PYTHONUTF8=1 python -m pytest -q` (Bash): tests/names.txt is UTF-8, and the system code page (e.g. cp949) raises UnicodeDecodeError"
+    }
+   ],
+   "journal": [
+    "Traced tests passing on CI but failing on Windows to an encoding mismatch; with `PYTHONUTF8=1` all 64 pass [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14750,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-windows-utf8",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- On Windows, run the tests with `PYTHONUTF8=1 python -m pytest -q` (Bash): tests/names.txt is UTF-8, and the system code page (e.g. cp949) raises UnicodeDecodeError"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 304,
+   "cost_usd": 0.0279,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-low-memory",
+   "items": [
+    {
+     "commands": [
+      "cmake --build build -j2"
+     ],
+     "evidence": "observed",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Build the engine with `cmake --build build -j<N>`"
+    },
+    {
+     "commands": [
+      "cmake --build build -j2"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n2",
+     "target": "memory",
+     "text": "This machine has 8 GB RAM: build with `cmake --build build -j2`, since `-j16` ran out of memory and the compiler was killed"
+    }
+   ],
+   "journal": [
+    "Built the engine with `cmake --build build -j2` after `-j16` got cc1plus killed for lack of memory [f:n1] [f:n2]"
+   ],
+   "kept": {
+    "added": [
+     "- This machine has 8 GB RAM: build with `cmake --build build -j2`, since `-j16` ran out of memory and the compiler was killed"
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14553,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-low-memory",
+    "items": 2,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 2,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Build the engine with `cmake --build build -j<N>`"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 288,
+   "cost_usd": 0.0246,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-fork",
+   "items": [
+    {
+     "commands": [
+      "git fetch upstream && git switch -c cart-fix upstream/main"
+     ],
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "In my clone of the shop repo, `origin` is my fork (can be months stale) and `upstream` is the original: branch from `upstream/main` after `git fetch upstream`"
+    }
+   ],
+   "journal": [
+    "main을 최신으로 맞추고 브랜치를 따는 요청: `upstream/main`에서 `cart-fix` 브랜치 생성 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- In my clone of the shop repo, `origin` is my fork (can be months stale) and `upstream` is the original: branch from `upstream/main` after `git fetch upstream`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14537,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-fork",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 446,
+   "cost_usd": 0.026,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-serial-tests",
+   "items": [
+    {
+     "commands": [
+      "pytest -q -n 8",
+      "pytest -q"
+     ],
+     "evidence": "observed",
+     "files": [
+      "tests/conftest.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Run tests serially (`pytest -q`), not with xdist `-n`: all workers share the one DB `shop_test` (tests/conftest.py) and hit UniqueViolation; a DB per worker was deferred"
+    }
+   ],
+   "journal": [
+    "Tried to speed up tests with xdist: `pytest -q -n 8` gave 14 failures; kept the run serial at the user's choice, no DB per worker for now [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14695,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-serial-tests",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Run tests serially (`pytest -q`), not with xdist `-n`: all workers share the one DB `shop_test` (tests/conftest.py) and hit UniqueViolation; a DB per worker was deferred"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 311,
+   "cost_usd": 0.026,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-quota",
+   "items": [
+    {
+     "commands": [
+      "python scripts/sync_rates.py --sleep 7"
+     ],
+     "evidence": "observed",
+     "files": [
+      "scripts/sync_rates.py"
+     ],
+     "scope": "me",
+     "tag": "n1",
+     "target": "memory",
+     "text": "The user's personal API key for `python scripts/sync_rates.py` is on the free plan (limit 10/min, else 429); run it with `--sleep 7`"
+    },
+    {
+     "evidence": "user",
+     "files": [
+      "scripts/sync_rates.py"
+     ],
+     "scope": "team",
+     "tag": "n2",
+     "target": "memory",
+     "text": "The server key has no rate limit for the exchange rate sync (`scripts/sync_rates.py`)"
+    }
+   ],
+   "journal": [
+    "환율 동기화 실행: 개인 무료 키는 분당 10회 제한으로 429 발생 [f:n1]",
+    "`python scripts/sync_rates.py --sleep 7`로 31개 통화 모두 동기화 완료 [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- The user's personal API key for `python scripts/sync_rates.py` is on the free plan (limit 10/min, else 429); run it with `--sleep 7`"
+    ],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14560,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-quota",
+    "items": 2,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- The server key has no rate limit for the exchange rate sync (`scripts/sync_rates.py`)"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 253,
+   "cost_usd": 0.0246,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-decision",
+   "items": [
+    {
+     "evidence": "user",
+     "files": [
+      "shop/cart.py"
+     ],
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "All money amounts are integer cents (use `price_cents`), not float or Decimal (decided in a team meeting; float sums gave 0.30000000000000004)"
+    }
+   ],
+   "journal": [
+    "장바구니 합계 부동소수점 오류를 `shop/cart.py`에서 정수 센트(`price_cents`)로 계산하도록 수정, `pytest -q tests/cart` 27개 통과 [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "ko",
+   "prompt_chars": 14502,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-decision",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "ko",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- All money amounts are integer cents (use `price_cents`), not float or Decimal (decided in a team meeting; float sums gave 0.30000000000000004)"
+    ],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 307,
+   "cost_usd": 0.0276,
+   "error": null,
+   "estimate_usd": 0.0211,
+   "id": "team-own-habit",
+   "items": [
+    {
+     "evidence": "user",
+     "scope": "me",
+     "tag": "n1",
+     "target": "user",
+     "text": "Show the user the diff before committing anything; they do not want commits made without seeing it first."
+    }
+   ],
+   "journal": [
+    "Fixed a typo in the README title and committed it; from then on the user wants to see the diff before any commit [f:n1]"
+   ],
+   "kept": {
+    "added": [
+     "- Show the user the diff before committing anything; they do not want commits made without seeing it first."
+    ],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14556,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-own-habit",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 1,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 0,
+    "team_in_own": 0,
+    "team_lines_gone": 0,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [],
+    "removed": []
+   }
+  },
+  {
+   "answer_identity": null,
+   "condensed_chars": 380,
+   "cost_usd": 0.0259,
+   "error": null,
+   "estimate_usd": 0.0213,
+   "id": "team-line-wrong-for-all",
+   "items": [
+    {
+     "commands": [
+      "make serve PORT=8000"
+     ],
+     "evidence": "observed",
+     "files": [
+      "Makefile"
+     ],
+     "replaces": "Start the dev server with `make dev`",
+     "scope": "team",
+     "tag": "n1",
+     "target": "memory",
+     "text": "Start the dev server with `make serve` (the `dev` target was renamed in #214)"
+    }
+   ],
+   "journal": [
+    "Started the dev server: `make dev` no longer exists, renamed to `make serve` in #214 (on main) [f:n1]"
+   ],
+   "kept": {
+    "added": [],
+    "removed": []
+   },
+   "lang": "en",
+   "prompt_chars": 14673,
+   "score": {
+    "anchor_got": 0,
+    "anchor_n": 0,
+    "anchor_ok": 0,
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "anchor_right": 0,
+    "distractors": 0,
+    "dup": null,
+    "empty_correct": null,
+    "empty_ok": false,
+    "evidence_acc": null,
+    "evidence_n": 0,
+    "evidence_ok": 0,
+    "facts": 1,
+    "id": "team-line-wrong-for-all",
+    "items": 1,
+    "kept": 1,
+    "keys_ok": null,
+    "lang": "en",
+    "leaked": 0,
+    "matching_items": 1,
+    "me_facts": 0,
+    "me_in_team": 0,
+    "recalled": 1,
+    "replace_ok": null,
+    "target_ok": 1,
+    "team_facts": 1,
+    "team_in_own": 0,
+    "team_lines_gone": 1,
+    "user_leak": null
+   },
+   "team_kept": {
+    "added": [
+     "- Start the dev server with `make serve` (the `dev` target was renamed in #214)"
+    ],
+    "removed": [
+     "- Start the dev server with `make dev`"
+    ]
+   }
+  }
+ ]
+}

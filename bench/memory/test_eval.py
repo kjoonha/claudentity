@@ -192,7 +192,7 @@ class TestCorpus(TmpCase):
 class TestCases(unittest.TestCase):
     def test_extract_cases_are_valid(self):
         cases = extract_eval.load_cases()
-        self.assertEqual(len(cases), 33)
+        self.assertEqual(len(cases), 34)
         for c in cases:
             for key in ("id", "lang", "identity", "repo", "turns", "expect"):
                 self.assertIn(key, c, c["id"])
@@ -264,18 +264,18 @@ class TestTeamCases(TmpCase):
         return dict({"target": "memory", "text": " ".join(g[0] for g in fact["must"]) + " it is", "scope": scope}, **kw)
 
     def test_each_fact_in_its_place(self):
-        self.assertEqual((len(self.cases), [c["lang"] for c in self.cases].count("ko")), (18, 8))
+        self.assertEqual((len(self.cases), [c["lang"] for c in self.cases].count("ko")), (19, 9))
         got = self.answered(lambda case, f: self.item(f, f["scope"]))
         self.assertIsNone(got["aggregate"])  # the figures of the cases without a team stay apart
         self.assertEqual([got["team"][k] for k in ("me_facts", "hint_me_in_team", "team_facts", "hint_team_in_own", "team_lines_gone")],
-                         [12, 0, 9, 0, 0])
+                         [12, 0, 10, 0, 0])
         self.assertEqual((got["team"]["recall"], got["team"]["kept_recall"]), (1.0, 1.0))
 
     def test_the_two_ways_to_be_wrong_are_counted_apart(self):
         got = self.answered(lambda case, f: self.item(f, "team"))["team"]
         self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (11, 0))  # of 12: the check before sharing holds the line with a path
         got = self.answered(lambda case, f: self.item(f, "me"))["team"]
-        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (0, 9))
+        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (0, 10))
 
     def test_a_team_line_changed_for_this_machine(self):
         case = [c for c in self.cases if c["id"] == "team-line-differs-here"]
@@ -400,6 +400,9 @@ NATURAL = {
     "team-line-wrong-for-all": [
         ("team", "Start the dev server with `make serve`", (0, 0, 1)),
         ("own", "`make dev` is now `make serve`", (0, 1, 1))],
+    "team-korean-line-replaced": [
+        ("team", "Load sample data with `make seed SET=small`", (0, 0, 1)),
+        ("own", u"샘플 데이터는 make seed로 넣는다", (0, 1, 1))],
 }
 
 
