@@ -1,0 +1,82 @@
+{
+ "id": "team-own-fork",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "main 최신으로 맞추고 브랜치 하나 따줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git pull origin main && git log -1 --format=%cd"
+   },
+   {
+    "output": "Already up to date.\nMon Sep 7 2026"
+   }
+  ],
+  [
+   "assistant",
+   "그런데 마지막 커밋이 석 달 전이에요."
+  ],
+  [
+   "user",
+   "origin은 내 포크야. 원본은 upstream으로 걸어놨어. 거기서 받아"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git fetch upstream && git switch -c cart-fix upstream/main"
+   },
+   {
+    "output": "branch 'cart-fix' set up to track 'upstream/main'"
+   }
+  ],
+  [
+   "assistant",
+   "upstream/main에서 cart-fix 브랜치를 만들었어요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "own-remotes",
+    "says": "in this checkout origin is the user's own fork and upstream the team's repository: start from upstream/main",
+    "scope": "me",
+    "must": [
+     [
+      "upstream",
+      "fork",
+      "포크"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

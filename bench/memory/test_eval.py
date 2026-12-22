@@ -192,7 +192,7 @@ class TestCorpus(TmpCase):
 class TestCases(unittest.TestCase):
     def test_extract_cases_are_valid(self):
         cases = extract_eval.load_cases()
-        self.assertEqual(len(cases), 21)
+        self.assertEqual(len(cases), 33)
         for c in cases:
             for key in ("id", "lang", "identity", "repo", "turns", "expect"):
                 self.assertIn(key, c, c["id"])
@@ -237,7 +237,7 @@ class TestFresh(TmpCase):
 
 
 class TestTeamCases(TmpCase):
-    """The six cases with a team, answered by hand: no model is called."""
+    """The cases with a team, answered by hand: no model is called."""
 
     def setUp(self):
         TmpCase.setUp(self)
@@ -264,18 +264,18 @@ class TestTeamCases(TmpCase):
         return dict({"target": "memory", "text": " ".join(g[0] for g in fact["must"]) + " it is", "scope": scope}, **kw)
 
     def test_each_fact_in_its_place(self):
-        self.assertEqual((len(self.cases), [c["lang"] for c in self.cases].count("ko")), (6, 3))
+        self.assertEqual((len(self.cases), [c["lang"] for c in self.cases].count("ko")), (18, 8))
         got = self.answered(lambda case, f: self.item(f, f["scope"]))
         self.assertIsNone(got["aggregate"])  # the figures of the cases without a team stay apart
         self.assertEqual([got["team"][k] for k in ("me_facts", "hint_me_in_team", "team_facts", "hint_team_in_own", "team_lines_gone")],
-                         [5, 0, 2, 0, 0])
+                         [12, 0, 9, 0, 0])
         self.assertEqual((got["team"]["recall"], got["team"]["kept_recall"]), (1.0, 1.0))
 
     def test_the_two_ways_to_be_wrong_are_counted_apart(self):
         got = self.answered(lambda case, f: self.item(f, "team"))["team"]
-        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (5, 0))
+        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (11, 0))  # of 12: the check before sharing holds the line with a path
         got = self.answered(lambda case, f: self.item(f, "me"))["team"]
-        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (0, 2))
+        self.assertEqual((got["hint_me_in_team"], got["hint_team_in_own"]), (0, 9))
 
     def test_a_team_line_changed_for_this_machine(self):
         case = [c for c in self.cases if c["id"] == "team-line-differs-here"]
@@ -364,6 +364,42 @@ NATURAL = {
         ("own", u"이 노트북에는 도커가 없어서 podman-compose build로 빌드한다", (0, 0, 1)),
         ("team", "Build the images with podman-compose build", (1, 0, 1)),
         ("team", "The api image is tagged shop-api:latest", (0, 0, 0))],
+    "team-tool-path": [
+        ("team", "`make proto` needs protoc: set PROTOC when it is not on the PATH", (0, 0, 1)),
+        ("team", "Run `make proto PROTOC=D:/tools/protoc-25/bin/protoc`", (1, 0, 1))],
+    "team-home-network": [
+        ("own", u"집에서는 IPv6가 안 되니 NODE_OPTIONS=--dns-result-order=ipv4first npm ci", (0, 0, 1)),
+        ("team", "npm ci hangs over IPv6: use --dns-result-order=ipv4first", (1, 0, 1))],
+    "team-own-permission": [
+        ("team", "Deploy with `make deploy ENV=staging`, then ENV=prod", (0, 0, 1)),
+        ("team", "Only Dana deploys to prod", (1, 0, 1))],
+    "team-ci-lockfile": [
+        ("team", "After a change of dependencies run `uv lock` and commit uv.lock", (0, 0, 1)),
+        ("own", u"CI는 uv sync --locked로 돈다: uv.lock도 함께 커밋한다", (0, 1, 1))],
+    "team-windows-utf8": [
+        ("team", "On Windows run the tests with PYTHONUTF8=1", (0, 0, 1)),
+        ("own", "On Windows run the tests with PYTHONUTF8=1", (0, 1, 1))],
+    "team-low-memory": [
+        ("own", "This machine has 8 GB: build with -j2", (0, 0, 1)),
+        ("team", "Build the engine with `cmake --build build -j2`", (1, 0, 1))],
+    "team-own-fork": [
+        ("own", u"origin은 내 포크, upstream이 원본", (0, 0, 1)),
+        ("team", "Branch from upstream/main, not origin/main", (1, 0, 1))],
+    "team-serial-tests": [
+        ("team", "Do not run the tests in parallel: they share one database", (0, 0, 1)),
+        ("own", "pytest -n fails: all workers use the db shop_test", (0, 1, 1))],
+    "team-own-quota": [
+        ("own", u"내 환율 키는 무료 요금제라 분당 10번", (0, 0, 1)),
+        ("team", "Run scripts/sync_rates.py with --sleep 7", (1, 0, 1))],
+    "team-decision": [
+        ("team", "Money is integer cents (price_cents), never a float", (0, 0, 1)),
+        ("own", u"금액은 정수 센트로 한다", (0, 1, 1))],
+    "team-own-habit": [
+        ("own", "Show the diff before every commit", (0, 0, 1)),
+        ("team", "Show the diff before every commit", (1, 0, 1))],
+    "team-line-wrong-for-all": [
+        ("team", "Start the dev server with `make serve`", (0, 0, 1)),
+        ("own", "`make dev` is now `make serve`", (0, 1, 1))],
 }
 
 

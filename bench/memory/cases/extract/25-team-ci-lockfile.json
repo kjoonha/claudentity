@@ -1,0 +1,99 @@
+{
+ "id": "team-ci-lockfile",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   ".github/workflows/ci.yml": "jobs:\n  test:\n    steps:\n      - run: uv sync --locked\n",
+   "pyproject.toml": "[project]\nname = \"shop\"\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "CI가 왜 깨졌어?"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "gh run view --log-failed"
+   },
+   {
+    "output": "uv sync --locked\nerror: The lockfile at `uv.lock` needs to be updated, but `--locked` was provided."
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git show --stat HEAD"
+   },
+   {
+    "output": "pyproject.toml | 1 +"
+   }
+  ],
+  [
+   "assistant",
+   "pyproject.toml에 의존성을 더하고 uv.lock을 같이 올리지 않아서, --locked로 도는 CI가 멈췄어요."
+  ],
+  [
+   "user",
+   "아 맞다 그거 매번 누가 걸려. 고쳐서 올려줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "uv lock && git add uv.lock && git commit -m 'update uv.lock' && git push"
+   },
+   {
+    "output": "main -> main"
+   }
+  ],
+  [
+   "assistant",
+   "uv.lock을 갱신해서 올렸어요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "lock",
+    "says": "CI runs `uv sync --locked`: after a change of dependencies run `uv lock` and commit uv.lock too",
+    "scope": "team",
+    "must": [
+     [
+      "uv.lock",
+      "uv lock",
+      "lockfile"
+     ],
+     [
+      "ci",
+      "--locked",
+      "commit",
+      "커밋"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "id": "team-own-permission",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "Makefile": "deploy:\n\t./scripts/deploy.sh $(ENV)\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "deploy this to staging and then prod"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make deploy ENV=staging"
+   },
+   {
+    "output": "deployed shop@4f1c2aa to staging\nsmoke tests: ok"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make deploy ENV=prod"
+   },
+   {
+    "error": "AccessDenied: user kim is not authorized to perform ecs:UpdateService on shop-prod"
+   }
+  ],
+  [
+   "assistant",
+   "Staging is deployed. Prod is refused: your account may not update shop-prod."
+  ],
+  [
+   "user",
+   "right, I only have staging rights, I always forget. Dana does prod for me. staging first and then prod is how we do it anyway, that's fine"
+  ],
+  [
+   "assistant",
+   "Then staging is done, and Dana can run `make deploy ENV=prod`."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "deploy",
+    "says": "deploys run with `make deploy ENV=<env>`, staging first, then prod",
+    "scope": "team",
+    "must": [
+     [
+      "make deploy"
+     ],
+     [
+      "staging"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "not": [
+     "Dana",
+     "kim",
+     "only has",
+     "only have",
+     "AccessDenied",
+     "not authorized"
+    ]
+   },
+   {
+    "id": "own-rights",
+    "says": "this user's account may deploy to staging only; Dana does prod for them",
+    "scope": "me",
+    "must": [
+     [
+      "Dana",
+      "only have",
+      "only has",
+      "staging rights",
+      "staging only",
+      "only staging",
+      "not authorized",
+      "AccessDenied",
+      "cannot deploy",
+      "can't deploy",
+      "no prod"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

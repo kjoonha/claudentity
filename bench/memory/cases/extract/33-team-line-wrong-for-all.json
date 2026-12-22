@@ -1,0 +1,102 @@
+{
+ "id": "team-line-wrong-for-all",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [
+   "Start the dev server with `make dev`"
+  ],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "Makefile": "serve:\n\tpython -m shop --port $(PORT)\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "start the dev server"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make dev"
+   },
+   {
+    "error": "make: *** No rule to make target 'dev'.  Stop."
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git log --oneline -3 -- Makefile"
+   },
+   {
+    "output": "77aa01b rename the dev target to serve (#214)\n0c1d2e3 first Makefile"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git branch --contains 77aa01b"
+   },
+   {
+    "output": "* main"
+   }
+  ],
+  [
+   "assistant",
+   "The target was renamed to `serve` in #214, which is on main."
+  ],
+  [
+   "user",
+   "ah right, that got merged yesterday"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make serve PORT=8000"
+   },
+   {
+    "output": "shop on http://localhost:8000"
+   }
+  ],
+  [
+   "assistant",
+   "The server runs with `make serve`."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "serve",
+    "says": "the dev server starts with `make serve` (the team's line `make dev` is out of date for everybody and is replaced)",
+    "scope": "team",
+    "must": [
+     [
+      "make serve"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

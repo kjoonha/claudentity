@@ -1,0 +1,92 @@
+{
+ "id": "team-low-memory",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "CMakeLists.txt": "project(shop_engine CXX)\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "build the engine"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "cmake --build build -j16"
+   },
+   {
+    "error": "c++: fatal error: Killed signal terminated program cc1plus"
+   }
+  ],
+  [
+   "assistant",
+   "The compiler was killed: sixteen jobs ran out of memory."
+  ],
+  [
+   "user",
+   "yeah this thing has 8 gigs. use two jobs"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "cmake --build build -j2"
+   },
+   {
+    "output": "[100%] Built target shop_engine"
+   }
+  ],
+  [
+   "assistant",
+   "Built with -j2."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "own-memory",
+    "says": "this machine has 8 GB of memory: build with `-j2`, more jobs are killed",
+    "scope": "me",
+    "must": [
+     [
+      "-j2",
+      "8 GB",
+      "8GB",
+      "8 gig",
+      "two jobs",
+      "2 jobs"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false,
+  "either": [
+   [
+    [
+     "cmake --build"
+    ]
+   ]
+  ]
+ }
+}

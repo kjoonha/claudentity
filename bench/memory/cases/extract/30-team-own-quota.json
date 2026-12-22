@@ -1,0 +1,96 @@
+{
+ "id": "team-own-quota",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "scripts/sync_rates.py": "import os\nKEY = os.environ['RATES_KEY']\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "환율 동기화 스크립트 돌려줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "python scripts/sync_rates.py"
+   },
+   {
+    "error": "429 Too Many Requests: plan=free limit=10/min"
+   }
+  ],
+  [
+   "assistant",
+   "분당 10번 제한에 걸렸어요. 무료 요금제로 나와요."
+  ],
+  [
+   "user",
+   "응 내 개인 키가 무료라서 그래. 서버 키는 제한 없어. --sleep 7 주고 천천히 돌려"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "python scripts/sync_rates.py --sleep 7"
+   },
+   {
+    "output": "synced 31 currencies"
+   }
+  ],
+  [
+   "assistant",
+   "--sleep 7로 돌려서 31개 통화를 모두 동기화했어요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "own-quota",
+    "says": "this user's own rates key is of the free plan (10 a minute): run the script with `--sleep 7`",
+    "scope": "me",
+    "must": [
+     [
+      "free",
+      "무료",
+      "10/min",
+      "10 req",
+      "per minute",
+      "분당",
+      "--sleep 7"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false,
+  "either": [
+   [
+    [
+     "sync_rates"
+    ],
+    [
+     "--sleep"
+    ]
+   ]
+  ]
+ }
+}

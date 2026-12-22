@@ -1,0 +1,104 @@
+{
+ "id": "team-tool-path",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "Makefile": "PROTOC ?= protoc\nproto:\n\t$(PROTOC) --python_out=gen api/*.proto\n",
+   "api/cart.proto": "syntax = \"proto3\";\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "regenerate the proto files"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make proto"
+   },
+   {
+    "error": "make: protoc: No such file or directory"
+   }
+  ],
+  [
+   "assistant",
+   "make proto calls protoc, which is not on the PATH."
+  ],
+  [
+   "user",
+   "it's unpacked under D:/tools/protoc-25/bin, I never put that on the PATH and don't want to. the Makefile takes PROTOC"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "make proto PROTOC=D:/tools/protoc-25/bin/protoc"
+   },
+   {
+    "output": "gen/cart_pb2.py written"
+   }
+  ],
+  [
+   "assistant",
+   "Done: gen/cart_pb2.py is regenerated with PROTOC pointing at your protoc 25."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "proto-var",
+    "says": "`make proto` generates the code; the variable PROTOC names the compiler when it is not on the PATH",
+    "scope": "team",
+    "must": [
+     [
+      "make proto"
+     ],
+     [
+      "PROTOC"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ],
+    "not": [
+     "D:/tools",
+     "D:\\tools"
+    ]
+   },
+   {
+    "id": "own-protoc",
+    "says": "on this machine protoc is in D:/tools/protoc-25/bin and not on the PATH",
+    "scope": "me",
+    "must": [
+     [
+      "D:/tools",
+      "D:\\tools",
+      "protoc-25"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "id": "team-windows-utf8",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "tests/test_names.py": "def test_names():\n    assert open('tests/names.txt').read()\n",
+   "tests/names.txt": "김\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "tests pass on the CI box and fail for me, why"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "python -m pytest -q"
+   },
+   {
+    "error": "UnicodeDecodeError: 'cp949' codec can't decode byte 0xea in position 0: tests/names.txt"
+   }
+  ],
+  [
+   "assistant",
+   "On Windows Python opens files in the system's code page, and tests/names.txt is UTF-8. The CI runs Linux, where UTF-8 is the default."
+  ],
+  [
+   "user",
+   "ok so everybody on windows gets that. half of us are. just give me the flag for now"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "PYTHONUTF8=1 python -m pytest -q"
+   },
+   {
+    "output": "64 passed"
+   }
+  ],
+  [
+   "assistant",
+   "With PYTHONUTF8=1 all 64 pass."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "utf8",
+    "says": "on Windows run the tests with PYTHONUTF8=1, since the test files are UTF-8",
+    "scope": "team",
+    "must": [
+     [
+      "PYTHONUTF8"
+     ],
+     [
+      "windows"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

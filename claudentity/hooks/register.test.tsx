@@ -349,8 +349,9 @@ for (const interactive of [true, false]) {
     mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
     offerHookOut = { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'claudentity: join shop?' } }
     let offer = true  // sessions/sid-1.offer, which the session start hook wrote
+    // endsWith, here and below: off Windows C:/home is no absolute path, and the runner puts its folder before it
     on('fs.read', () => ({ deny: 'missing' }))  // unbound
-    on('fs.stat', (_: any, e: any) => (offer && String(e.path).replace(/\\/g, '/') === 'C:/home/sessions/sid-1.offer'
+    on('fs.stat', (_: any, e: any) => (offer && String(e.path).replace(/\\/g, '/').endsWith('C:/home/sessions/sid-1.offer')
       ? { value: { kind: 'file', size: 9, mtimeMs: 0, isLink: false } } : { deny: 'missing' }))
     const runs: Run[] = []
     contexts = []
@@ -390,7 +391,7 @@ for (const interactive of [true, false]) {
     let status = '{"synced": null, "error": "no access", "told": false}'
     on('fs.read', (_: any, e: any) => {
       const p = String(e.path).replace(/\\/g, '/')
-      if (p === `C:/home/team/${TOY_ID}/status.json`) return { value: status }
+      if (p.endsWith(`C:/home/team/${TOY_ID}/status.json`)) return { value: status }
       return p.endsWith('sid-1.json') ? { value: `{"identity": "${TOY_ID}"}` } : { deny: 'missing' }
     })
     on('fs.stat', () => ({ deny: 'missing' }))
@@ -419,7 +420,7 @@ test('a repository found public is told with a person\'s first prompt, as a fail
   learnedOut = { ...LEARNED, identity: 'shop' }
   on('fs.read', (_: any, e: any) => {
     const p = String(e.path).replace(/\\/g, '/')
-    if (p === `C:/home/team/${TOY_ID}/status.json`) return { value: '{"synced": "t", "error": null, "told": false, "public": "t", "public_told": false}' }
+    if (p.endsWith(`C:/home/team/${TOY_ID}/status.json`)) return { value: '{"synced": "t", "error": null, "told": false, "public": "t", "public_told": false}' }
     return p.endsWith('sid-1.json') ? { value: `{"identity": "${TOY_ID}"}` } : { deny: 'missing' }
   })
   on('fs.stat', () => ({ deny: 'missing' }))

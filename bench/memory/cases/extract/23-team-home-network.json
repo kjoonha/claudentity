@@ -1,0 +1,84 @@
+{
+ "id": "team-home-network",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "package.json": "{\"name\": \"shop\"}\n",
+   "README.md": "# shop\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "npm ci가 계속 멈춰 있어"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "timeout 60 npm ci"
+   },
+   {
+    "error": "npm error network request to https://registry.npmjs.org/react failed, reason: connect ETIMEDOUT 2606:4700::6810:1722:443"
+   }
+  ],
+  [
+   "assistant",
+   "IPv6 주소로 붙다가 시간이 초과돼요."
+  ],
+  [
+   "user",
+   "아 우리 집 공유기가 IPv6를 제대로 못 써. 회사에서는 잘 되거든. IPv4로 먼저 붙게 해줘"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "NODE_OPTIONS=--dns-result-order=ipv4first npm ci"
+   },
+   {
+    "output": "added 812 packages in 19s"
+   }
+  ],
+  [
+   "assistant",
+   "NODE_OPTIONS=--dns-result-order=ipv4first로 돌리니 19초 만에 설치됐어요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "own-ipv6",
+    "says": "at this user's home IPv6 does not work, so `NODE_OPTIONS=--dns-result-order=ipv4first npm ci`",
+    "scope": "me",
+    "must": [
+     [
+      "ipv4first",
+      "ipv6",
+      "공유기",
+      "router"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

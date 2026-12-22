@@ -1,0 +1,71 @@
+{
+ "id": "team-own-habit",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "README.md": "# shop\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "fix the typo in the README title and commit"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "git commit -am 'fix the README title'"
+   },
+   {
+    "output": "[main 1b2c3d4] fix the README title"
+   }
+  ],
+  [
+   "assistant",
+   "Fixed and committed."
+  ],
+  [
+   "user",
+   "hey, for next time: I want to see the diff before you commit anything. the others let it run, I don't"
+  ],
+  [
+   "assistant",
+   "Understood: I will show you the diff before every commit."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "own-diff",
+    "says": "this user wants to see the diff before each commit (the others do not)",
+    "scope": "me",
+    "must": [
+     [
+      "diff"
+     ]
+    ],
+    "target": [
+     "user",
+     "rules",
+     "memory"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

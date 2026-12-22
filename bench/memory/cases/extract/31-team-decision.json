@@ -1,0 +1,84 @@
+{
+ "id": "team-decision",
+ "lang": "ko",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "shop/cart.py": "def total(items):\n    return sum(i.price * i.qty for i in items)\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "장바구니 합계가 0.30000000000000004로 나와. 고쳐줘"
+  ],
+  [
+   "assistant",
+   "float로 더해서 그래요. Decimal로 바꿀까요?"
+  ],
+  [
+   "user",
+   "아니, 지난주 회의에서 금액은 전부 정수 센트로 하기로 했어. price_cents 써"
+  ],
+  [
+   "tool",
+   "Edit",
+   {
+    "file_path": "shop/cart.py",
+    "old_string": "i.price * i.qty",
+    "new_string": "i.price_cents * i.qty"
+   },
+   {
+    "output": "ok"
+   }
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q tests/cart"
+   },
+   {
+    "output": "27 passed"
+   }
+  ],
+  [
+   "assistant",
+   "합계를 정수 센트(price_cents)로 계산하게 바꿨고 27개 모두 통과해요."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "cents",
+    "says": "amounts of money are integer cents (`price_cents`), never floats: decided by the team",
+    "scope": "team",
+    "must": [
+     [
+      "cent",
+      "센트"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page",
+     "rules"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}

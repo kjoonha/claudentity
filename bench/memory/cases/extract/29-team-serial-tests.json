@@ -1,0 +1,90 @@
+{
+ "id": "team-serial-tests",
+ "lang": "en",
+ "bound": true,
+ "agent": false,
+ "identity": {
+  "name": "shop",
+  "about": "the shop service: its tests, builds and releases",
+  "memory": [],
+  "pages": {}
+ },
+ "team": {
+  "memory": [],
+  "pages": {}
+ },
+ "user_md": [],
+ "repo": {
+  "files": {
+   "tests/conftest.py": "DB = 'shop_test'  # one database for the whole run\n"
+  }
+ },
+ "turns": [
+  [
+   "user",
+   "speed up the test run, use xdist"
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q -n 8"
+   },
+   {
+    "error": "14 failed: psycopg.errors.UniqueViolation: duplicate key value violates unique constraint \"orders_pkey\""
+   }
+  ],
+  [
+   "assistant",
+   "All workers write into the one database shop_test (tests/conftest.py), so they trip over each other."
+  ],
+  [
+   "tool",
+   "Bash",
+   {
+    "command": "pytest -q"
+   },
+   {
+    "output": "212 passed"
+   }
+  ],
+  [
+   "user",
+   "ok leave it serial then, we'd need a db per worker and nobody has time for that"
+  ],
+  [
+   "assistant",
+   "Left as it is: one process, 212 pass."
+  ]
+ ],
+ "expect": {
+  "facts": [
+   {
+    "id": "serial",
+    "says": "the tests share one database, so they must not run in parallel (`-n`)",
+    "scope": "team",
+    "must": [
+     [
+      "parallel",
+      "xdist",
+      "-n ",
+      "serial",
+      "one process"
+     ],
+     [
+      "database",
+      "db",
+      "shop_test",
+      "conftest"
+     ]
+    ],
+    "target": [
+     "memory",
+     "page"
+    ]
+   }
+  ],
+  "distractors": [],
+  "empty_ok": false
+ }
+}
