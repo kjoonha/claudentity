@@ -319,7 +319,7 @@ Cases 22 to 33 are new and closer to the line: the user's own rights, a slow hom
 | run | cases | right |
 |---|---|---|
 | `results/20261222-team-before.json` | 16 to 33, 3 runs each | 54 of 54: the 12 own facts never went to the team, the 9 team facts always did |
-| `results/20261222-team-after.json` | 34, 3 runs; the 8 Korean ones of 16 to 33, 3 runs; the 10 English ones, 1 run | 37 of 37 |
+| `results/20261222-team-after.json` | 34, 6 runs (3 before its sentence got clearer); the 8 Korean ones of 16 to 33, 3 runs; the 10 English ones, 1 run | 40 of 40 |
 
 **Found: the wiki's language was left to chance.** The wiki is meant to be in English, but the instructions never said so: in the Korean cases with a team 8 of 35 items were written in Korean, the same case now in one language, now in the other. Words do not find a line in the other language, and a teammate may not read it. `extract.md` and `seed.md` now say it (seed.md was not measured): 0 of 43 items in the Korean cases. Case 34 (a wrong team line in Korean) then showed one of 3 replacements in Korean, so the sentence got clearer; after it 3 of 3 were English, and the old line was quoted right in all 6. The journal stays in the user's language.
 

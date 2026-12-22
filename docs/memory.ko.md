@@ -55,7 +55,7 @@
 - **나가기.** `claudentity team leave <identity>` 는 연결을 끊고 여기 있는 팀 사실의 복사본을 지운다. 개인 메모는 남고, 올라가지 못한 줄은 개인 메모로 옮겨진다. `--keep` 은 팀의 사실과 규칙을 먼저 개인 메모로 복사한다. 저장소는 바뀌지 않는다: 공유한 것은 거기 남는다. `--into` 로 연결했던 아이덴티티는 원래 soul 을 되찾는다. 그 프로젝트는 다시 묻지 않으며, checkout 에서 `team join` 하면 다시 연결된다.
 - **한계.**
   - 공유 전 검사는 아는 비밀 형식 (여러 서비스의 토큰, 개인 키, URL, 헤더, 명령에 든 비밀번호) 을 막고, 비밀을 가리키는 단어가 있는 줄을 남긴다. 둘 다 없는 비밀, 예컨대 "sudo 는 qwer1234!" 는 놓친다: 우리가 지어낸 그런 예 10개 중 10개를 놓쳤다 ([bench/memory/RESULTS.md](../bench/memory/RESULTS.md)). 추출기가 그런 줄을 `team` 으로 표시하면 공유된다.
-  - 추출기가 `team` 과 `me` 를 얼마나 잘 가르는지는 우리가 쓴 벤치 사례 19개로 쟀다: 대부분 Sonnet 으로 여러 번 돌려 (2026-12-22) 직접 읽었고, 모든 줄이 제자리로 갔다 ([bench/memory/RESULTS.md](../bench/memory/RESULTS.md)). 우리가 지어낸 짧은 세션이라 실제 세션에서는 틀릴 수 있다: 줄이 어디로 갔는지는 `claudentity learned` 와 `claudentity team held` 가 보여 준다.
+  - 추출기가 `team` 과 `me` 를 얼마나 잘 가르는지는 우리가 쓴 벤치 사례 19개로 쟀다: 대부분 Sonnet 으로 여러 번 돌려 (2026-12-22) 직접 읽었고, 모든 줄이 제자리로 갔다 ([bench/memory/RESULTS.md](../bench/memory/RESULTS.md)). 우리가 지어낸 짧은 세션이라 실제 세션에서는 틀릴 수 있다: 내 컴퓨터에 남은 줄은 `claudentity team held` 가 보여 주고, 팀으로 간 줄은 `claudentity learned --json` 에 `"wiki": "team"` 으로 나온다.
   - 올라간 것은 저장소의 git 이력에 남는다. `forget` 은 팀 지식에서 사실을 빼지, 이력에서 빼지 않는다. 비밀이 올라갔다면 그 비밀의 값을 바꾸고, 이력은 직접 정리해야 한다.
   - 내 git `user.name` 이 공유한 것과 함께 남는다: 사실의 출처 기록과 claudentity 커밋의 작성자 이름으로.
   - VS Code 와 Desktop 에서는 연결하자고 묻지 않는다. `/claudentity:team join` 을 쓴다.
