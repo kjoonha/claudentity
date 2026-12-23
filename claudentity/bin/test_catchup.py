@@ -226,6 +226,65 @@ class TestCatchUp(CatchUpBase):
         self.catch_up()
         self.assertEqual(self.calls(), [])
 
+    def looks(self):
+        """The transcripts one catch-up opens, by session."""
+        opened, real = [], learn.read_new
+
+        def read_new(path, offset):
+            opened.append(os.path.basename(path)[:-6])
+            return real(path, offset)
+        with mock.patch.object(learn, "read_new", read_new):
+            self.catch_up()
+        return opened
+
+    def test_a_transcript_last_written_before_it_is_not_opened(self):
+        core.wiki._write(self.since, iso(self.now - 6 * HOUR)[:19] + "Z")
+        self.left("before", hours=7)
+        self.assertEqual(self.looks(), [])
+
+    def test_a_part_from_before_it_is_not_condensed(self):
+        core.wiki._write(self.since, iso(self.now - 6 * HOUR)[:19] + "Z")
+        self.parts("s", (7, "said before"), (5, "said after"))
+        with mock.patch.object(learn, "condense", side_effect=AssertionError("condensed")):
+            self.catch_up()
+
+    def test_a_part_not_worth_a_call_is_opened_again_only_when_its_file_changed(self):
+        self.config(min_chars=150)
+        path = self.left("short", hours=5, text="bye")
+        self.assertEqual(self.looks(), ["short"])
+        self.assertEqual(self.looks(), [])
+        with io.open(path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(line("user", "run the tests with SHOP_ENV=test " * 10, timestamp=iso(self.now - 4 * HOUR)) + "\n")
+        os.utime(path, (self.now - 4 * HOUR,) * 2)
+        self.catch_up()
+        self.assertTrue(self.read("short"))
+        self.assertIn("bye", self.asked()[0])
+
+    def test_after_a_failure_at_no_cost_the_next_run_begins_with_another_part(self):
+        for sid, hours in (("bad1", 9), ("bad2", 8), ("good1", 7), ("good2", 6)):
+            self.left(sid, hours=hours, text="work of " + sid)
+        real = learn.run_model
+
+        def model(prompt, session=None):
+            if session.startswith("bad"):
+                raise learn.Refused("claude -p exited 1: Prompt is too long")
+            return real(prompt, session)
+        with mock.patch.object(learn, "run_model", model):
+            for _ in range(3):  # the third gets past both
+                self.catch_up()
+                os.remove(learn.catch_up_path())  # an hour later
+        self.assertEqual([self.read(s) for s in ("bad1", "bad2", "good1", "good2")], [False, False, True, True])
+        self.catch_up()
+        self.assertTrue(self.read("bad1"))  # not given up
+
+    def test_a_since_that_is_not_readable_or_in_the_future_is_written_new(self):
+        for data in (u"2026-12-23T00:00:00Z".encode("utf-16"), b"\x00" * 20, b"", iso(self.now + 9999 * HOUR)[:19].encode() + b"Z"):
+            with io.open(self.since, "wb") as f:
+                f.write(data)
+            self.hook("session-start", "s1")
+            self.assertNotIn("claudentity is off", self.out)
+            self.assertAlmostEqual(learn.parse_stamp(core.read_text(self.since).strip()), time.time(), delta=60)
+
     def test_only_an_answer_of_no_use_or_a_call_that_cost_counts_towards_giving_up(self):
         self.left("old")
         for text in (u"Login expired \u00b7 Please run /login", "API Error: Connection error.", "API Error: 529 Overloaded",
@@ -504,6 +563,12 @@ class TestUsageLimit(CatchUpBase):
             self.limit(text, api_error=None)
             with self.assertRaises(learn.LimitReached):
                 learn.run_model("hi")
+        for text in ("API Error: Rate limit reached", "Context limit reached", "You've hit your rate limit"):
+            self.limit(text, api_error=None, total_cost_usd=0.05)
+            with self.assertRaises(RuntimeError) as e:
+                learn.run_model("hi", "paid")
+            self.assertNotIsInstance(e.exception, learn.LimitReached, text)
+        self.assertEqual(learn.cost_of_session("paid"), 0.15)
         self.say(result="x", envelope={"is_error": True, "api_error": "usage_limit_reached"})
         with self.assertRaises(learn.LimitReached):
             learn.run_model("hi")

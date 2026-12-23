@@ -598,7 +598,8 @@ class Refused(RuntimeError):
     nothing about the part it was asked about."""
 
 
-LIMIT_WORDS = re.compile(r"(hit|reached) your [^.\n]{0,40}limit|limit reached|out of extra usage", re.I)
+LIMIT_WORDS = re.compile(r"((hit|reached) your [^.\n]{0,40}(?<!rate )(?<!context )limit|(?<!rate )(?<!context )limit reached"
+                         r"|out of extra usage)", re.I)
 LIMIT_AGAIN = 3600  # seconds to the next try when the answer names no reset time that can be right
 LIMIT_LONGEST = 8 * 86400  # the longest limit is a week's
 RESETS = re.compile(r"resets\s+(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,|\s+at)?\s+)?(\d{1,2})(?::(\d\d))?\s*([ap])m", re.I)
@@ -975,9 +976,11 @@ def mark_unlearned(folder=None):
 
 def left_unread(current, now):
     """[session] whose transcript holds a part no extraction read, the one written to longest ago first (so that what was
-    said later is learned later). Not `current`, the session that starts (its own hooks read it, also when it was
+    said later is learned later), but after those that failed at no cost less often: one that always does holds up no
+    other. No transcript is opened: one last written before catch_up_since, or as worth_a_call saw it when it was not worth
+    one, is left out by its size and time. Not `current`, the session that starts (its own hooks read it, also when it was
     resumed), nor its subagents; not one at work, not one from long ago, not one bound to an identity that is gone."""
-    ids, found = set(core.identities().values()), []
+    ids, since, found = set(core.identities().values()), catch_up_since(), []
     for session in known_sessions():
         if session == current or session.startswith(current + "-agent-"):
             continue
@@ -988,21 +991,23 @@ def left_unread(current, now):
         except (OSError, TypeError, ValueError):
             continue  # no transcript, or Claude Code's cleanup took it
         tried = rec.get("catch_up") if isinstance(rec.get("catch_up"), dict) else {}
-        if st.st_size == offset or not CATCH_UP_IDLE <= now - st.st_mtime <= CATCH_UP_DAYS * 86400 \
+        tried = tried if tried.get("offset") == offset else {}
+        if st.st_size == offset or st.st_mtime < since or rec.get("not_worth") == [st.st_size, st.st_mtime] \
+                or not CATCH_UP_IDLE <= now - st.st_mtime <= CATCH_UP_DAYS * 86400 \
                 or rec.get("identity") and rec["identity"] not in ids \
-                or tried.get("offset") == offset and tried.get("tries", 0) >= CATCH_UP_TRIES:
+                or tried.get("tries", 0) >= CATCH_UP_TRIES:
             continue
-        found.append((st.st_mtime, session))
-    return [session for _, session in sorted(found)]
+        found.append((tried.get("refused", 0), st.st_mtime, session))
+    return [session for _, _, session in sorted(found)]
 
 
 def catch_up_since():
     """When this home first caught up, in seconds: written down at its first session start, and nothing said before it is
     ever caught up on. An earlier claudentity left unread, with no mark, also what was said while learning was paused or in
-    an excluded folder: that looks like a lost end."""
+    an excluded folder: that looks like a lost end. A time that cannot be read, or is in the future, is written new."""
     path = os.path.join(learn_dir(), "catch-up-since")
-    since = parse_stamp((core.wiki.read_text(path) or "").strip())
-    if since is None:
+    since = parse_stamp(core.read_text(path).strip())
+    if since is None or since > time.time():
         files.write_text_atomic(path, core.wiki.stamp())
         since = int(time.time())
     return since
@@ -1011,16 +1016,22 @@ def catch_up_since():
 def worth_a_call(session, now):
     """Whether the unread part of `session` is one to ask the model about: long enough (a shorter one waits for what follows),
     all of it said since catch_up_since, and the newest of it in the last CATCH_UP_DAYS, by the messages' own times (a
-    copied or restored transcript looks new)."""
+    copied or restored transcript looks new). One that is not is noted in the session's record (`not_worth`), for
+    left_unread."""
     rec = basic.read_session(session) or {}
     try:
+        st = os.stat(rec["transcript"])
         lines, _ = read_new(rec["transcript"], int(rec.get("offset") or 0))
     except (KeyError, OSError):
         return False  # gone meanwhile
-    meta, text = transcript_meta(lines), "\n".join(condense(lines)).strip()
+    meta = transcript_meta(lines)
     began, said = parse_stamp(meta.get("began")), parse_stamp(meta.get("said"))
-    return (bool(text) and len(text) >= int(settings().get("min_chars") or 0) and began is not None
-            and began >= catch_up_since() and now - said <= CATCH_UP_DAYS * 86400)
+    if began is not None and began >= catch_up_since() and now - said <= CATCH_UP_DAYS * 86400:
+        text = "\n".join(condense(lines)).strip()  # after the times: a megabyte of text takes a second
+        if text and len(text) >= int(settings().get("min_chars") or 0):
+            return True
+    basic.touch_session(session, not_worth=[st.st_size, st.st_mtime])
+    return False
 
 
 def catch_up_path():
@@ -1047,7 +1058,7 @@ def cmd_catch_up(args):
                     or over_budget() is not None or limited():
                 break  # the rest waits for a later start
             if worth_a_call(session, now) and not catch_up_one(session):
-                break  # what failed for one most likely fails for the next
+                break  # what failed for one most likely fails for the next; the next run begins with another
     finally:
         core.unlock("learn-catch-up")
     sync_teams()
@@ -1068,11 +1079,12 @@ def catch_up_one(session):
         code = extract_locked(session, asking=asking)
         if code == NOT_ASKED:
             core.write_json_atomic(catch_up_path(), {"calls": before})
-        elif code == USELESS:
+        elif code:
             rec = basic.read_session(session) or {}
             old = rec.get("catch_up") if isinstance(rec.get("catch_up"), dict) else {}
-            tries = old.get("tries", 0) if old.get("offset") == rec.get("offset") else 0
-            basic.touch_session(session, catch_up={"offset": rec.get("offset"), "tries": tries + 1})
+            old = old if old.get("offset") == rec.get("offset") else {"offset": rec.get("offset")}
+            kind = "tries" if code == USELESS else "refused"
+            basic.touch_session(session, catch_up=dict(old, **{kind: old.get(kind, 0) + 1}))
         return not code
     finally:
         core.unlock(name)
