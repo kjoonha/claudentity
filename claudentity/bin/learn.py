@@ -558,7 +558,7 @@ def learner_settings():
     lean = dict((k, user[k]) for k in CREDENTIAL_KEYS if k in user)
     lean["env"] = env
     # `--setting-sources project` still reads the CLAUDE.md and rules of every folder above learn/, and the user's home
-    # is one of them. "**" and not their names: without a CLAUDE.md, claude reads an AGENTS.md there
+    # is one of them. "**" and not their names: with only those left out, an AGENTS.md beside them came in
     lean["claudeMdExcludes"] = ["**"]
     path = os.path.join(learn_dir(), "learner-settings.json")
     try:  # the file may hold the user's keys, so owner-only
