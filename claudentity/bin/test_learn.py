@@ -243,6 +243,18 @@ class TestExtract(LearnBase):
         self.assertEqual(self.extract(), 0, self.err)
         self.assertIn("- deploy: when: shipping", self.calls()[0]["stdin"])
 
+    def test_the_prompt_asks_for_each_correction_and_an_english_journal(self):
+        # the journal came out in Korean and Russian from English sessions: "the user's language" was the model's guess
+        self.story()
+        self.bind()
+        self.answer(None)
+        self.assertEqual(self.extract(), 0, self.err)
+        stdin = self.calls()[0]["stdin"]
+        journal = stdin[stdin.index("## The journal"):stdin.index("## Forgotten")]
+        self.assertIn("Write it in English", journal)
+        self.assertNotIn("user's language", journal)
+        self.assertIn("The user's corrections, every one", stdin)
+
     def page_session(self, *tool_lines):
         calls = [line("assistant", [{"type": "tool_use", "id": "p%d" % i, "name": n, "input": a}])
                  for i, (n, a) in enumerate(tool_lines)]
