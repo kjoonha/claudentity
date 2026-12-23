@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -412,7 +413,10 @@ class TestRoute(Curated):
         learn.set_forgotten([(owner, entry, True)])
         self.curate(fact("It is so for me", "me", unforgets=[entry["tag"]]))
         self.assertEqual(len(learn.forgotten(owner)), 1)
-        self.curate(fact("New words for all of it", unforgets=[entry["tag"]]))
+        again = fact("New words for all of it", unforgets=[entry["tag"]])
+        self.curate(dict(again))  # said before the forget, read after it
+        self.assertEqual(len(learn.forgotten(owner)), 1)
+        self.curate(again, meta={"said": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 60))})
         self.assertEqual(learn.forgotten(owner), [])
         self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
         self.assertEqual([e["by"] for e in learn.forgotten(owner)], ["Lee"])

@@ -129,6 +129,11 @@ class Base(unittest.TestCase):
         for k in ("CLAUDENTITY_CLAUDE", "CLAUDENTITY_LEARNER", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR",
                   "CLAUDENTITY_EMBED_HOME", "CLAUDENTITY_INDEX_HOME", "CLAUDENTITY_EMBED"):
             os.environ.pop(k, None)
+        import basic
+        # no hook of a test starts the detached catch-up: `caught_up` gets the sessions that would
+        self.caught_up, real = [], basic.spawn_catch_up
+        self.addCleanup(setattr, basic, "spawn_catch_up", real)
+        basic.spawn_catch_up = self.caught_up.append
         embed.reset()  # embed.available() is kept per process: decided again for this home
         self.addCleanup(embed.reset)
         self.out = ""

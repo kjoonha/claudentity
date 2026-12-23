@@ -395,6 +395,20 @@ def spawn_extract(session):
     spawn("learn", "extract", "--session", session)
 
 
+def spawn_catch_up(session):
+    """`claudentity learn catch-up`, detached: a session start waits for none of it."""
+    spawn("learn", "catch-up", "--session", session)
+
+
+def others_known(session):
+    """Whether claudentity knows a session other than `session`: names alone, no file is read."""
+    try:
+        with os.scandir(sessions_dir()) as found:
+            return any(e.name.endswith(".json") and e.name != "%s.json" % session for e in found)
+    except OSError:
+        return False
+
+
 SYNC_EVERY = 60  # seconds after a team's sync in which no other one is started, unless the caller says `now`
 
 
@@ -618,6 +632,7 @@ def cmd_hook(args):
                 set_transcript(session, data["transcript_path"])
             import learn  # imports this module: not at the top
             if learn.learning_off(cwd or own.get("cwd")):
+                learn.mark_read(session)  # never read, also not once learning is on again
                 return 0  # paused, or an excluded folder: no extractor starts at all
             if args.event != "stop" or grown_enough(session):
                 spawn_extract(session)
@@ -635,6 +650,13 @@ def cmd_hook(args):
                                                      "additionalContext": text}}, ensure_ascii=False))
         if bound and core.team_link(bound):  # the session starts with what came last; the sync runs on without it
             spawn_sync(bound, where)
+        if data.get("source") != "compact" and others_known(session):
+            import learn  # imports this module: not at the top
+            if learn.settings().get("enabled") is not False:
+                try:
+                    spawn_catch_up(session)
+                except OSError as e:  # the start text is out: the next start catches up
+                    core.log_crash("starting the catch-up", e)
     except Exception as e:  # noqa: BLE001 - a hook runs in every session; it must never break one
         core.log_crash("claudentity hook %s" % args.event, e)
         if args.event == "session-start" and isinstance(session, str) and session:

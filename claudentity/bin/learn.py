@@ -28,6 +28,9 @@ CAP_CHARS = 60000  # of the condensed transcript one extraction reads; the newes
 LINE_CHARS = 2000  # of one text of the transcript
 NL = chr(10)
 TIMEOUT = 300  # seconds the model call may take
+CLAUDE_WAIT = 60  # seconds an extraction waits for a claude that is not there: Claude Code's update takes it away for some
+CLAUDE_POLL = 2  # seconds between two looks for it
+STUCK_AFTER = 300  # seconds claude must stay missing, from one extraction to a later one, before the user is told
 MATCH_RATIO = 0.6  # a new identity's soul line this close to an existing identity's is that identity
 # model: the extractor's; every_kb: transcript growth before the Stop hook extracts mid-session; first_kb: the
 # same for a session's first extraction (so its first facts show while it runs); min_chars: a condensed session
@@ -525,6 +528,11 @@ def build_prompt(rec, text):
     if gone:
         out += ("\n## Forgotten\n\nThe user asked to forget these; never write them, or the same fact in other words, to "
                 "memory or the journal:\n%s\n" % NL.join("- %s [f:%s]" % (f["text"], f["tag"]) for f in gone))
+        said = parse_stamp(rec.get("said"))
+        since = [f["tag"] for f in gone if said is not None and (parse_stamp(f.get("time")) or 0) >= said]
+        if since:
+            out += ("\nAll of this session was said before the user forgot %s: it does not teach them again, whatever it "
+                    "says.\n" % ", ".join("[f:%s]" % x for x in since))
     return out
 
 
@@ -574,12 +582,87 @@ class NotStarted(RuntimeError):
     """claude could not start: the try cost nothing, so the next turn may make it again."""
 
 
+class LimitReached(NotStarted):
+    """The account's usage limit is reached: the call cost nothing, and none works before the reset."""
+
+
+LIMIT_WORDS = re.compile(r"hit your [^.\n]{0,40}limit|usage limit reached", re.I)
+LIMIT_AGAIN = 3600  # seconds to the next try when the answer names no reset time that can be right
+LIMIT_LONGEST = 8 * 86400  # the longest limit is a week's
+RESETS = re.compile(r"resets\s+(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,|\s+at)?\s+)?(\d{1,2})(?::(\d\d))?\s*([ap])m", re.I)
+MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+
+def limit_end(text, now):
+    """When the usage limit that claude's answer `text` tells ends: "resets 3pm (Asia/Seoul)", "resets Dec 27, 9am", in
+    the local time claude writes. LIMIT_AGAIN from now when it names none, or one that is over or too far."""
+    m = RESETS.search(text)
+    if m:
+        month, day, hour, minute, half = m.groups()
+        try:
+            here = datetime.datetime.fromtimestamp(now)
+            at = here.replace(hour=int(hour) % 12 + (12 if half.lower() == "p" else 0) if 1 <= int(hour) <= 12 else 24,
+                              minute=int(minute or 0), second=0, microsecond=0)
+            if month:
+                at = at.replace(month=MONTHS.index(month.lower()) + 1, day=int(day))
+                if at < here - datetime.timedelta(days=180):  # told in December for January
+                    at = at.replace(year=at.year + 1)
+            elif at < here - datetime.timedelta(hours=12):  # told in the evening for the night
+                at += datetime.timedelta(days=1)
+            end = time.mktime(at.timetuple())
+            if now < end <= now + LIMIT_LONGEST:
+                return end
+        except (ValueError, OverflowError, OSError):
+            pass
+    return now + LIMIT_AGAIN
+
+
+def limit_path():
+    return os.path.join(learn_dir(), "limit.json")
+
+
+def limited():
+    """Whether the usage limit an extraction met still holds: the model is not asked before its reset."""
+    until, now = core.user_json(limit_path()).get("until"), time.time()
+    return isinstance(until, (int, float)) and now < until <= now + LIMIT_LONGEST
+
+
+def check_limit(out):
+    """LimitReached when claude's JSON answer `out` (text) says the account's usage limit is reached."""
+    try:
+        got = json.loads(out)
+    except ValueError:
+        return
+    if isinstance(got, dict) and got.get("is_error") and (
+            got.get("api_error") == "usage_limit_reached" or LIMIT_WORDS.search(str(got.get("result") or ""))):
+        raise LimitReached(failed_answer(out))
+
+
+def start_claude(args, **kw):
+    """core.run_timed of claude with `args`; a claude that is not there is looked for again for CLAUDE_WAIT seconds, then
+    NotStarted. npm's update takes claude.exe away before or after the claude.cmd that names it: the shim alone would
+    run, fail as if claude had, and pass for a call that was paid for."""
+    end = time.time() + CLAUDE_WAIT
+    while True:
+        argv = core.claude_argv()  # looked up each time: the update may put it elsewhere
+        exe = core.shim_exe(argv[0])
+        try:
+            if not exe:  # claude itself: find_claude gives the shim only when its claude.exe is not there
+                return core.run_timed(argv + args, TIMEOUT, **kw)
+            why = "%s is not there" % exe.replace("\\", "/")
+        except OSError as e:
+            why = str(e)
+        if time.time() >= end:
+            raise NotStarted("cannot run claude: %s" % why)
+        time.sleep(CLAUDE_POLL)
+
+
 def run_model(prompt, session=None):
     """The model's answer as a dict; raises RuntimeError with the reason when there is none."""
     cfg = settings()
     os.makedirs(learn_dir(), exist_ok=True)
-    cmd = core.claude_argv() + ["-p", "--model", str(cfg["model"]), "--output-format", "json",
-                              "--tools", "", "--no-session-persistence", "--disable-slash-commands"]
+    cmd = ["-p", "--model", str(cfg["model"]), "--output-format", "json",
+           "--tools", "", "--no-session-persistence", "--disable-slash-commands"]
     lean = learner_settings()
     if lean:  # the user's plugins and hooks stay out; `project` is the empty learn/ folder
         cmd += ["--setting-sources", "project", "--settings", lean]
@@ -588,11 +671,8 @@ def run_model(prompt, session=None):
     env["CLAUDENTITY_LEARNER"] = "1"
     # a detached parent's child gets no console window on Windows
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
-    try:
-        p = core.run_timed(cmd, TIMEOUT, input=prompt.encode("utf-8"), stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, cwd=learn_dir(), env=env, **kw)
-    except OSError as e:
-        raise NotStarted("cannot run claude: %s" % e)
+    p = start_claude(cmd, input=prompt.encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                     cwd=learn_dir(), env=env, **kw)
     if core.timed_out(p):
         # an extraction takes seconds (measured: 2 to 6): one that hangs this long waits on something else,
         # so say what it printed before it was stopped (seen live: only "took more than 300 s", no cause)
@@ -601,6 +681,7 @@ def run_model(prompt, session=None):
                            % (TIMEOUT, cfg["model"], len(prompt.encode("utf-8")) // 1024,
                               ": it printed: %s" % said if said else ", printing nothing"))
     out = p.stdout.decode("utf-8", "replace")
+    check_limit(out)
     if p.returncode != 0:
         # claude's own answer names the cause ("Not logged in"); stderr may hold only a warning a gateway build
         # prints on every call (`unrecognized_model`), so it comes second (issue #1)
@@ -711,8 +792,9 @@ def identity_lock_name(ident):
     return "learn-identity-" + (ident or "_shared")
 
 
-def extract_locked(session, identity_wait=TIMEOUT + 30):
-    """The extraction of `cmd_extract`, for a caller that holds the `learn-<session>` lock.
+def extract_locked(session, identity_wait=TIMEOUT + CLAUDE_WAIT + 30, asking=None):
+    """The extraction of `cmd_extract`, for a caller that holds the `learn-<session>` lock. `asking()` is called right
+    before the model is, so not for a part that needs no call.
 
     The extractor's prompt, its model call and the curator run under the session's identity's lock
     (identity_lock_name), waited for up to `identity_wait` seconds: an extraction starts from what the identity's last
@@ -756,6 +838,8 @@ def extract_locked(session, identity_wait=TIMEOUT + 30):
                 pass
             tell(session, u"learning paused for today: extractions cost $%.2f (learn.daily_usd)" % spent)
         return 0
+    if text.strip() and limited():
+        return 0  # the offset stays: a hook or a later session's catch-up reads it after the reset
     if text.strip() and meta["cwd"]:  # where the session ran: a fact's files are relative to its repository
         text = "session folder: %s%s\n%s" % (meta["cwd"], " (git branch %s)" % meta["branch"] if meta["branch"] else "",
                                              text)
@@ -767,18 +851,26 @@ def extract_locked(session, identity_wait=TIMEOUT + 30):
         note("extract %s waits: another extraction for %s held its lock over %d s" % (session, rec.get("identity") or "the shared wiki", identity_wait))
         return core.fail("learn extract: another extraction of the same identity is running")
     try:
-        return extract_turn(session, rec, text, meta, new_offset)
+        if asking:
+            asking()
+        return extract_turn(session, dict(rec, said=meta.get("said")), text, meta, new_offset)
     finally:
         core.unlock(lock)
 
 
 def extract_turn(session, rec, text, meta, new_offset):
     """extract_locked's model call and curator, under the identity's lock."""
+    began = time.time()
     try:
         answer = run_model(build_prompt(rec, text), session)
+    except LimitReached as e:  # no failure of learning, and Claude Code tells the user itself: the part waits
+        until = limit_end(str(e), time.time())
+        core.write_json_atomic(limit_path(), {"until": until})
+        note("extract %s waits until %s: %s" % (session, time.strftime("%Y-%m-%d %H:%M", time.localtime(until)), e))
+        return 1
     except RuntimeError as e:
         note("extract %s failed: %s" % (session, e))
-        set_failed(str(e))
+        set_failed(str(e), began, missing=isinstance(e, NotStarted))
         if not isinstance(e, NotStarted):  # a call that ran and gave nothing useful was billed:
             try:  # the Stop hook waits for `every_kb` more before it pays again
                 basic.touch_session(session, failed_at=os.path.getsize(rec["transcript"]))
@@ -797,6 +889,148 @@ def extract_turn(session, rec, text, meta, new_offset):
                                "items": answer["items"], "journal": answer["journal"], "meta": meta})
     basic.touch_session(session, offset=new_offset, failed_at=None)
     return apply_queue()
+
+
+# ---------------------------------------------------------------- the catch-up: what earlier sessions left unread
+
+CATCH_UP_IDLE = 1800  # seconds a transcript must be still: a session at work is read by its own hooks
+CATCH_UP_DAYS = 7  # what was said longer ago than this is left alone
+CATCH_UP_CALLS = 3  # model calls the catch-ups may make ...
+CATCH_UP_EVERY = 3600  # ... in this many seconds: many sessions left, or many starts, are no burst of calls
+CATCH_UP_TRIES = 3  # calls made for one part that gives no useful answer
+
+
+def mark_read(session):
+    """What `session`'s transcript holds by now counts as read: said while learning was paused or in an excluded folder,
+    it is not learned later either."""
+    if not core.try_lock("learn-" + session):
+        return  # an extraction runs: it moves the offset itself
+    try:
+        rec = basic.read_session(session) or {}
+        size = os.path.getsize(rec.get("transcript") or "")
+        if size > int(rec.get("offset") or 0):
+            basic.touch_session(session, offset=size, failed_at=None)
+    except (OSError, TypeError, ValueError):
+        pass  # no transcript: nothing to read later
+    finally:
+        core.unlock("learn-" + session)
+
+
+def known_sessions():
+    try:
+        return sorted(n[:-5] for n in os.listdir(basic.sessions_dir()) if n.endswith(".json"))
+    except OSError:
+        return []
+
+
+def paused_path():
+    return os.path.join(learn_dir(), "paused")
+
+
+def mark_unlearned(resuming):
+    """Before learning is turned on again (`resuming`), or for a folder: the sessions it was off for count as read (mark_read).
+    On resume only those written to since the pause: what an earlier one left is still to be learned."""
+    since = parse_stamp(core.wiki.read_text(paused_path())) if resuming else None
+    for session in known_sessions():
+        rec = basic.read_session(session) or {}
+        # a subagent's record names no folder: it worked where its session did
+        cwd = rec.get("cwd") or (basic.read_session(session.split("-agent-")[0]) or {}).get("cwd")
+        try:
+            if learning_off(cwd) and (since is None or os.path.getmtime(rec.get("transcript") or "") >= since):
+                mark_read(session)
+        except (OSError, TypeError):
+            continue
+
+
+def left_unread(current, now):
+    """[session] whose transcript holds a part no extraction read, the one written to longest ago first (so that what was
+    said later is learned later). Not `current`, the session that starts (its own hooks read it, also when it was
+    resumed), nor its subagents; not one at work, not one from long ago, not one bound to an identity that is gone."""
+    ids, found = set(core.identities().values()), []
+    for session in known_sessions():
+        if session == current or session.startswith(current + "-agent-"):
+            continue
+        rec = basic.read_session(session) or {}
+        try:
+            st = os.stat(rec.get("transcript") or "")
+            offset = int(rec.get("offset") or 0)
+        except (OSError, TypeError, ValueError):
+            continue  # no transcript, or Claude Code's cleanup took it
+        tried = rec.get("catch_up") if isinstance(rec.get("catch_up"), dict) else {}
+        if st.st_size == offset or not CATCH_UP_IDLE <= now - st.st_mtime <= CATCH_UP_DAYS * 86400 \
+                or rec.get("identity") and rec["identity"] not in ids \
+                or tried.get("offset") == offset and tried.get("tries", 0) >= CATCH_UP_TRIES:
+            continue
+        found.append((st.st_mtime, session))
+    return [session for _, session in sorted(found)]
+
+
+def said_long_ago(session, now):
+    """Whether the newest thing the unread part of `session` says is older than CATCH_UP_DAYS: a copied or restored
+    transcript looks new."""
+    rec = basic.read_session(session) or {}
+    try:
+        lines, _ = read_new(rec["transcript"], int(rec.get("offset") or 0))
+    except (KeyError, OSError):
+        return True  # gone meanwhile
+    said = parse_stamp(transcript_meta(lines).get("said"))
+    return said is not None and now - said > CATCH_UP_DAYS * 86400
+
+
+def catch_up_path():
+    return os.path.join(learn_dir(), "catch-up.json")
+
+
+def catch_up_calls(now):
+    """When the catch-ups of the last CATCH_UP_EVERY seconds asked the model."""
+    calls = core.user_json(catch_up_path()).get("calls")
+    return [t for t in (calls if isinstance(calls, list) else []) if isinstance(t, (int, float)) and 0 <= now - t < CATCH_UP_EVERY]
+
+
+def cmd_catch_up(args):
+    """`claudentity learn catch-up`, which a session start (`--session`) starts in the background: the end of a session is
+    lost when its SessionEnd hook did not run or was cut off (a closed terminal, a busy PC), so what earlier sessions left
+    unread is extracted now, one at a time."""
+    if settings().get("enabled") is False or not core.try_lock("learn-catch-up"):
+        return 0  # paused; or another start's catch-up is at it
+    try:
+        for session in left_unread(args.session, time.time()):
+            now = time.time()
+            if len(catch_up_calls(now)) >= CATCH_UP_CALLS or over_budget() is not None or limited():
+                break  # the rest waits for a later start
+            if not said_long_ago(session, now) and not catch_up_one(session):
+                break  # what failed for one most likely fails for the next
+    finally:
+        core.unlock("learn-catch-up")
+    sync_teams()
+    return 0
+
+
+def catch_up_one(session):
+    """Extract what `session` left unread. False when the extraction failed."""
+    name, asked = "learn-" + session, []
+    if not core.try_lock(name):
+        return True  # its own extraction runs
+
+    def count(more):
+        """Before the call, so that one that is cut off counts too; taken back when claude did not start."""
+        now, rec = time.time(), basic.read_session(session) or {}
+        old = rec.get("catch_up") if isinstance(rec.get("catch_up"), dict) else {}
+        tries = old.get("tries", 0) if old.get("offset") == rec.get("offset") else 0
+        basic.touch_session(session, failed_at=None, catch_up={"offset": rec.get("offset"), "tries": max(0, tries + more)})
+        calls = catch_up_calls(now)
+        core.write_json_atomic(catch_up_path(), {"calls": calls + [now] if more > 0 else calls[:-1]})
+
+    def asking():
+        count(1)
+        asked.append(session)
+    try:
+        code = extract_locked(session, asking=asking)
+        if code and asked and not (basic.read_session(session) or {}).get("failed_at"):
+            count(-1)
+        return not code
+    finally:
+        core.unlock(name)
 
 
 # ---------------------------------------------------------------- the curator
@@ -1441,16 +1675,25 @@ def failed_path():
     return os.path.join(learn_dir(), "failed.json")
 
 
-def set_failed(error):
+def set_failed(error, began=None, missing=False):
     """The newest extraction's failure (None: it answered), for `learn status` and the learned line of later sessions:
-    a learner that fails every time (a model claude does not know, a lost login) must not stay silent."""
+    a learner that fails every time (a model claude does not know, a lost login) must not stay silent. `began`: when the
+    failed one began: not kept when another has worked since. `missing`: claude was not there; `since` is when that began,
+    with no extraction that worked, or failed in another way, in between."""
+    now = time.time()
     try:
-        if error is None:
-            if os.path.exists(failed_path()):
-                os.remove(failed_path())
-        else:
-            core.write_json_atomic(failed_path(), {"at": core.wiki.stamp(), "error": first_line(error)})
-    except (IOError, OSError):
+        with core.locked("failed", 10):
+            if error is None:
+                core.write_json_atomic(failed_path(), {"worked": now})
+                return
+            old = core.user_json(failed_path())
+            if began is not None and began <= float(old.get("worked") or 0) <= now:
+                return
+            rec = {"at": core.wiki.stamp(), "error": first_line(error)}
+            if missing:
+                rec.update(since=old.get("since") or now, last=now)
+            core.write_json_atomic(failed_path(), rec)
+    except (IOError, OSError, TypeError, ValueError, core.StateError):
         pass
 
 
@@ -1460,9 +1703,10 @@ def last_failure():
 
 
 def failure_notice(session):
-    """"learning failed: ..." once per session for the newest failure, else ""."""
+    """"learning failed: ..." once per session for the newest failure, else "". A claude that was not there is most
+    likely one that updates itself, and there is nothing to do for the user: told once it is so for STUCK_AFTER."""
     rec = last_failure()
-    if not rec:
+    if not rec or rec.get("since") and rec.get("last", 0) - rec["since"] < STUCK_AFTER:
         return ""
     marker = notice_path(session, "failnoticed")
     if core.wiki.read_text(marker) == rec.get("at"):
@@ -1590,6 +1834,7 @@ def apply_entry(entry):
         cwd = session_folder(meta) if there else None
         agent = (basic.read_session(entry.get("session")) or {}).get("agent")
         removals, rules_full = 0, False
+        since, gone_labels = forgotten_since(ident, meta.get("said")), set()
         labels, links = {}, {"journal": [], "forgot": [], "unforgot": []}  # the answer's own tags; what it took
         for item in entry.get("items") or []:
             if not isinstance(item, dict):
@@ -1614,6 +1859,13 @@ def apply_entry(entry):
             if not identity and item.get("target") != "user":
                 note("dropped, no identity for session %s: %s" % (entry.get("session"), json.dumps(item, ensure_ascii=False)[:200]))
                 continue
+            if not removing:
+                item, lost = without_forgotten(item, since)
+                if lost:
+                    note("dropped, forgotten after it was said: %s" % json.dumps(lost, ensure_ascii=False)[:200])
+                if not item:
+                    gone_labels.update(t for t in [lost.get("tag")] if isinstance(t, str))
+                    continue
             extra, why = {}, None
             if there and who != SHARED and item.get("target") == "rules" and (removing or isinstance(item.get("replaces"), str)):
                 took = aside("proposing a change of the team's rules", rule_change, identity, ident, item, cwd, entry.get("session"))
@@ -1649,7 +1901,8 @@ def apply_entry(entry):
                             took["forgot"][0][1].update(tag=key_tag(extra["_gone"][0]), by=by)
                             set_forgotten([(owner, f, True) for owner, f in took["forgot"]])
                         else:
-                            took = forget_links(ident, wiki_owner(ident, folder), item_rel(item), gone, extra.get("_gone"))
+                            took = forget_links(ident, wiki_owner(ident, folder), item_rel(item), gone, extra.get("_gone"),
+                                                when=meta["said"] if said_stamp(meta.get("said")) else None)
                         links["journal"] += took["journal"]
                         links["forgot"] += took["forgot"]
                 else:
@@ -1718,7 +1971,11 @@ def apply_entry(entry):
                 _changed[identity] = cwd
         links["held"] = held_gone(identity, own_before)
         save_undo(ident or SHARED, folders[0], session, before, snapshot(identity), facts, undo_meta, links)  # unbound: `undo --identity shared`
-        aside("the journal", write_journal, ident, entry, None, labels)
+        said = parse_stamp(meta.get("said"))
+        late = said if said is not None and time.time() - said > CATCH_UP_IDLE else None  # read late: dated when it was done
+        entry["journal"] = [l for l in entry.get("journal") or [] if isinstance(l, str) and not (
+            line_tags(l) & (since["tags"] | gone_labels) or whole_fact(l) in since["texts"])]
+        aside("the journal", write_journal, ident, entry, late, labels)
         drop_held(ident, links["held"])
         rec = basic.read_session(session) if session else None
         if rec and rules_full:
@@ -1889,7 +2146,10 @@ def cmd_rules(args):
                     done = tracked(folder, {"source": "extract", "evidence": "user"},
                                    lambda: w.memory_add(folder, "rules", text, "user", dup_ok=True))
                 else:
+                    gone = w.entry_holding(folder, "rules", text)
                     done = tracked(folder, None, lambda: w.memory_remove(folder, "rules", text, "user"))
+                    # an earlier session that is read later must not bring it back; `rules add` takes it off the list
+                    set_forgotten([(record_id(identity), {"text": gone, "tag": fact_tag("rules.md", gone), "rel": "rules.md"}, True)])
         except w.WikiError as e:
             theirs = core.team_wiki(identity) if identity != SHARED else None
             if args.action == "remove" and e.kind == "no_match" and theirs and any(text in r for r in w.memory_entries(theirs, "rules")):
@@ -2934,6 +3194,43 @@ def forgotten_tags(ident=None):
     return set(f["tag"] for v in lists if isinstance(v, list) for f in v if isinstance(f, dict) and isinstance(f.get("tag"), str))
 
 
+def whole_fact(line):
+    """A line as it is compared with a forgotten fact: its bullet and tags aside, spaces collapsed, case and a closing full
+    stop ignored."""
+    return " ".join(untagged(BULLET.sub("", line.strip())).split()).rstrip(".").lower()
+
+
+def forgotten_since(ident, said):
+    """{"tags", "texts"} of what the user forgot after `said`, the time of the newest message an extraction read: what was
+    said before a forget teaches nothing again, however late it is read."""
+    when, rows = parse_stamp(said), []
+    for owner in ([ident, team_owner(ident)] if ident else []) + [SHARED]:
+        rows += [f for f in forgotten(owner) if isinstance(f, dict) and when is not None and (parse_stamp(f.get("time")) or 0) >= when]
+    return {"tags": set(f["tag"] for f in rows if isinstance(f.get("tag"), str)),
+            "texts": set(whole_fact(f["text"]) for f in rows if isinstance(f.get("text"), str) and f["text"].strip())}
+
+
+def without_forgotten(item, since):
+    """(item, what was taken out of it) of an item that writes: without the lines that forgotten_since names; item None
+    when nothing is left, or when it says itself that it brings one of them back."""
+    text = str(item.get("text") or "")
+
+    def hit(line):
+        line = line.encode("utf-8", "replace").decode("utf-8")  # half of a surrogate pair has no tag
+        return whole_fact(line) in since["texts"] or fact_tag(item_rel(item), line) in since["tags"]
+    if set(unforget_tags(item.get("unforgets"))) & since["tags"]:
+        return None, item
+    if item.get("target") != "page":
+        return (None, item) if hit(" ".join(text.split())) else (item, None)
+    lines = text.splitlines()
+    keep = [l for l in lines if not l.strip() or not hit(l)]
+    if len(keep) == len(lines):
+        return item, None
+    if not any(l.strip() and not l.startswith("when:") for l in keep):
+        return None, item
+    return dict(item, text=NL.join(keep)), dict(item, text=NL.join(l for l in lines if l not in keep))
+
+
 def unforget(tags, team=None):
     """Lines written to a wiki again (the user taught them again) leave the forgotten list (a team's: team.merge takes
     them off it; with `team`, a team_owner, they go at once: other words that bring a fact back have another tag).
@@ -2974,10 +3271,10 @@ FORGOTTEN_SHOWN = 50  # the newest of them the extractor is shown
 FORGOTTEN_OWN = 25  # of which the identity's own, when it has them
 
 
-def forget_links(ident, owner, rel, gone, keys=(), tags=None):
+def forget_links(ident, owner, rel, gone, keys=(), tags=None, when=None):
     """After the line `gone` of file `rel` left the wiki of `owner`: the journal lines tagged with it go, and it goes
     on the forgotten list. {"journal": [the journal lines taken], "forgot": [[owner, {"text", "tag", "rel"}]]}, what an
-    undo record keeps to put them back. With `tags`, those of facts a teammate forgot, only the lines of the identity's
+    undo record keeps to put them back. `when`: the stamp it is forgotten as of (now, when None). With `tags`, those of facts a teammate forgot, only the lines of the identity's
     own journal that carry one go: what others write names no text to look for, and the team's list has the facts."""
     if tags is not None:
         mine, tags = os.path.normcase(journal_dir(ident)), set(tags)
@@ -2988,6 +3285,8 @@ def forget_links(ident, owner, rel, gone, keys=(), tags=None):
     taken = drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & tags) if line_tags(l)
                                else journal_fact(l) == same, everyone=owner == SHARED)
     fact = {"text": " ".join(gone.split()), "tag": fact_tag(rel, gone), "rel": rel}
+    if when:
+        fact["time"] = when
     if not team_forgotten_path(owner):  # forget_team_line has listed it already
         set_forgotten([(owner, fact, True)])
     return {"journal": taken, "forgot": [[owner, fact]]}
@@ -3316,7 +3615,11 @@ def cmd_learn_set(action, folder):
     learn = config.get("learn") if isinstance(config.get("learn"), dict) else {}
     tops = exclude_list(learn.get("exclude"))  # a single path written by hand is kept
     if action != "status":
+        if action in ("resume", "include"):
+            mark_unlearned(action == "resume")
         if action == "pause":
+            if learn.get("enabled") is not False:
+                files.write_text_atomic(paused_path(), core.wiki.stamp())
             learn["enabled"] = False
         elif action == "resume":
             learn.pop("enabled", None)
@@ -3379,6 +3682,9 @@ def add_parser(sub):
     ex = ls.add_parser("extract", help="ask a small model what a session learned, then apply it")
     ex.add_argument("--session", required=True)
     ex.set_defaults(func=lambda args: cmd_extract(args))
+    cu = ls.add_parser("catch-up", help="extract what earlier sessions left unread (a session start runs it)")
+    cu.add_argument("--session", required=True, help="the session that starts: its own hooks read it")
+    cu.set_defaults(func=lambda args: cmd_catch_up(args))
     ap = ls.add_parser("apply", help="the curator: write the queued extractions into the wikis")
     ap.set_defaults(func=lambda args: cmd_apply())
     ls.add_parser("pause", help="learn nothing from any session until `claudentity learn resume`") \
