@@ -6,6 +6,7 @@ import difflib
 import hashlib
 import io
 import json
+import locale
 import os
 import re
 import subprocess
@@ -541,6 +542,9 @@ def learner_settings():
     env.pop("CLAUDE_CODE_PLUGIN_DIRS", None)
     lean = dict((k, user[k]) for k in CREDENTIAL_KEYS if k in user)
     lean["env"] = env
+    # `--setting-sources project` still reads the CLAUDE.md and rules of every folder above learn/, and the user's home
+    # is one of them. "**" and not their names: without a CLAUDE.md, claude reads an AGENTS.md there
+    lean["claudeMdExcludes"] = ["**"]
     path = os.path.join(learn_dir(), "learner-settings.json")
     try:  # the file may hold the user's keys, so owner-only
         files.write_text_atomic(path, json.dumps(lean, ensure_ascii=False, indent=2, sort_keys=True) + NL,
@@ -548,6 +552,22 @@ def learner_settings():
     except (IOError, OSError):
         return None
     return path
+
+
+def system_encoding():
+    """What the system's own programs print in: on Windows the console's code page (949 on a Korean one), not UTF-8."""
+    return "oem" if os.name == "nt" else locale.getpreferredencoding(False)
+
+
+def printed(data):
+    """What a failed command printed, as text: each line UTF-8 (claude's), else in the system's encoding (cmd.exe's)."""
+    out = []
+    for raw in data.split(b"\n"):
+        try:
+            out.append(raw.decode("utf-8"))
+        except UnicodeDecodeError:
+            out.append(raw.decode(system_encoding(), "replace"))
+    return NL.join(out)
 
 
 class NotStarted(RuntimeError):
@@ -576,7 +596,7 @@ def run_model(prompt, session=None):
     if core.timed_out(p):
         # an extraction takes seconds (measured: 2 to 6): one that hangs this long waits on something else,
         # so say what it printed before it was stopped (seen live: only "took more than 300 s", no cause)
-        said = first_line(p.stderr.decode("utf-8", "replace")) or first_line(p.stdout.decode("utf-8", "replace"))
+        said = first_line(printed(p.stderr)) or first_line(printed(p.stdout))
         raise RuntimeError("claude -p took more than %d s (model %s, prompt %d KB)%s"
                            % (TIMEOUT, cfg["model"], len(prompt.encode("utf-8")) // 1024,
                               ": it printed: %s" % said if said else ", printing nothing"))
@@ -585,7 +605,7 @@ def run_model(prompt, session=None):
         # claude's own answer names the cause ("Not logged in"); stderr may hold only a warning a gateway build
         # prints on every call (`unrecognized_model`), so it comes second (issue #1)
         raise RuntimeError("claude -p exited %d: %s" % (p.returncode, failed_answer(out)
-                                                        or first_line(p.stderr.decode("utf-8", "replace") or out)))
+                                                        or first_line(printed(p.stderr) or printed(p.stdout))))
     try:
         env_json = json.loads(out)
     except ValueError:

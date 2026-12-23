@@ -775,7 +775,7 @@ class TestCurator(LearnBase):
         self.assertEqual((env["CLAUDENTITY_LEARNER"], env["ANTHROPIC_API_KEY"]), ("1", "k"))
         argv = rt.call_args[0][0]
         with io.open(argv[argv.index("--settings") + 1], encoding="utf-8") as f:
-            self.assertEqual(list(json.load(f)), ["env"])
+            self.assertEqual(list(json.load(f)), ["claudeMdExcludes", "env"])
 
     def test_the_learner_keeps_the_users_credentials_and_nothing_else(self):
         # issue #1: with only `env`, a user who logs in through apiKeyHelper had a learner that was never logged in
@@ -787,7 +787,7 @@ class TestCurator(LearnBase):
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": folder}):
             with io.open(learn.learner_settings(), encoding="utf-8") as f:
                 got = json.load(f)
-        self.assertEqual(sorted(got), ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "env", "forceLoginMethod"])
+        self.assertEqual(sorted(got), ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "claudeMdExcludes", "env", "forceLoginMethod"])
         self.assertEqual((got["apiKeyHelper"], got["env"]["HTTPS_PROXY"]), ("/bin/key.sh", "http://p"))
 
     def test_a_failed_call_names_claudes_own_answer_not_a_stderr_warning(self):
@@ -804,6 +804,21 @@ class TestCurator(LearnBase):
         with self.assertRaises(RuntimeError) as got:
             learn.run_model("hi")
         self.assertIn("bad flag", str(got.exception))
+
+    def test_the_learner_reads_no_instruction_file(self):
+        # a CLAUDE.md or rule of the user or of a folder above learn/ came with every extraction (its home is in ~)
+        with io.open(learn.learner_settings(), encoding="utf-8") as f:
+            self.assertEqual(json.load(f).get("claudeMdExcludes"), ["**"])
+
+    def test_the_systems_error_text_is_read_in_its_own_code_page(self):
+        korean = u"\uc9c0\uc815\ub41c \ud30c\uc77c\uc744 \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4"  # cmd.exe's, code page 949
+        with mock.patch.object(learn, "system_encoding", lambda: "cp949", create=True):
+            for raw in (korean.encode("utf-8"), korean.encode("cp949"), b"caf\xc3\xa9: " + korean.encode("utf-8") + b"\n" + korean.encode("cp949")):
+                done = subprocess.CompletedProcess([], 1, b"", raw)
+                with mock.patch.object(core, "run_timed", lambda *a, **kw: done):
+                    with self.assertRaises(RuntimeError) as e:
+                        learn.run_model("hello")
+                self.assertIn(korean, str(e.exception))
 
     @unittest.skipIf(os.name == "nt", "file modes are POSIX")
     def test_the_learner_settings_are_owner_only(self):
