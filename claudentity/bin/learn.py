@@ -31,9 +31,9 @@ MATCH_RATIO = 0.6  # a new identity's soul line this close to an existing identi
 # model: the extractor's; every_kb: transcript growth before the Stop hook extracts mid-session; first_kb: the
 # same for a session's first extraction (so its first facts show while it runs); min_chars: a condensed session
 # shorter than this asks no model (an empty or one-line session); daily_usd: no extraction once today's calls
-# cost this much (0: no cap); enabled: false pauses learning; exclude: folders whose sessions are never read
+# cost this much (0, the default: no cap); enabled: false pauses learning; exclude: folders whose sessions are never read
 # journal_days: how long the journal (a few lines per extraction of what the session did) keeps a month's file (0: no journal)
-LEARN_DEFAULTS = {"model": "sonnet", "every_kb": 200, "first_kb": 50, "min_chars": 150, "daily_usd": 2.0,
+LEARN_DEFAULTS = {"model": "sonnet", "every_kb": 200, "first_kb": 50, "min_chars": 150, "daily_usd": 0,
                   "enabled": True, "exclude": [], "journal_days": 90}
 
 
@@ -1465,7 +1465,7 @@ def take_notice(session):
     except (IOError, OSError):
         return ""
 
-COST_LOG_MAX = 256 * 1024  # bytes of cost.log kept (thousands of days at the daily cap's pace); its older half goes
+COST_LOG_MAX = 256 * 1024  # bytes of cost.log kept (some two thousand extractions); its older half goes
 
 
 def cost_path():
@@ -1487,9 +1487,9 @@ def add_cost(session, cost):
             files.write_text_atomic(cost_path(), tail[tail.find(b"\n") + 1:])
 
 
-def cost_today():
-    """What today's extractions cost: the log's end only (today is at its end; it is bounded anyway)."""
-    today, total = time.strftime("%Y-%m-%d"), 0.0
+def cost_sum(counts):
+    """What the extractions whose cost.log row `counts` says yes to cost: the log's end only (it is bounded anyway)."""
+    total = 0.0
     try:
         with io.open(cost_path(), "rb") as f:
             f.seek(max(0, os.fstat(f.fileno()).st_size - COST_LOG_MAX))
@@ -1499,11 +1499,22 @@ def cost_today():
     for l in data.split(b"\n"):
         try:
             r = json.loads(l.decode("utf-8"))
-            if same_local_day(r.get("time"), today):
+            if counts(r):
                 total += float(r.get("cost") or 0)
         except (ValueError, TypeError, AttributeError):
             continue
     return round(total, 4)
+
+
+def cost_today():
+    """What today's extractions cost, every session's together."""
+    today = time.strftime("%Y-%m-%d")
+    return cost_sum(lambda r: same_local_day(r.get("time"), today))
+
+
+def cost_of_session(session):
+    """What one session's extractions cost, on whatever day they ran."""
+    return cost_sum(lambda r: r.get("session") == session)
 
 
 EVIDENCE = prov.EVIDENCE[:2]  # what an item may claim: the user said it, or the session observed it
@@ -2472,6 +2483,8 @@ def cmd_learned(args):
                "icons": config.get("icons") if config.get("icons") in core.ICON_SETS else "emoji"}
         if any(core.team_link(n) for n in ([identity] if identity in ids else [] if identity else ids)):
             out["shared"] = shared_count(mine)  # only with a team: without one the output is as it was
+        if args.session:
+            out["session_cost"] = cost_of_session(args.session)
         notice = (take_notice(args.session) or failure_notice(args.session)) if args.session else ""
         if notice:  # shown once: the next call finds it gone
             out["notice"] = notice

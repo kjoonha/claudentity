@@ -1,5 +1,5 @@
 // claudentity mod: a thin shell around bin/claudentity.py for a session bound to an identity. It draws the
-// learned line above the prompt (`✦ <identity> · learned N today[ · N shared]`, opening to the newest facts, each with an X
+// learned line above the prompt (`✦ <identity> · learned N today[ · N shared][ · $N this session]`, opening to the newest facts, each with an X
 // that forgets it) and a row on the status line, puts what the identity learned elsewhere (and, on the first
 // prompt, the wiki lines that fit it) beside a prompt, and lets claudentity's read-only commands run without a
 // permission prompt. All decisions live in claudentity.py; an unbound session runs no Python at all.
@@ -200,7 +200,7 @@ async function refreshLearnedOnce($: any): Promise<void> {
         if (typeof out.statusline === 'boolean') statusOn = out.statusline
         if (typeof out.icons === 'string') icons = out.icons
         next = {
-          identity: out.identity, today: Number(out.today) || 0, cost: Number(out.cost) || 0, notice: String(out.notice ?? ''),
+          identity: out.identity, today: Number(out.today) || 0, cost: Number(out.session_cost) || 0, notice: String(out.notice ?? ''),
           shared: Number(out.shared) || 0,
           memory: memoryOf(out.memory),
           lines: Array.isArray(out.lines) ? out.lines.map((l: any) => ({ text: String(l?.text ?? ''), forget: String(l?.forget ?? l?.text ?? ''), removed: l?.action === 'remove', team: l?.wiki === 'team' })) : [],
@@ -343,7 +343,7 @@ function dropToFit<T extends Part>(parts: T[], width: number | undefined, sep: s
 const INK = { lavender: '#b9a6ff', green: '#7ee8a6', yellow: '#ffd866', red: '#ff6b6b', magenta: '#e58bff', dim: '#6b6880' }
 
 /** What claudentity's status line row shows: the identity, the context and memory used, facts learned today and
- * what the learning cost today. */
+ * what this session's learning cost. */
 export type StatusBits = { who: string, ctx?: number, memory?: Memory | null, today?: number, cost?: number }
 type Bit = Part & { color?: string }
 
@@ -441,7 +441,7 @@ export const register: Register = on => {
         <Button key="learned" plain onPress={() => void update($, learnedOpen, v => !v)}>
           <Text dimColor wrap="truncate-end"><Text color="magenta">✦</Text>{got.notice
             ? ` ${got.notice.replace(/\s+/g, ' ')}`
-            : ` ${got.identity} · learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)}` : ''}`}</Text>
+            : ` ${got.identity} · learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)} this session` : ''}`}</Text>
         </Button>
         {open ? got.lines.slice(-LEARNED_SHOWN).map((l, i) => (
           <Box key={`fact-${i}`}>

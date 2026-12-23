@@ -1092,6 +1092,23 @@ class TestTrust(LearnBase):
                 f.write(b"{torn" + head * 50 + json.dumps({"time": core.wiki.stamp(), "cost": 0.5}).encode() + b"\n")
             self.assertAlmostEqual(learn.cost_today(), 0.5)
 
+    def test_a_sessions_cost_is_its_own_whatever_the_day(self):
+        self.add_identity("backend", "the API")
+        self.bind(identity="backend")
+        self.bind("s2", identity="backend")
+        os.makedirs(learn.learn_dir(), exist_ok=True)
+        with io.open(learn.cost_path(), "w", encoding="utf-8", newline="\n") as f:  # s1 began on an earlier day
+            f.write(json.dumps({"time": "2020-01-01T00:00:00Z", "session": "s1", "cost": 0.5}) + u"\n{torn\n")
+        learn.add_cost("s1", 0.25)
+        learn.add_cost("s2", 0.04)
+        for sid, cost in (("s1", 0.75), ("s2", 0.04)):
+            self.assertEqual(self.cli("learned", "--session", sid, "--json"), 0, self.err)
+            out = json.loads(self.out)
+            self.assertAlmostEqual(out["session_cost"], cost)
+            self.assertAlmostEqual(out["cost"], 0.29)  # every session's, today
+        self.assertEqual(self.cli("learned", "--json"), 0, self.err)
+        self.assertNotIn("session_cost", json.loads(self.out))  # no session was asked about
+
     def test_the_extractors_cost_is_recorded_and_summed_for_today(self):
         self.add_identity("backend", "the API")
         self.append(line("user", "run the tests"), line("assistant", "ok"))
@@ -1904,7 +1921,7 @@ class TestSharedLearning(LearnBase):
         self.bind(identity="backend")
         self.assertEqual(self.cli("learned", "--session", "s1", "--json"), 0, self.err)
         out = json.loads(self.out)
-        self.assertEqual(sorted(out), ["cost", "icons", "identity", "lines", "memory", "statusline", "today"])
+        self.assertEqual(sorted(out), ["cost", "icons", "identity", "lines", "memory", "session_cost", "statusline", "today"])
         self.assertEqual(out["identity"], "backend")
         self.assertEqual(out["today"], 2)
         # the status line's: how full the identity's memory.md is, and whether claudentity's row shows
@@ -1919,7 +1936,7 @@ class TestSharedLearning(LearnBase):
         self.assertEqual(len(self.out.strip().splitlines()), 4)
         self.bind("s2", identity=None)
         self.assertEqual(self.cli("learned", "--session", "s2", "--json"), 0)
-        self.assertEqual(json.loads(self.out), {"identity": None, "today": 0, "cost": 0, "lines": [], "memory": None,
+        self.assertEqual(json.loads(self.out), {"identity": None, "today": 0, "cost": 0, "session_cost": 0, "lines": [], "memory": None,
                                                 "statusline": True, "icons": "emoji"})
 
 
@@ -2158,6 +2175,17 @@ class TestControls(LearnBase):
         self.config(daily_usd=0)  # 0: no cap
         self.assertEqual(self.extract(), 0, self.err)
         self.assertEqual(len(self.calls()), 2)
+
+    def test_no_daily_cap_unless_the_config_sets_one(self):
+        self.add_identity("backend", "the API")
+        self.short_story()
+        self.bind(identity="backend")
+        learn.add_cost("other", 500)
+        self.answer(None, {"target": "memory", "text": "Run tests with SHOP_ENV=test"})
+        self.assertEqual(self.extract(), 0, self.err)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual(self.cli("learn", "status"), 0, self.err)
+        self.assertEqual(json.loads(self.out)["daily_usd"], 0)
 
     def test_pause_and_an_excluded_folder_read_nothing(self):
         self.add_identity("backend", "the API")

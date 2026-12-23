@@ -247,10 +247,10 @@ test('a learned fact with a newline stays one row', async ($, on) => {
   }
 })
 
-test('the line shows today\'s cost, a notice once, and a fact\'s X runs claudentity forget', async ($, on) => {
+test('the line shows what this session\'s learning cost, a notice once, and a fact\'s X runs claudentity forget', async ($, on) => {
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
-  learnedOut = { identity: 'toy', today: 2, cost: 0.0412, notice: 'new identity toy: the toy shop', lines: [
+  learnedOut = { identity: 'toy', today: 2, cost: 1.97, session_cost: 0.0412, notice: 'new identity toy: the toy shop', lines: [
     { text: 'fact a', forget: 'fact a' }, { text: 'page t: line b (+1 lines)', forget: 'line b' }, { text: 'removed: fact c', action: 'remove' }] }
   sessionRecord = `{"identity": "${TOY_ID}"}`
   const runs: Run[] = []
@@ -264,7 +264,7 @@ test('the line shows today\'s cost, a notice once, and a fact\'s X runs claudent
     // the next refresh finds no notice: the normal line, with the cost
     learnedOut = { ...learnedOut, notice: undefined }
     await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-    expect(await ui.find({ type: 'Text', text: /toy · learned 2 today · \$0\.04/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /toy · learned 2 today · \$0\.04 this session$/ })).toBeTruthy()
     await ui.press({ key: 'learned' })
     expect(await ui.find({ type: 'Text', text: '• removed: fact c' })).toBeTruthy()
     expect(await ui.find({ key: 'forget-2' })).toBeFalsy()
