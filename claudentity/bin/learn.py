@@ -1001,16 +1001,31 @@ def left_unread(current, now):
     return [session for _, _, session in sorted(found)]
 
 
+def catch_up_since_path():
+    return os.path.join(learn_dir(), "catch-up-since")
+
+
 def catch_up_since():
     """When this home first caught up, in seconds: written down at its first session start, and nothing said before it is
     ever caught up on. An earlier claudentity left unread, with no mark, also what was said while learning was paused or in
-    an excluded folder: that looks like a lost end. A time that cannot be read, or is in the future, is written new."""
-    path = os.path.join(learn_dir(), "catch-up-since")
+    an excluded folder: that looks like a lost end. A time that cannot be read is written new; one in the future stays, and nothing is
+    caught up on until then (every transcript was last written before it): a clock that is behind for one start would
+    else open up what was said before the update (`learn status` says it: catch_up_stopped)."""
+    path = catch_up_since_path()
     since = parse_stamp(core.read_text(path).strip())
-    if since is None or since > time.time():
+    if since is None:
         files.write_text_atomic(path, core.wiki.stamp())
         since = int(time.time())
     return since
+
+
+def catch_up_stopped():
+    """What `learn status` says when catch-up-since is in the future, else None."""
+    text = core.read_text(catch_up_since_path()).strip()
+    if (parse_stamp(text) or 0) <= time.time():
+        return None
+    return ("the ends of cut-off sessions are not caught up on until %s: %s is in the future. Set the PC's clock right; if it "
+            "is right, delete that file" % (text, catch_up_since_path().replace("\\", "/")))
 
 
 def worth_a_call(session, now):
@@ -3716,6 +3731,8 @@ def cmd_learn_set(action, folder):
            "model": cfg.get("model"), "daily_usd": cfg.get("daily_usd"), "cost_today": cost_today()}
     if last_failure():  # the newest extraction failed: learning may be failing every time
         out["last_error"] = last_failure()
+    if catch_up_stopped():
+        out["catch_up"] = catch_up_stopped()
     print(json.dumps(out, ensure_ascii=False))
     return 0
 

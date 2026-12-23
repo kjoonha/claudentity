@@ -277,13 +277,41 @@ class TestCatchUp(CatchUpBase):
         self.catch_up()
         self.assertTrue(self.read("bad1"))  # not given up
 
-    def test_a_since_that_is_not_readable_or_in_the_future_is_written_new(self):
-        for data in (u"2026-12-23T00:00:00Z".encode("utf-16"), b"\x00" * 20, b"", iso(self.now + 9999 * HOUR)[:19].encode() + b"Z"):
+    def test_a_since_that_is_not_readable_is_written_new(self):
+        for data in (u"2026-12-23T00:00:00Z".encode("utf-16"), b"\x00" * 20, b""):
             with io.open(self.since, "wb") as f:
                 f.write(data)
             self.hook("session-start", "s1")
             self.assertNotIn("claudentity is off", self.out)
             self.assertAlmostEqual(learn.parse_stamp(core.read_text(self.since).strip()), time.time(), delta=60)
+
+    def test_a_start_with_the_clock_behind_opens_nothing_said_before_the_update(self):
+        core.wiki._write(self.since, iso(self.now - HOUR)[:19] + "Z")
+        self.left("paused-then", hours=3)
+        behind = self.now - 9 * HOUR
+        with mock.patch.object(learn.time, "time", lambda: behind), \
+                mock.patch.object(core.wiki, "stamp", lambda: iso(behind)[:19] + "Z"):
+            self.hook("session-start", "s1")
+            self.catch_up("s1")
+        self.hook("session-start", "s2")  # the clock is right again
+        self.catch_up("s2")
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(core.read_text(self.since).strip(), iso(self.now - HOUR)[:19] + "Z")
+
+    def test_a_since_in_the_future_stops_the_catch_up_and_learn_status_says_so(self):
+        self.left("old")
+        self.assertEqual(self.cli("learn", "status"), 0, self.err)
+        self.assertNotIn("catch_up", json.loads(self.out))
+        core.wiki._write(self.since, iso(self.now + 9 * HOUR)[:19] + "Z")
+        self.catch_up()
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.cli("learn", "status"), 0, self.err)
+        said = json.loads(self.out)["catch_up"]
+        self.assertIn("clock", said)
+        self.assertIn("catch-up-since", said)
+        core.wiki._write(self.since, iso(self.now - 9 * HOUR)[:19] + "Z")
+        self.catch_up()
+        self.assertTrue(self.read("old"))  # nothing was given up meanwhile
 
     def test_only_an_answer_of_no_use_or_a_call_that_cost_counts_towards_giving_up(self):
         self.left("old")
