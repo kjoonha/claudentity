@@ -479,16 +479,21 @@ def find_claude(name="claude"):
     through cmd.exe (which re-parses & % ^ | in arguments and survives a kill): start the
     claude.exe the shim names instead."""
     found = shutil.which(name)
-    if not found or not found.lower().endswith(".cmd"):
-        return found or name
+    exe = shim_exe(found)
+    return exe if exe and os.path.isfile(exe) else found or name
+
+
+def shim_exe(program):
+    """The claude.exe that npm's `program` (claude.cmd) names, there or not; None for any other program."""
+    if not program or not program.lower().endswith(".cmd"):
+        return None
     try:
-        with io.open(found, encoding="utf-8", errors="replace") as f:
+        with io.open(program, encoding="utf-8", errors="replace") as f:
             m = re.search(r'"%dp0%\\([^"]*claude\.exe)"', f.read(), re.I)
     except (IOError, OSError):
-        m = None
+        return None
     # the shim writes Windows separators: split on them, so the path holds on any system
-    exe = os.path.join(os.path.dirname(found), *m.group(1).split("\\")) if m else None
-    return exe if exe and os.path.isfile(exe) else found
+    return os.path.join(os.path.dirname(program), *m.group(1).split("\\")) if m else None
 
 
 def claude_argv():

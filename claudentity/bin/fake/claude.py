@@ -15,6 +15,7 @@ import sys
 
 def main():
     d = os.environ["FAKE_CLAUDE_DIR"]
+    sys.stdout.reconfigure(encoding="utf-8")  # as claude, whatever the system's code page is
     prompt = sys.stdin.buffer.read().decode("utf-8", "replace")
     with io.open(os.path.join(d, "scenario.json"), encoding="utf-8") as f:
         sc = json.load(f)

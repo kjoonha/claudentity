@@ -33,6 +33,9 @@ class LearnBase(Base):
         patch = mock.patch.object(basic, "spawn_sync", lambda name, cwd, now=False: self.spawned.append((name, cwd, now)))
         patch.start()
         self.addCleanup(patch.stop)
+        patch = mock.patch.multiple(learn, CLAUDE_WAIT=0, CLAUDE_POLL=0.01, create=True)  # a claude that is not there: no wait
+        patch.start()
+        self.addCleanup(patch.stop)
         os.environ.pop("CLAUDENTITY_LEARNER", None)
         self.transcript = self.path("t.jsonl")
         self.fake_dir = self.path("fakeclaude")
@@ -775,7 +778,7 @@ class TestCurator(LearnBase):
         self.assertEqual((env["CLAUDENTITY_LEARNER"], env["ANTHROPIC_API_KEY"]), ("1", "k"))
         argv = rt.call_args[0][0]
         with io.open(argv[argv.index("--settings") + 1], encoding="utf-8") as f:
-            self.assertEqual(list(json.load(f)), ["env"])
+            self.assertEqual(list(json.load(f)), ["claudeMdExcludes", "env"])
 
     def test_the_learner_keeps_the_users_credentials_and_nothing_else(self):
         # issue #1: with only `env`, a user who logs in through apiKeyHelper had a learner that was never logged in
@@ -787,7 +790,7 @@ class TestCurator(LearnBase):
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": folder}):
             with io.open(learn.learner_settings(), encoding="utf-8") as f:
                 got = json.load(f)
-        self.assertEqual(sorted(got), ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "env", "forceLoginMethod"])
+        self.assertEqual(sorted(got), ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "claudeMdExcludes", "env", "forceLoginMethod"])
         self.assertEqual((got["apiKeyHelper"], got["env"]["HTTPS_PROXY"]), ("/bin/key.sh", "http://p"))
 
     def test_a_failed_call_names_claudes_own_answer_not_a_stderr_warning(self):
@@ -804,6 +807,21 @@ class TestCurator(LearnBase):
         with self.assertRaises(RuntimeError) as got:
             learn.run_model("hi")
         self.assertIn("bad flag", str(got.exception))
+
+    def test_the_learner_reads_no_instruction_file(self):
+        # a CLAUDE.md or rule of the user or of a folder above learn/ came with every extraction (its home is in ~)
+        with io.open(learn.learner_settings(), encoding="utf-8") as f:
+            self.assertEqual(json.load(f).get("claudeMdExcludes"), ["**"])
+
+    def test_the_systems_error_text_is_read_in_its_own_code_page(self):
+        korean = u"\uc9c0\uc815\ub41c \ud30c\uc77c\uc744 \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4"  # cmd.exe's, code page 949
+        with mock.patch.object(learn, "system_encoding", lambda: "cp949", create=True):
+            for raw in (korean.encode("utf-8"), korean.encode("cp949"), b"caf\xc3\xa9: " + korean.encode("utf-8") + b"\n" + korean.encode("cp949")):
+                done = subprocess.CompletedProcess([], 1, b"", raw)
+                with mock.patch.object(core, "run_timed", lambda *a, **kw: done):
+                    with self.assertRaises(RuntimeError) as e:
+                        learn.run_model("hello")
+                self.assertIn(korean, str(e.exception))
 
     @unittest.skipIf(os.name == "nt", "file modes are POSIX")
     def test_the_learner_settings_are_owner_only(self):
@@ -1264,7 +1282,8 @@ class TestForgetLinks(LearnBase):
         self.assertEqual(self.cli("rules", "add", "Never push on Friday", "--identity", "backend"), 0, self.err)
         self.assertEqual(self.cli("rules", "remove", "push on Friday", "--identity", "backend"), 0, self.err)
         self.forget("--identity", "backend", "MANGO-42")
-        self.assertEqual(len(learn.forgotten(self.id("backend"))), 1)
+        self.assertEqual([f["text"] for f in learn.forgotten(self.id("backend"))],
+                         ["Never push on Friday", "The staging coupon is MANGO-42"])
 
     def test_undo_puts_a_line_back_into_its_own_entry_when_two_share_a_heading_and_second(self):
         self.soul_page()
@@ -2252,6 +2271,105 @@ class TestControls(LearnBase):
         basic.touch_session("s1", offset=os.path.getsize(self.transcript))
         self.append(line("user", "x" * 1100))
         self.assertFalse(basic.grown_enough("s1"))  # after that: every_kb
+
+
+class TestClaudeMissing(LearnBase):
+    """Claude Code's update takes claude away for some seconds: the extractor waits, and the user hears of it only when
+    it goes on."""
+
+    def setUp(self):
+        LearnBase.setUp(self)
+        self.add_identity("backend", "the API")
+        self.bind(identity="backend")
+        self.append(line("user", "run the tests with make check"))
+        self.answer(None, {"target": "memory", "text": "Run tests with make check"})
+
+    def notice(self, sid="s2"):
+        self.bind(sid, identity="backend")
+        self.assertEqual(self.cli("learned", "--session", sid, "--json"), 0, self.err)
+        return json.loads(self.out).get("notice", "")
+
+    def gone(self, times):
+        """run_timed that finds no claude for the first `times` starts."""
+        real, tries = core.run_timed, []
+
+        def run(*args, **kw):
+            tries.append(args)
+            if len(tries) <= times:
+                raise FileNotFoundError(2, "no such file")
+            return real(*args, **kw)
+        return mock.patch.object(core, "run_timed", run)
+
+    def test_a_claude_that_comes_back_is_waited_for(self):
+        with self.gone(2), mock.patch.object(learn, "CLAUDE_WAIT", 20):
+            self.assertEqual(self.extract(), 0, self.err)
+        self.assertIn("make check", self.memory("backend"))
+        self.assertEqual(self.notice(), "")
+
+    def test_the_wait_is_bounded_and_the_part_stays_unread(self):
+        start = time.time()
+        with self.gone(10 ** 6), mock.patch.object(learn, "CLAUDE_WAIT", 0.3):
+            self.assertNotEqual(self.extract(), 0)
+        self.assertLess(time.time() - start, 10)
+        rec = basic.read_session("s1")
+        self.assertEqual((rec["offset"], rec.get("failed_at")), (0, None))
+
+    def test_be_does_not_wait_for_it(self):
+        self.add_identity("other", "another thing")
+        start = time.time()
+        with self.gone(10 ** 6), mock.patch.object(learn, "CLAUDE_WAIT", 8):
+            self.assertEqual(self.cli("be", "other", "--session", "s1"), 0, self.err)
+        self.assertLess(time.time() - start, 6)  # the user waits for this command
+
+    def test_npms_shim_without_its_claude_exe_is_a_missing_claude(self):
+        # seen live: claude.cmd was there, the claude.exe it names was not; cmd.exe said so and exited 1, which passed
+        # for a call that ran
+        shim = self.write("npm/claude.cmd", '@ECHO off\r\n"%dp0%\\pkg\\bin\\claude.exe" %*\r\n')
+        os.chmod(shim, 0o755)
+        os.environ["CLAUDENTITY_CLAUDE"] = shim
+        self.assertNotEqual(self.extract(), 0)
+        self.assertIsNone(basic.read_session("s1").get("failed_at"))
+        self.assertIn("cannot run claude", learn.last_failure()["error"])
+        exe, polls = os.path.join(self.tmp, "npm", "pkg", "bin", "claude.exe"), []
+
+        def sleep(seconds):
+            polls.append(seconds)
+            if len(polls) == 2:
+                self.write("npm/pkg/bin/claude.exe", "")
+        done = subprocess.CompletedProcess([], 0, json.dumps({"result": '{"items": []}'}).encode("utf-8"), b"")
+        with mock.patch.object(learn, "CLAUDE_WAIT", 20), mock.patch.object(learn.time, "sleep", sleep), \
+                mock.patch.object(core, "run_timed", return_value=done) as run:
+            self.assertEqual(learn.run_model("hi")["items"], [])
+        self.assertEqual([os.path.normcase(c[0][0][0]) for c in run.call_args_list], [os.path.normcase(exe)])
+
+    def test_one_missing_claude_is_not_told_one_that_goes_on_is(self):
+        now = time.time()
+        with self.gone(10 ** 6):
+            self.assertNotEqual(self.extract(), 0)
+            self.assertEqual(self.notice(), "")
+            self.assertNotEqual(self.extract(), 0)  # another one within the same update
+            self.assertEqual(self.notice(), "")
+            with mock.patch.object(learn.time, "time", lambda: now + learn.STUCK_AFTER + 60):
+                self.assertNotEqual(self.extract(), 0)
+        self.assertIn("cannot run claude", self.notice())
+
+    def test_a_missing_claude_is_not_told_once_an_extraction_worked(self):
+        with self.gone(10 ** 6):
+            learn.set_failed("cannot run claude: x", time.time(), missing=True)
+            rec = core.user_json(learn.failed_path())
+            core.write_json_atomic(learn.failed_path(), dict(rec, since=time.time() - 9999))
+        self.assertEqual(self.extract(), 0, self.err)
+        with self.gone(10 ** 6):
+            self.assertNotEqual(self.cli("learn", "extract", "--session", "none"), 0)
+        self.assertEqual(self.notice(), "")
+
+    def test_a_failure_of_a_call_older_than_one_that_worked_is_not_kept(self):
+        began = time.time() - 60
+        learn.set_failed(None)
+        learn.set_failed("claude -p took more than 300 s", began)
+        self.assertIsNone(learn.last_failure())
+        learn.set_failed("claude -p took more than 300 s", time.time() + 1)
+        self.assertIsNotNone(learn.last_failure())
 
 
 if __name__ == "__main__":
