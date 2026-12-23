@@ -103,6 +103,6 @@ Both remember across Claude Code sessions. They make different trades:
 ## Privacy and cost
 
 - Everything claudentity keeps is plain markdown in `~/.claudentity`, on your machine. The exception is an identity you linked to a team: what it learns in the team's project goes to the team's repository, with your git name ([what goes, what stays](memory.md#team-identities)).
-- Learning uses your own Claude account. It costs about two cents a session and stops for the day at $2.
+- Learning uses your own Claude account. It costs about four cents each time it reads a part of a session: about $0.20 to $0.90 a session over six long working sessions. There is no daily limit unless you set `learn.daily_usd`.
 - Passwords, tokens and keys in the forms claudentity knows are not stored, and are blanked before a session reaches the learner. A secret in no known form is not seen. Wrap anything else in `<private>...</private>` and claudentity never reads it, even where the assistant repeats it.
 

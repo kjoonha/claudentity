@@ -6,6 +6,7 @@ export type Learned = {
   /** The identity's name (claudentity's records hold its id; a rename shows at the next refresh). */
   identity: string
   today: number
+  /** What this session's own learning cost, in dollars. */
   cost: number
   /** Of today's facts, those that went to the identity's team (0 without a team). */
   shared?: number

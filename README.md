@@ -93,4 +93,4 @@ It is opt-in, per project. One person runs `/claudentity:team create <identity>`
 - [Reference](docs/reference.md): every command, the benchmarks, and claudentity vs claude-mem
 - [How it works](docs/memory.md): settings, search in your language, offline install
 
-🔒 Everything stays on your machine, except what a team identity you linked learns: that goes to the team's repository. Learning uses your own Claude account, costs about two cents a session, and stops for the day at $2. Passwords, tokens and keys in the forms it knows are blanked before the learner sees them.
+🔒 Everything stays on your machine, except what a team identity you linked learns: that goes to the team's repository. Learning uses your own Claude account, and costs about four cents each time it reads a part of a session: about $0.20 to $0.90 a session over six long working sessions. It has no daily limit unless you [set one](docs/memory.md#settings-claudentityconfigjson). Passwords, tokens and keys in the forms it knows are blanked before the learner sees them.
