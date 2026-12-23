@@ -153,7 +153,7 @@ def file_before_switch(session, rec):
         name = "learn-" + session
         held = core.wait_lock(name, LOCK_WAIT)
         if held:
-            learn.extract_locked(session, identity_wait=LOCK_WAIT)
+            learn.extract_locked(session, identity_wait=LOCK_WAIT, claude_wait=0)  # the user waits for this command
     except Exception as e:  # noqa: BLE001 - the rebind goes on; the failure is kept as feedback
         core.log_crash("extraction before an identity switch", e)
     finally:
@@ -650,13 +650,13 @@ def cmd_hook(args):
                                                      "additionalContext": text}}, ensure_ascii=False))
         if bound and core.team_link(bound):  # the session starts with what came last; the sync runs on without it
             spawn_sync(bound, where)
-        if data.get("source") != "compact" and others_known(session):
-            import learn  # imports this module: not at the top
-            if learn.settings().get("enabled") is not False:
-                try:
-                    spawn_catch_up(session)
-                except OSError as e:  # the start text is out: the next start catches up
-                    core.log_crash("starting the catch-up", e)
+        import learn  # imports this module: not at the top
+        try:
+            learn.catch_up_since()  # a home's first start writes it down
+            if data.get("source") != "compact" and others_known(session) and learn.settings().get("enabled") is not False:
+                spawn_catch_up(session)
+        except OSError as e:  # the start text is out: the next start catches up
+            core.log_crash("starting the catch-up", e)
     except Exception as e:  # noqa: BLE001 - a hook runs in every session; it must never break one
         core.log_crash("claudentity hook %s" % args.event, e)
         if args.event == "session-start" and isinstance(session, str) and session:

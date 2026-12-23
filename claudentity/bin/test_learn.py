@@ -2314,6 +2314,13 @@ class TestClaudeMissing(LearnBase):
         rec = basic.read_session("s1")
         self.assertEqual((rec["offset"], rec.get("failed_at")), (0, None))
 
+    def test_be_does_not_wait_for_it(self):
+        self.add_identity("other", "another thing")
+        start = time.time()
+        with self.gone(10 ** 6), mock.patch.object(learn, "CLAUDE_WAIT", 8):
+            self.assertEqual(self.cli("be", "other", "--session", "s1"), 0, self.err)
+        self.assertLess(time.time() - start, 6)  # the user waits for this command
+
     def test_npms_shim_without_its_claude_exe_is_a_missing_claude(self):
         # seen live: claude.cmd was there, the claude.exe it names was not; cmd.exe said so and exited 1, which passed
         # for a call that ran
