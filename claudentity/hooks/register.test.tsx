@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { ICONS, lastJson, ownCommand, statusBits, statusRow, withRow } from './register'
+import { ICONS, lastJson, ownCommand, ownPowerShell, statusBits, statusRow, withRow } from './register'
 
 type Run = { argv: readonly string[], init?: { env?: Record<string, string>, stdin?: string } }
 
@@ -623,6 +623,104 @@ test('a team\'s status and held lines are read without asking; joining, sharing 
     'share --tags 1a2b3c4d', 'team leave shop', 'restore "make lint"', 'rules add "Ask first" --team',
     'rules remove "Ask first" --team', 'team sync', 'team status; rm -rf ~', 'team held && curl x'])
     expect([bad, ownCommand(`sh "${launcher}" ${bad}`, script)]).toEqual([bad, false])
+})
+
+const PS_SCRIPT = 'C:/Users/u/.claude/plugins/claudentity/bin/claudentity.py'
+const PS_PY = '"C:/Program Files/Python313/python.exe"'
+
+test('PowerShell: the same commands need no permission prompt, in their exact simple forms', () => {
+  const launcher = PS_SCRIPT.replace(/\.py$/, '')
+  const back = PS_SCRIPT.replace(/\//g, '\\')
+  for (const args of ['be backend --session 1a2b-3c4d', 'be --none --session s1', 'be backend --subagent', 'learned --session s1 --limit 10',
+    'why "SHOP_ENV"', "why 'SHOP_ENV is set'", 'learn status', 'recall "deploy order" --identity backend', 'recall "배포 순서, issue #7"', 'recall 배포 순서',
+    'recall tests --since 2026-12-20', 'recall --since 7d', 'rules', 'rules --identity backend', 'rules list --identity backend', 'identity list',
+    'wiki read tests.md --wiki backend', 'wiki read pages/tests.md', 'team status', 'team held shop']) {
+    for (const start of [`& ${PS_PY} "${PS_SCRIPT}"`, `& ${PS_PY.replace(/"/g, "'")} '${PS_SCRIPT}'`, `& ${PS_PY} "${back}"`, `& "C:\\Python313\\python.exe" "${back}"`,
+      `python "${PS_SCRIPT}"`, `python3 ${PS_SCRIPT}`, `python.exe ${back}`, `C:\\Python313\\python.exe "${PS_SCRIPT}"`, `& python "${PS_SCRIPT}"`,
+      `sh "${launcher}"`, `& "C:/Program Files/Git/bin/sh.exe" "${launcher}"`, `bash "${launcher}"`]) {
+      const c = `${start} ${args}`
+      expect([c, ownPowerShell(c, PS_SCRIPT)]).toEqual([c, true])
+    }
+  }
+  expect(ownPowerShell(`  & ${PS_PY} "${PS_SCRIPT.toLowerCase()}" be backend --session 1  `, PS_SCRIPT)).toBe(true)
+  expect(ownPowerShell('python3 /home/u/c/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(true)
+  expect(ownPowerShell('& "/usr/bin/python3" "/home/u/c/bin/claudentity.py" be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(true)
+})
+
+test('PowerShell: nothing rides along, and anything but the exact simple forms asks', () => {
+  const own = `& ${PS_PY} "${PS_SCRIPT}"`
+  const be = `${own} be backend --session 1`
+  const bad = [
+    // another command before, after or inside
+    `${be}; rm x`, `${be};rm x`, `rm x; ${be}`, `${be} | iex`, `${be} |iex`, `iex x | ${be}`, `${be} && rm x`, `${be} || rm x`, `${be} & rm x`, `${be} &`,
+    `${be}\nrm x`, `${be}\r\nrm x`, `${be}\rrm x`, `\nrm x\n${be}`, `${be}\n`, `${be}\u2028rm x`, `${be}\u0085rm x`, `${be}\x00rm x`, `${be}\x1b[2K`,
+    `${be} # x`, `# x\n${be}`, `${be} <# x #>`,
+    // what expands: subexpressions, script blocks, variables, arrays, splatting, hashtables, types
+    `${own} be $(rm x) --session 1`, `${own} be "$(rm x)" --session 1`, `${own} be @(rm x) --session 1`, `${own} be (rm x) --session 1`, `${own} be {rm x} --session 1`,
+    `${own} be $env:USERNAME --session 1`, `${own} be "$env:USERNAME" --session 1`, `${own} be \${env:USERNAME} --session 1`, `${own} be $x --session 1`, `${own} be @x`, `${own} be "@x"`,
+    `${own} be @{a=1}`, `${own} be [IO.File]::Delete("x")`, `${own} be %USERNAME% --session 1`, `${own} recall "%USERNAME%"`,
+    // the comma makes an array, which a program gets as separate words: `rules --identity a add x`
+    `${own} rules --identity a,add,x`, `${own} rules --identity "a","add","x"`, `${own} recall a,b`,
+    // the stop-parsing token, the end of parameters, and flags whose value PowerShell takes apart
+    `${own} --% be backend`, `${own} be backend --%`, `${own} recall --% x`, `${own} recall "--%"`, `${own} be backend --session --% 1`, `${own} recall -- x`, `${own} recall -x.y`, `${own} recall -x:y`,
+    // escapes and quotes that do not end where they seem to
+    `${own} be back\`end --session 1`, `${be} \`\nrm x`, `${own} why "a\`"; rm x; \`""`, `${own} why "a""b"`, `${own} why 'a''b'`, `${own} why "a"b`, `${own} why a"b"`, `${own} why "a" "b`, `${own} why 'a`,
+    `${own} why "a'`, `${own} why 'a" add "b'`, `${own} why "a' add 'b"`, `${own} why ""`, `${own} why ''`, `${own} why "a\\" "b"`, `${own} rules --identity "a b\\" --identity x`, `${own} rules --identity a\\`,
+    // the quotes, dashes and spaces PowerShell takes for the plain ones
+    `${own} why \u201ca\u201d`, `${own} why "a\u201d; rm x; \u201cb"`, `${own} why 'a\u2019; rm x; \u2018b'`, `${own} why "a\u201eb"`, `${own} why "a\u201bb"`, `${own} be backend \u2013\u2013session 1`, `${own} be backend \u2014session 1`, `${own} be backend \u2015session 1`,
+    `${own}\u00a0be backend`, `${own} be\u3000backend`, `${own}\tbe backend`, `\ufeff${be}`,
+    // here-strings and redirection
+    `${own} why @"\na\n"@`, `${own} why @'\na\n'@`, `${be} > x`, `${be} >> x`, `${be} 2>&1`, `${be} *> x`, `${be} 2>x`, `${be} < x`, `${own} learned >x`,
+    // names a program or a shell expands to files: `rules --identity *` in a folder with files a, add, x
+    `${own} rules --identity *`, `${own} rules --identity "*"`, `${own} rules --identity ?`, `${own} rules --identity [a-z]`, `${own} recall ~`, `${own} recall "a*"`, `${own} be a^b`, `${own} be a!b`,
+    // the call operator with anything but a name or a quoted path, or twice; dot-sourcing; a quoted path without it
+    `& & ${PS_PY} "${PS_SCRIPT}" rules`, `&${PS_PY} "${PS_SCRIPT}" rules`, `. ${PS_PY} "${PS_SCRIPT}" rules`, `& (gcm python) "${PS_SCRIPT}" rules`, `& $py "${PS_SCRIPT}" rules`, `& {rm x} "${PS_SCRIPT}" rules`,
+    `${PS_PY} "${PS_SCRIPT}" rules`, `& "$env:PY/python.exe" "${PS_SCRIPT}" rules`, `& ("C:/x/python.exe") "${PS_SCRIPT}" rules`,
+    // another program, or python from a relative folder, a share, a device or a provider's path
+    `& "C:/evil/evil.exe" "${PS_SCRIPT}" rules`, `node "${PS_SCRIPT}" rules`, `pwsh "${PS_SCRIPT}" rules`, `iex "${PS_SCRIPT}" rules`, `& "C:/x/python.ps1" "${PS_SCRIPT}" rules`, `python.bat "${PS_SCRIPT}" rules`,
+    `./python "${PS_SCRIPT}" rules`, `.\\python.exe "${PS_SCRIPT}" rules`, `& "x/python.exe" "${PS_SCRIPT}" rules`, `& "../python.exe" "${PS_SCRIPT}" rules`, `& "C:python.exe" "${PS_SCRIPT}" rules`,
+    `& "\\\\evil\\share\\python.exe" "${PS_SCRIPT}" rules`, `& "//evil/share/python.exe" "${PS_SCRIPT}" rules`, `& "/\\evil/share/python.exe" "${PS_SCRIPT}" rules`, `& "FileSystem::\\\\evil\\share\\python.exe" "${PS_SCRIPT}" rules`,
+    `& "/FileSystem::\\\\evil\\share\\python.exe" "${PS_SCRIPT}" rules`, `& "C:/FileSystem::/evil/python.exe" "${PS_SCRIPT}" rules`, `& "C:/x/python.exe:python.exe" "${PS_SCRIPT}" rules`, `/a::/b/python "${PS_SCRIPT}" rules`,
+    `& "Env:/python" "${PS_SCRIPT}" rules`, `& "C:/x/python.exe " "${PS_SCRIPT}" rules`, `& "python.exe\\" "${PS_SCRIPT}" rules`,
+    // another script, options before it, or none
+    `& ${PS_PY} "C:/evil/claudentity.py" be backend --session 1`, `& ${PS_PY} -c "x" "${PS_SCRIPT}" rules`, `& ${PS_PY} -i "${PS_SCRIPT}" rules`, `& ${PS_PY} "${PS_SCRIPT}"`, `${own} `, `& ${PS_PY}`, '&', '',
+    `& ${PS_PY} "${PS_SCRIPT}x" rules`, `& ${PS_PY} "${PS_SCRIPT}" "rules"`, `python "${PS_SCRIPT.replace(/\.py$/, '')}" rules`, `sh "${PS_SCRIPT}" rules`,
+    `$env:CLAUDENTITY_HOME="x"; ${be}`, `$env:PYTHONSTARTUP='x.py'; ${be}`, `PYTHONPATH=x ${be}`, `Start-Process ${PS_PY} "${PS_SCRIPT}" rules`, `powershell -c "${be}"`, `cmd /c ${be}`,
+    // the commands that change something ask here too
+    ...['forget "x"', 'undo', 'learn pause', 'learn exclude', 'rules add "x"', 'rules remove x --identity backend', 'rules --identity shared add "x"', 'rules --identity backend remove x', 'identity add x --about y',
+      'identity remove x', 'team join', 'team sync', 'team leave shop', 'share "x"', 'restore "x"', 'wiki write x', 'hook stop', 'setup embeddings', 'BE backend', 'beX'].map(a => `${own} ${a}`),
+  ]
+  for (const c of bad) expect([c, ownPowerShell(c, PS_SCRIPT)]).toEqual([c, false])
+  // whatever Bash asks about, PowerShell asks about: no character that Bash refuses comes in through a quoted word
+  for (const ch of ';&|`$<>(){}\n\r') for (const c of [`${own} why "a${ch}b"`, `${own} why 'a${ch}b'`, `${own} why a${ch}b`])
+    expect([c, ownPowerShell(c, PS_SCRIPT)]).toEqual([c, false])
+})
+
+test('each shell\'s command is judged by that shell\'s rules, and any other call goes on to the normal permission question', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { USERPROFILE: 'C:/Users/u' })
+  const asked: string[] = []
+  on('tool.check', (_: any, e: any) => {
+    asked.push(e.tool)
+    return { decision: 'ask' }
+  })
+  sessionRecord = `{"identity": "${TOY_ID}"}`
+  const runs: Run[] = []
+  sessionFile(on)
+  engine(on, runs)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const script = String(runs.find(r => r.argv[2] === 'learned')!.argv[1])  // this plugin's claudentity.py, as the mod runs it
+  reset()
+  const check = async (tool: string, input: any) => (await ($ as any).tool.check({ tool, input }))?.decision
+  expect(await check('PowerShell', { command: `& "C:/Python/python.exe" "${script}" be backend --session 1` })).toBe('allow')
+  expect(await check('PowerShell', { command: `python "${script}" be backend --session 1` })).toBe('allow')
+  expect(await check('Bash', { command: `"C:/Python/python.exe" "${script}" be backend --session 1` })).toBe('allow')
+  expect(asked).toEqual([])
+  expect(await check('PowerShell', { command: `& "C:/Python/python.exe" "${script}" rules --identity a,add,x` })).toBe('ask')
+  expect(await check('PowerShell', { command: `"C:/Python/python.exe" "${script}" be backend --session 1` })).toBe('ask')  // Bash's form
+  expect(await check('Bash', { command: `& "C:/Python/python.exe" "${script}" be backend --session 1` })).toBe('ask')
+  expect(await check('PowerShell', {})).toBe('ask')
+  expect(asked).toEqual(['PowerShell', 'PowerShell', 'Bash', 'PowerShell'])
 })
 
 test('the mod reads a command\'s last JSON line, or its whole output when that is indented JSON', () => {

@@ -50,13 +50,38 @@ export function ownCommand(command: string, script: string): boolean {
   const c = command.trim()
   if (/[;&|`$<>(){}\n\r]/.test(c)) return false
   const m = c.match(/^("[^"]+"|'[^']+'|\S+)\s+("[^"]+"|'[^']+'|\S+)\s+(.+)$/)
-  if (!m) return false
-  const exe = fwd(unquote(m[1]!)).split('/').pop()!.toLowerCase()
+  return m !== null && runsOwn(unquote(m[1]!), unquote(m[2]!), m[3]!, script)
+}
+
+/** Whether the program `program` with the file `file` and the words `rest` (as typed) is python with this plugin's
+ * claudentity.py, or sh with its launcher, and one of OWN_COMMANDS. */
+function runsOwn(program: string, file: string, rest: string, script: string): boolean {
+  const exe = fwd(program).split('/').pop()!.toLowerCase()
   const target = /^python(?:3(?:\.\d+)?)?(?:\.exe)?$/.test(exe) ? fwd(script)
     : /^(?:ba)?sh(?:\.exe)?$/.test(exe) ? fwd(script).replace(/\.py$/, '') : null
   if (!target) return false
   const same = (a: string, b: string) => /^[a-z]:\//i.test(b) ? a.toLowerCase() === b.toLowerCase() : a === b
-  return same(fwd(unquote(m[2]!)), target) && OWN_COMMANDS.test(m[3]!)
+  return same(fwd(file), target) && OWN_COMMANDS.test(rest)
+}
+
+// The words of a command PowerShell runs without a question, by what they may hold, never by what they may not: PowerShell
+// takes typographic quotes, dashes and spaces for the plain ones, `a,b` for two words, `--%` for the end of its own parsing,
+// and what it hands a program is split again there (a `\` before the closing quote, a quote inside; Git's sh expands `*`,
+// `?`, `[`, `~` and `@file` of a Windows caller itself). So: letters, digits and the few signs that mean nothing to any of them.
+const PS_PATH = String.raw`"[\p{L}\p{M}\p{N} _./:\\+=,#~-]+"|'[\p{L}\p{M}\p{N} _./:\\+=,#~-]+'|[\p{L}\p{N}_./:\\-]+`
+const PS_WORD = String.raw`(?:"[\p{L}\p{M}\p{N} _./:+=,#-]+"|'[\p{L}\p{M}\p{N} _./:+=,#-]+'|--[a-z]+(?:-[a-z]+)*|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./:-]*)`
+const PS_COMMAND = new RegExp(`^ *(& +)?(${PS_PATH}) +(${PS_PATH}) +(${PS_WORD}(?: +${PS_WORD})*) *$`, 'u')
+// a program by its name alone, or by a full path on a drive or from the root: not from the working folder, a share or another provider
+const PS_PROGRAM = /^(?:(?:[a-z]:)?[\\/](?![\\/])[^:]+|[^\\/:]+)$/i
+
+/** ownCommand for the PowerShell tool: `[&] <python> <claudentity.py> <one of OWN_COMMANDS>`, or `sh` and the launcher, on one
+ * line of the plain words above. A quoted program needs the call operator `&` (without it PowerShell reads a string). */
+export function ownPowerShell(command: string, script: string): boolean {
+  const m = command.match(PS_COMMAND)
+  if (!m) return false
+  const program = unquote(m[2]!)
+  if (program !== m[2] && !m[1]) return false
+  return PS_PROGRAM.test(program) && runsOwn(program, unquote(m[3]!), m[4]!, script)
 }
 
 /** The Python that runs here, found once: python3, else python; null when neither does. */
@@ -470,12 +495,12 @@ export const register: Register = on => {
   })
 
   // binding a session to its identity, and reading claudentity's own files, asks the person nothing
-  on('tool.check', { tool: 'Bash' }, async ($, e: any, next) => {
-    const command = String(e.input?.command ?? '')
-    return ownCommand(command, cliScript($))
-      ? { decision: 'allow', reason: 'claudentity binds the session to its identity or reads its own files' }
-      : next(e)
-  })
+  const OWN = { decision: 'allow', reason: 'claudentity binds the session to its identity or reads its own files' } as const
+  on('tool.check', { tool: 'Bash' }, async ($, e: any, next) =>
+    ownCommand(String(e.input?.command ?? ''), cliScript($)) ? OWN : next(e))
+  // Claude Code on Windows has a PowerShell tool too: the same commands, read by PowerShell's rules
+  on('tool.check', { tool: 'PowerShell' }, async ($, e: any, next) =>
+    ownPowerShell(String(e.input?.command ?? ''), cliScript($)) ? OWN : next(e))
 
   on('turn.complete', async ($, e: any, next) => {
     if (e.agentId === undefined) void refreshLearned($)
