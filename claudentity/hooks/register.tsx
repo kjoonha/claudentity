@@ -41,7 +41,10 @@ const NAME = /^[a-z][a-z0-9-]{0,23}$/  // an identity, or `shared`
 const SESSION = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
 const COUNT = /^\d{1,6}$/
 const TIME = /^(?:\d{1,6}[dh]|\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\dZ)?)$/
-const TEXT = /^[^-]/  // words to search for: never a path or a name to claudentity
+// Words to search for: never a path or a name to claudentity. Bash leaves `*`, `?` and `[` in quotes alone, but a Python for
+// Windows built with a C library that expands arguments would look for file names: such a word names no folder, drive or host,
+// so the most it could become are names in the current folder, and with them only options of a command that reads
+const TEXT = /^(?!-)(?:[^*?[]*|(?![a-z]:)[^/]*)$/i
 type Args = { words?: [number, RegExp], flags?: string[], values?: Record<string, RegExp> }
 const OWN_COMMANDS = new Map<string, Args>([
   ['be', { words: [1, NAME], flags: ['--subagent', '--none'], values: { '--session': SESSION } }],
@@ -103,10 +106,11 @@ function isPython(program: string, pythons: readonly string[], script: string): 
   return program === '' || pythons.some(p => /^(?:[a-z]:)?[\\/](?![\\/])/i.test(p) && samePath(program, p, script))
 }
 
-// A word of a Bash command that runs without a question: nothing that expands, inside quotes too, no escape, and no quote but
-// around the whole word; without quotes only what means nothing to it.
-const BASH_PATH = String.raw`"[^"${'`'}$;&|<>(){}\p{C}]+"|'[^'${'`'}$;&|<>(){}\p{C}]+'|[\p{L}\p{M}\p{N}_./:+=,@%~-]+`
-const BASH_WORD = String.raw`"[^"\\${'`'}$;&|<>(){}*?\[~\p{C}]+"|'[^'\\${'`'}$;&|<>(){}*?\[~\p{C}]+'|--[a-z]+(?:-[a-z]+)*|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./:+=,@%#-]*`
+// A word of a Bash command that runs without a question: nothing that expands, no escape, and no quote but around the whole word;
+// without quotes only what means nothing to it. In quotes `*`, `?`, `[` and `~` are plain signs: only TEXT, of what an argument may
+// be, has room for them.
+const BASH_PATH = String.raw`"[^"${'`'}$;&|<>(){}!\p{C}]+"|'[^'${'`'}$;&|<>(){}!\p{C}]+'|[\p{L}\p{M}\p{N}_./:+=,@%~-]+`
+const BASH_WORD = String.raw`"[^"\\${'`'}$;&|<>(){}!\p{C}]+"|'[^'\\${'`'}$;&|<>(){}!\p{C}]+'|--[a-z]+(?:-[a-z]+)*|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./:+=,@%#-]*`
 const BASH_COMMAND = new RegExp(`^(${BASH_PATH})[ \\t]+(${BASH_PATH})((?:[ \\t]+(?:${BASH_WORD}))+)$`, 'u')
 const BASH_WORDS = new RegExp(BASH_WORD, 'gu')
 

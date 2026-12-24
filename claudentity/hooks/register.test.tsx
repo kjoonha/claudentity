@@ -834,9 +834,27 @@ test('every argument is one its command has, whole and once, with a value of its
 })
 
 test('no word of a Bash command can become the names of files', () => {
-  for (const args of ['rules --identity *', 'rules --identity ?', 'rules --identity [a-z]', 'rules --identity sho*', 'rules --identity "*"', 'recall *', 'recall a*', 'recall ~', 'recall ~/x', 'recall "a?"', 'why [a]', 'recall "~"', 'team held *', 'be * --session s1', 'be shop --session *',
+  for (const args of ['rules --identity *', 'rules --identity ?', 'rules --identity [a-z]', 'rules --identity sho*', 'rules --identity "*"', 'recall *', 'recall a*', 'recall ~', 'recall ~/x', 'recall a?', 'recall x "a"?', 'why [a]', 'why a?', 'team held *', 'be * --session s1', 'be shop --session *',
     'recall a\\ b', 'recall "a\\" b "c"', "recall a'b'", 'recall "a"b', 'recall "a', "recall 'a", 'recall x #y', 'recall =x', '*', 'recall a\u00a0b\u3000*', 'recall x\x00', 'recall x\ry'])
     expect([args, ownCommand(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, false])
+  // in quotes they are search words of `recall` and `why`, and of nothing else, for Bash alone. One that a program could still
+  // take for a pattern (a Windows Python that expands its own arguments) must not name a folder, a drive or a host
+  for (const sign of ['*', '?', '[', '[a-z]', '~', '**'])
+    for (const quote of ['"', "'"]) {
+      const word = `${quote}how do I ${sign} deploy${quote}`, short = `${quote}a${sign}${quote}`
+      for (const args of [`recall ${word}`, `recall ${short}`, `why ${word}`, `why ${short} --identity shop`, `recall ${word} b ${short} --limit 5`])
+        expect([args, ...both(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, true, false])
+      for (const args of [`rules ${short}`, `be ${short}`, `team held ${short}`, `recall x --identity ${short}`, `recall x --since ${short}`, `recall x --limit ${short}`, `why x --identity ${short}`,
+        `learned --session ${short}`, `wiki read ${short} --wiki shop`, `wiki read build.md --wiki ${short}`, `forget ${short}`, `recall ${short}${sign}`, `recall x${short}`, `why ${short} ${short}`])
+        expect([args, ...both(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, false, false])
+    }
+  for (const args of ['recall "how do I deploy?"', "recall 'who said: why?' b", 'recall "~/notes"', 'recall "note: b?"'])
+    expect([args, ownCommand(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, true])
+  for (const args of ['recall "//host/share/*"', 'recall "/*"', 'recall "a/b?"', 'recall "C:*"', "why 'c:x?'", 'recall "-*"', 'recall "--*"'])
+    expect([args, ownCommand(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, false])
+  for (const sign of ['$', '`', '\\', '!', '$x', '\\*'])
+    for (const word of [`"a${sign}b"`, `'a${sign}b'`, `a${sign}b`, `"a ${sign} b?"`, `'${sign}'`])
+      expect([word, ...both(`python "${PS_SCRIPT}" recall ${word}`, PS_SCRIPT, [])]).toEqual([word, false, false])
   expect(ownCommand(`python "${PS_SCRIPT}" recall "it's the user's, isn't it" 'say "hi"' a_b/c.py:12`, PS_SCRIPT, [])).toBe(true)
 })
 
