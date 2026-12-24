@@ -2,14 +2,16 @@
 // learned line above the prompt (`✦ <identity> · learned N today[ · N shared][ · $N this session]`, opening to the newest facts, each with an X
 // that forgets it) and a row on the status line, puts what the identity learned elsewhere (and, on the first
 // prompt, the wiki lines that fit it) beside a prompt, and lets claudentity's read-only commands run without a
-// permission prompt. All decisions live in claudentity.py; an unbound session runs no Python at all.
+// permission prompt. All decisions live in claudentity.py; an unbound session runs no Python, but to say above the
+// prompt that the learning fails, or that config.json has a mistake, while it is so.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Learned, Memory } from '../types'
 
 // what this session's identity learned, as `claudentity learned --session <id> --json` printed it (`identity`: its name,
-// which the session record does not hold: that holds its id); null: not bound
+// which the session record does not hold: that holds its id); null: not bound,
+// and no problem to tell
 const learned = atom({ plugin: 'claudentity', key: 'learned' } as const, null as Learned | null, { shape: 'learned-1' })
 // the learned line's list is open
 const learnedOpen = atom({ plugin: 'claudentity', key: 'learnedOpen' } as const, false as boolean, { shape: 'learned-open-1' })
@@ -31,30 +33,142 @@ let learnedAgain = false
 /** The claudentity commands a session may run with no permission prompt: binding itself to an identity (`be`,
  * which every session is asked to do) and commands that only read claudentity's own files. Changing memory
  * (`forget`, `undo`, `learn pause`) still goes through the person's permission mode. */
-// `rules` reads only when nothing but `list` and `--identity <name>` follow it: argparse takes `add` or `remove`
-// anywhere after the options, and those change what every session follows
-// `team status` and `team held` read; the other team commands, `share` and `restore` send or link: they ask
-const OWN_COMMANDS = /^(?:be|learned|why|recall|rules(?:\s+(?:list|--identity\s+\S+))*$|learn\s+status|identity\s+list|wiki\s+read|team\s+(?:status|held))(?:\s|$)/
+// Each with all it may be given: its words (how many at most, and what each may be), its options that stand alone and those
+// with a value, whole and once each. What is not here asks, so no argument can name a file, a folder or a host, no word turns
+// `rules` (which reads) into `rules add`, and argparse's short forms and `--option=value` say nothing this did not judge.
+// claudentity.py holds the ids and names to the same. `team status` and `team held` read; the other team commands ask.
+const NAME = /^[a-z][a-z0-9-]{0,23}$/  // an identity, or `shared`
+const SESSION = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
+const COUNT = /^\d{1,6}$/
+const TIME = /^(?:\d{1,6}[dh]|\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\dZ)?)$/
+const TEXT = /^[^-]/  // words to search for: never a path or a name to claudentity
+type Args = { words?: [number, RegExp], flags?: string[], values?: Record<string, RegExp> }
+const OWN_COMMANDS = new Map<string, Args>([
+  ['be', { words: [1, NAME], flags: ['--subagent', '--none'], values: { '--session': SESSION } }],
+  ['learned', { flags: ['--json'], values: { '--session': SESSION, '--identity': NAME, '--since': TIME, '--limit': COUNT } }],
+  ['why', { words: [1, TEXT], flags: ['--json'], values: { '--identity': NAME } }],
+  ['recall', { words: [Infinity, TEXT], flags: ['--json', '--no-journal'], values: { '--identity': NAME, '--since': TIME, '--until': TIME, '--limit': COUNT } }],
+  ['rules', { words: [1, /^list$/], values: { '--identity': NAME } }],
+  ['learn status', {}],
+  ['identity list', {}],
+  ['wiki read', { words: [1, /^[a-z0-9][a-z0-9-]{0,39}\.md$/], values: { '--wiki': NAME } }],
+  ['team status', {}],
+  ['team held', { words: [1, NAME] }],
+])
 
-function unquote(s: string): string {
-  return /^(["']).*\1$/.test(s) ? s.slice(1, -1) : s
+/** Whether `typed`, the words after claudentity's file, are one of OWN_COMMANDS and arguments it may have. */
+function ownArgs(typed: string[]): boolean {
+  const two = OWN_COMMANDS.has(typed.slice(0, 2).join(' '))
+  const command = OWN_COMMANDS.get(typed.slice(0, two ? 2 : 1).join(' '))
+  if (!command) return false
+  const rest = typed.slice(two ? 2 : 1).map(unquote)
+  const seen = new Set<string>()
+  let words = 0
+  for (let i = 0; i < rest.length; i++) {
+    const word = rest[i]!
+    if (word.startsWith('-')) {
+      const value = Object.entries(command.values ?? {}).find(([name]) => name === word)?.[1]
+      if (seen.has(word) || !(value ? value.test(rest[++i] ?? '') : command.flags?.includes(word))) return false
+      seen.add(word)
+    } else if (!command.words || ++words > command.words[0] || !command.words[1].test(word)) return false
+  }
+  return true
 }
 
-/** Whether `command` is `<python> <this plugin's claudentity.py> <one of OWN_COMMANDS>`, or the launcher the
- * commands use, `sh <this plugin's bin/claudentity> <one of OWN_COMMANDS>`, and nothing else: no shell operator,
- * substitution or redirection, so no other command rides along. `script`: cliScript's path (the launcher is
+function unquote(s: string): string {
+  return /^(["'])[^]*\1$/.test(s) ? s.slice(1, -1) : s
+}
+
+/** The program of a command that is `<program> <this plugin's claudentity.py>`, or the launcher the commands use, `sh <this
+ * plugin's bin/claudentity>`, with one of OWN_COMMANDS: '' when it is a bare name (python, sh), else its path, which has to be
+ * that of the Python that runs claudentity (isPython). null: any other command. `script`: cliScript's path (the launcher is
  * `claudentity` beside it). */
-export function ownCommand(command: string, script: string): boolean {
-  const c = command.trim()
-  if (/[;&|`$<>(){}\n\r]/.test(c)) return false
-  const m = c.match(/^("[^"]+"|'[^']+'|\S+)\s+("[^"]+"|'[^']+'|\S+)\s+(.+)$/)
-  if (!m) return false
-  const exe = fwd(unquote(m[1]!)).split('/').pop()!.toLowerCase()
-  const target = /^python(?:3(?:\.\d+)?)?(?:\.exe)?$/.test(exe) ? fwd(script)
-    : /^(?:ba)?sh(?:\.exe)?$/.test(exe) ? fwd(script).replace(/\.py$/, '') : null
-  if (!target) return false
-  const same = (a: string, b: string) => /^[a-z]:\//i.test(b) ? a.toLowerCase() === b.toLowerCase() : a === b
-  return same(fwd(unquote(m[2]!)), target) && OWN_COMMANDS.test(m[3]!)
+function programOf(program: string, file: string, words: string[], script: string): string | null {
+  const launcher = /^(?:ba)?sh(?:\.exe)?$/i.test(program)
+  if (!samePath(file, launcher ? script.replace(/\.py$/, '') : script, script) || !ownArgs(words)) return null
+  return launcher || /^python(?:3(?:\.\d+)?)?(?:\.exe)?$/i.test(program) ? '' : program
+}
+
+/** Whether `typed` is the path `path`, as typed. On Windows, which `script`'s path tells, a backslash is a slash and the case of
+ * a-z does not count; elsewhere a backslash is part of a name. */
+function samePath(typed: string, path: string, script: string): boolean {
+  if (!/^[a-z]:[\\/]/i.test(script)) return typed === path
+  const key = (p: string) => fwd(p).replace(/[A-Z]/g, c => c.toLowerCase())
+  return key(typed) === key(path)
+}
+
+/** Whether `program` (programOf's) may run: a bare name, or one of `pythons`, the full paths of the Python that runs claudentity,
+ * the one its start text gives. No other path: a program of that name could be anybody's, a project's too. */
+function isPython(program: string, pythons: readonly string[], script: string): boolean {
+  return program === '' || pythons.some(p => /^(?:[a-z]:)?[\\/](?![\\/])/i.test(p) && samePath(program, p, script))
+}
+
+// A word of a Bash command that runs without a question: nothing that expands, inside quotes too, no escape, and no quote but
+// around the whole word; without quotes only what means nothing to it.
+const BASH_PATH = String.raw`"[^"${'`'}$;&|<>(){}\p{C}]+"|'[^'${'`'}$;&|<>(){}\p{C}]+'|[\p{L}\p{M}\p{N}_./:+=,@%~-]+`
+const BASH_WORD = String.raw`"[^"\\${'`'}$;&|<>(){}*?\[~\p{C}]+"|'[^'\\${'`'}$;&|<>(){}*?\[~\p{C}]+'|--[a-z]+(?:-[a-z]+)*|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./:+=,@%#-]*`
+const BASH_COMMAND = new RegExp(`^(${BASH_PATH})[ \\t]+(${BASH_PATH})((?:[ \\t]+(?:${BASH_WORD}))+)$`, 'u')
+const BASH_WORDS = new RegExp(BASH_WORD, 'gu')
+
+/** programOf for the Bash tool: one command of plain words, no shell operator, substitution, redirection or wildcard. */
+function bashProgram(command: string, script: string): string | null {
+  const m = command.replace(/^[ \t\n]+|[ \t\n]+$/g, '').match(BASH_COMMAND)
+  return m && programOf(unquote(m[1]!), unquote(m[2]!), m[3]!.match(BASH_WORDS) ?? [], script)
+}
+
+/** Whether the Bash command `command` runs without a question. `pythons`: isPython's. */
+export function ownCommand(command: string, script: string, pythons: readonly string[] = []): boolean {
+  const program = bashProgram(command, script)
+  return program !== null && isPython(program, pythons, script)
+}
+
+// The words of a command PowerShell runs without a question, by what they may hold, never by what they may not: PowerShell
+// takes typographic quotes, dashes and spaces for the plain ones, `a,b` for two words, `--%` for the end of its own parsing,
+// and what it hands a program is split again there (a `\` before the closing quote, a quote inside; Git's sh expands `*`,
+// `?`, `[`, `~` and `@file` of a Windows caller itself). So: letters, digits and the few signs that mean nothing to any of them.
+const PS_PATH = String.raw`"[\p{L}\p{M}\p{N} _./:\\+=,#~-]+"|'[\p{L}\p{M}\p{N} _./:\\+=,#~-]+'|[\p{L}\p{N}_./:\\-]+`
+const PS_WORD = String.raw`(?:"[\p{L}\p{M}\p{N} _./:+=,#-]+"|'[\p{L}\p{M}\p{N} _./:+=,#-]+'|--[a-z]+(?:-[a-z]+)*|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./:-]*)`
+const PS_COMMAND = new RegExp(`^ *(& +)?(${PS_PATH}) +(${PS_PATH})((?: +${PS_WORD})+) *$`, 'u')
+const PS_WORDS = new RegExp(PS_WORD, 'gu')
+
+/** programOf for the PowerShell tool: one line of the plain words above. A quoted program needs the call operator `&` (without
+ * it PowerShell reads a string). */
+function powerShellProgram(command: string, script: string): string | null {
+  const m = command.match(PS_COMMAND)
+  if (!m) return null
+  const program = unquote(m[2]!)
+  if (program !== m[2] && !m[1]) return null
+  return programOf(program, unquote(m[3]!), m[4]!.match(PS_WORDS) ?? [], script)
+}
+
+/** ownCommand for the PowerShell tool. */
+export function ownPowerShell(command: string, script: string, pythons: readonly string[] = []): boolean {
+  const program = powerShellProgram(command, script)
+  return program !== null && isPython(program, pythons, script)
+}
+
+let ownPythons: string[] = []  // the paths pythonPaths found
+
+/** The full paths of the Pythons that claudentity's launcher picks from, `python3` and `python`: claudentity's start text names one of
+ * them. Each is asked for its own path, so it is read from no file, and the folder the session works in has no part in it. Only a
+ * command that names a program by a path needs them. */
+async function pythonPaths($: any): Promise<string[]> {
+  if (ownPythons.length) return ownPythons
+  const say = 'import sys; sys.stdout.buffer.write((sys.executable or "").encode("utf-8", "replace"))'
+  const found = await Promise.all(['python3', 'python'].map(async py => {
+    try {
+      const r = await $.process.run([py, '-I', '-c', say], { timeoutMs: 30_000, cwd: cliScript($).replace(/\/claudentity\.py$/, '') })
+      return r.exitCode === 0 ? String(r.stdout).trim() : ''
+    } catch {
+      return ''  // no such name here
+    }
+  }))
+  return (ownPythons = found.filter(Boolean))
+}
+
+/** Whether the command whose program is `program` (programOf's) runs without a question. */
+async function allowed($: any, program: string | null): Promise<boolean> {
+  return program !== null && isPython(program, program ? await pythonPaths($) : [], cliScript($))
 }
 
 /** The Python that runs here, found once: python3, else python; null when neither does. */
@@ -176,14 +290,18 @@ async function refreshLearnedOnce($: any): Promise<void> {
   if (!sessionId) return
   try {
     let next: Learned | null = null
-    if (await sessionBound($)) {
+    if (await sessionBound($) || (interactive && (await learningFails($) || await configMistake($)))) {
       const out = await cli($, ['learned', '--session', sessionId, '--json', '--limit', String(LEARNED_SHOWN)])
-      if (out && typeof out.identity === 'string' && out.identity) {
+      const problem = typeof out?.problem === 'string' ? out.problem : ''
+      const detail = typeof out?.problem_detail === 'string' ? out.problem_detail : ''
+      if (out && !out.identity && problem) {
+        next = { identity: '', today: 0, cost: 0, notice: '', problem, detail, lines: [] }
+      } else if (out && typeof out.identity === 'string' && out.identity) {
         if (typeof out.statusline === 'boolean') statusOn = out.statusline
         if (typeof out.icons === 'string') icons = out.icons
         next = {
           identity: out.identity, today: Number(out.today) || 0, cost: Number(out.session_cost) || 0, notice: String(out.notice ?? ''),
-          shared: Number(out.shared) || 0,
+          shared: Number(out.shared) || 0, problem, detail,
           memory: memoryOf(out.memory),
           lines: Array.isArray(out.lines) ? out.lines.map((l: any) => ({ text: String(l?.text ?? ''), forget: String(l?.forget ?? l?.text ?? ''), removed: l?.action === 'remove', team: l?.wiki === 'team' })) : [],
         }
@@ -238,9 +356,9 @@ async function firstRecall($: any, text: string): Promise<string | null> {
 
 /** What only a person is told, once per session, with the first prompt a person typed (not a slash command, not a
  * machine's prompt such as a task notification): the offer to join the team of the session's project, for the model
- * (null when none), and the failed sync of its identity's team, for the learned line. Never under `claude -p` or the SDK.
+ * (null when none), and that the repository of its identity's team went public, for the learned line. Never under `claude -p` or the SDK.
  * Python runs only when there is one: the session start hook kept the offer (`sessions/<id>.offer`), and the team's
- * status.json says its error, or that the repository is public now, was not told. */
+ * status.json says that this was not told; and for the line, when it holds the error of a sync the line does not show yet. */
 async function personNews($: any, e: any): Promise<string | null> {
   if (!sessionId || !interactive || personLooked === sessionId || e.isMeta || e.command) return null
   personLooked = sessionId
@@ -262,8 +380,8 @@ async function personNews($: any, e: any): Promise<string | null> {
     if (ident) {
       try {
         const status = JSON.parse(String(await $.fs.read(nativePath(`${home}/team/${ident}/status.json`))))
-        // a failed sync, or a repository found public (sharing by itself stopped): each told once
-        untold = (Boolean(status?.error) && !status?.told) || (Boolean(status?.public) && !status?.public_told)
+        untold = Boolean(status?.public) && !status?.public_told  // sharing by itself stopped: told once
+        if (status?.error && !(await read($, learned))?.problem) void refreshLearned($)  // the sync this start began failed
       } catch {
         untold = false  // no team, or never synced
       }
@@ -291,6 +409,28 @@ async function sessionBound($: any): Promise<boolean> {
     return Boolean(JSON.parse(String(await $.fs.read(path)))?.identity)
   } catch {
     return false  // no record yet: not bound
+  }
+}
+
+const FAILURE_DAYS = 7  // learnbase.FAILURE_DAYS: later nobody learned again, and it is told no more
+
+/** Whether the newest extraction failed (learn/failed.json, read directly: a session without an identity starts Python for
+ * nothing less). Whether the user is told is claudentity's to say; what is marked `untold` never is. */
+async function learningFails($: any): Promise<boolean> {
+  try {
+    const rec = JSON.parse(String(await $.fs.read(nativePath(`${await homeDir($)}/learn/failed.json`))))
+    return Boolean(rec?.error) && !rec.untold && !(Date.now() - Date.parse(rec.at) > FAILURE_DAYS * 86400e3)
+  } catch {
+    return false  // no extraction yet
+  }
+}
+
+/** Whether config.json has a mistake: claudentity's hooks keep learn/config-problem there while it has. */
+async function configMistake($: any): Promise<boolean> {
+  try {
+    return Boolean(await $.fs.stat(nativePath(`${await homeDir($)}/learn/config-problem`)))
+  } catch {
+    return false
   }
 }
 
@@ -387,7 +527,7 @@ async function contextPercent($: any): Promise<number | undefined> {
 /** What claudentity's status line row shows for this session, or null: a session bound to no identity. */
 async function statusOf($: any): Promise<StatusBits | null> {
   const got = await read($, learned)
-  if (!got) return null
+  if (!got?.identity) return null
   return { who: got.identity, ctx: await contextPercent($), memory: got.memory ?? null, today: got.today, cost: got.cost }
 }
 
@@ -402,20 +542,25 @@ export const register: Register = on => {
     return r
   })
 
-  // a session bound to an identity: one line of what the identity learned today, opening to its last lines
+  // a session bound to an identity: one line of what the identity learned today, opening to its last lines. A
+  // problem that lasts (`problem`) stands in it as long as it does; a session without an identity has a line for that alone
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const got = await read($, learned)
     if (!got) return next(e)
     const { Box, Text, Button } = $.ui.resolve(e) as any
     const open = await read($, learnedOpen)
+    // what stands comes first: the row is cut at its end
+    const standing = got.problem ? ` ${got.identity || 'claudentity'} · ${got.problem.replace(/\s+/g, ' ')} ·` : ''
     return (
       <Box flexDirection="column">
         <Button key="learned" plain onPress={() => void update($, learnedOpen, v => !v)}>
           <Text dimColor wrap="truncate-end"><Text color="magenta">✦</Text>{got.notice
-            ? ` ${got.notice.replace(/\s+/g, ' ')}`
-            : ` ${got.identity} · learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)} this session` : ''}`}</Text>
+            ? `${standing} ${got.notice.replace(/\s+/g, ' ')}`
+            : !got.identity ? standing.replace(/ ·$/, '')
+            : `${standing || ` ${got.identity} ·`} learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)} this session` : ''}`}</Text>
         </Button>
+        {open && got.detail ? <Text dimColor wrap="wrap">{got.detail.replace(/\s+/g, ' ')}</Text> : null}
         {open ? got.lines.slice(-LEARNED_SHOWN).map((l, i) => (
           <Box key={`fact-${i}`}>
             <Text dimColor wrap="truncate-end">{`• ${l.text.replace(/\s+/g, ' ')}`}</Text>
@@ -446,18 +591,21 @@ export const register: Register = on => {
     const found = await firstRecall($, String((e as any).text ?? ''))
     const news = await learnedNews($)
     const offer = await personNews($, e)
+    // a problem goes as soon as it is no more; where there is no line, one may have come since (a look at two files)
+    const line = await read($, learned)
+    if (line ? line.problem : interactive) void refreshLearned($)
     const extra = [found, news, offer].filter((t): t is string => Boolean(t))
     if (extra.length) return next({ ...e, context: [...((e as any).context ?? []), ...extra] } as any)
     return next(e)
   })
 
   // binding a session to its identity, and reading claudentity's own files, asks the person nothing
-  on('tool.check', { tool: 'Bash' }, async ($, e: any, next) => {
-    const command = String(e.input?.command ?? '')
-    return ownCommand(command, cliScript($))
-      ? { decision: 'allow', reason: 'claudentity binds the session to its identity or reads its own files' }
-      : next(e)
-  })
+  const OWN = { decision: 'allow', reason: 'claudentity binds the session to its identity or reads its own files' } as const
+  on('tool.check', { tool: 'Bash' }, async ($, e: any, next) =>
+    await allowed($, bashProgram(String(e.input?.command ?? ''), cliScript($))) ? OWN : next(e))
+  // Claude Code on Windows has a PowerShell tool too: the same commands, read by PowerShell's rules
+  on('tool.check', { tool: 'PowerShell' }, async ($, e: any, next) =>
+    await allowed($, powerShellProgram(String(e.input?.command ?? ''), cliScript($))) ? OWN : next(e))
 
   on('turn.complete', async ($, e: any, next) => {
     if (e.agentId === undefined) void refreshLearned($)

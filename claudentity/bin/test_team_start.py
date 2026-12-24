@@ -118,27 +118,52 @@ class TestJoined(StartBase):
         self.assertFalse(basic.read_session("s1").get("unbound"))
         self.assertIn("working as the identity shop", self.start(source="resume"))
 
-    def test_a_sync_error_is_told_once(self):
+    def line_of(self, sid="s1"):
+        self.assertEqual(self.cli("learned", "--session", sid, "--json"), 0, self.err)
+        return json.loads(self.out)
+
+    def test_a_failing_sync_stands_in_the_line_until_one_works(self):
+        # seen live: told once, it was gone after the first answer, and cut at "fatal:", before the reason
+        self.link("shop")
+        ident = self.id("shop")
+        self.start()
+        self.assertNotIn("problem", self.line_of())
+        error = ("git fetch failed: fatal: unable to access 'https://example.com/a-team-with-a-long-name/shop.git/': "
+                 "Could not resolve host: example.com")
+        team._write_status(ident, error)
+        for sid in ("s1", "s1", "s2"):  # every time the line is drawn, in every session of the identity
+            self.start(sid)
+            self.assertIsNone(self.person(sid))  # the model is told nothing
+            out = self.line_of(sid)
+            self.assertEqual(out["problem"], "team sync failing: Could not resolve host: example.com")
+            self.assertIn(error, out["problem_detail"])
+            self.assertIn("/claudentity:team sync", out["problem_detail"])
+            self.assertNotIn("notice", out)
+        self.assertTrue(core.wait_lock("team-" + ident, 1))  # a sync that runs changes nothing until it ended
+        try:
+            self.assertIn("problem", self.line_of())
+        finally:
+            core.unlock("team-" + ident)
+        self.add_identity("api", "the API")
+        self.assertEqual(self.cli("be", "api", "--session", "s3"), 0, self.err)
+        self.assertNotIn("problem", self.line_of("s3"))  # another identity's team
+        team._write_status(ident, None)
+        self.assertNotIn("problem", self.line_of())
+
+    def test_a_repository_that_went_public_is_told_once(self):
         self.link("shop")
         status = os.path.join(core.team_dir(self.id("shop")), "status.json")
-        core.write_json_atomic(status, {"synced": None, "error": "you have no access to the team's repository", "told": False})
-        for sid in ("p1", "p2"):  # `claude -p`, the SDK: the start alone tells nobody, and spends nothing
-            self.start(sid)
-            self.assertEqual(learnbase.take_notice(sid), "")
-        self.assertFalse(core.read_json(status, {})["told"])
+        core.write_json_atomic(status, {"synced": "t", "error": None, "public": "t", "public_told": False})
         self.start()
-        ident = self.id("shop")
-        self.assertTrue(core.wait_lock("team-" + ident, 1))  # a sync runs: nothing is written beside it
+        self.assertTrue(core.wait_lock("team-" + self.id("shop"), 1))  # a sync runs: nothing is written beside it
         try:
             self.assertIsNone(self.person())
         finally:
-            core.unlock("team-" + ident)
-        self.assertEqual((learnbase.take_notice("s1"), core.read_json(status, {})["told"]), ("", False))
-        self.assertIsNone(self.person())  # a person's session: the mod calls it once, with the first prompt
-        notice = learnbase.take_notice("s1")
-        self.assertIn("no access to the team's repository", notice)
-        self.assertIn("team status", notice)
-        self.assertTrue(core.read_json(status, {})["told"])
+            core.unlock("team-" + self.id("shop"))
+        self.assertEqual((learnbase.take_notice("s1"), core.read_json(status, {})["public_told"]), ("", False))
+        self.assertIsNone(self.person())
+        self.assertIn("is public now", learnbase.take_notice("s1"))
+        self.assertTrue(core.read_json(status, {})["public_told"])
         self.start("s2")
         self.assertIsNone(self.person("s2"))
         self.assertEqual(learnbase.take_notice("s2"), "")

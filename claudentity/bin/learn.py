@@ -1,6 +1,5 @@
 """The commands of the learning: `claudentity learn pause|resume|exclude|status` and `claudentity rules`, and the arguments of
 those its parts run: extractor.py, catchup.py, curator.py, learnlog.py, undolog.py, forget.py and lookup.py."""
-import io
 import json
 import os
 
@@ -64,22 +63,13 @@ def cmd_rules(args):
     return 0
 
 
-def config_path():
-    return os.path.join(core.claudentity_home(), "config.json")
-
-
 def cmd_learn_set(action, folder):
     """`claudentity learn pause|resume|exclude|status`: the `learn` keys of config.json, the user's other keys kept."""
-    path = config_path()
-    try:
-        with io.open(path, encoding="utf-8-sig") as f:
-            config = json.load(f)
-    except (IOError, OSError):
-        config = {}
-    except ValueError as e:
-        return core.fail("config.json is not valid JSON (%s): fix it by hand first" % e)
-    if not isinstance(config, dict):
-        return core.fail("config.json is not a JSON object: fix it by hand first")
+    path = core.config_path()
+    config, unread = core.read_config()
+    mistake = unread or learnbase.value_problem(config)
+    if unread or mistake and action != "status":  # written over it, the user's own text would be lost
+        return core.fail("config.json %s: fix it by hand first" % mistake)
     learn = config.get("learn") if isinstance(config.get("learn"), dict) else {}
     tops = learnbase.exclude_list(learn.get("exclude"))  # a single path written by hand is kept
     if action != "status":
@@ -109,6 +99,8 @@ def cmd_learn_set(action, folder):
     cfg = learnbase.settings()
     out = {"enabled": cfg.get("enabled") is not False, "exclude": cfg.get("exclude") or [],
            "model": cfg.get("model"), "daily_usd": cfg.get("daily_usd"), "cost_today": learnbase.cost_today()}
+    if mistake:  # nothing is learned while it is so
+        out["config_error"] = "config.json %s" % mistake
     if learnbase.last_failure():  # the newest extraction failed: learning may be failing every time
         out["last_error"] = learnbase.last_failure()
     if catchup.catch_up_stopped():
@@ -142,7 +134,7 @@ def add_parser(sub):
     rc.set_defaults(func=lambda args: lookup.cmd_recall(args))
     lr = sub.add_parser("learned", help="what sessions learned into the wikis, newest last")
     lr.add_argument("--identity", help="only this identity's")
-    lr.add_argument("--session", help="only the identity this session is bound to")
+    lr.add_argument("--session", type=basic.session_id, help="only the identity this session is bound to")
     lr.add_argument("--since", help="only from this UTC time on (ISO, like the log's)")
     lr.add_argument("--limit", type=int, help="only the newest N")
     lr.add_argument("--json", action="store_true", help='print {"identity", "today", "lines"}')
@@ -151,10 +143,10 @@ def add_parser(sub):
     ls = learn.add_subparsers(dest="action")
     ls.required = True
     ex = ls.add_parser("extract", help="ask a small model what a session learned, then apply it")
-    ex.add_argument("--session", required=True)
+    ex.add_argument("--session", type=basic.session_id, required=True)
     ex.set_defaults(func=lambda args: extractor.cmd_extract(args))
     cu = ls.add_parser("catch-up", help="extract what earlier sessions left unread (a session start runs it)")
-    cu.add_argument("--session", required=True, help="the session that starts: its own hooks read it")
+    cu.add_argument("--session", type=basic.session_id, required=True, help="the session that starts: its own hooks read it")
     cu.set_defaults(func=lambda args: catchup.cmd_catch_up(args))
     ap = ls.add_parser("apply", help="the curator: write the queued extractions into the wikis")
     ap.set_defaults(func=lambda args: extractor.cmd_apply())

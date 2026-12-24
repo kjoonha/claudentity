@@ -192,6 +192,30 @@ def _failed(args, text):
     return (AuthError if AUTH.search(text) else TeamError)("git %s failed: %s" % (args[0], said))
 
 
+REASON_CHARS = 100  # of an error the line above the prompt has room for
+BEHIND = re.compile(r"warning:|Could not read from remote repository", re.I)  # beside or behind the reason, never the reason
+
+
+QUOTED_PLACE = re.compile(r"(?<!\S)(?:for )?'[^']*[/\\:][^']*(?:'|$)")  # a URL or a path, and where the text was cut in one
+LONG_PLACE = re.compile(r"(?<!\S)(?:[a-z][a-z+.-]*://|[a-z]:[/\\]|[/\\])\S{24,}?(?=:?(?:\s|$))", re.I)
+
+
+def reason(error):
+    """The part of a TeamError's text that says why, for one row: git's reason comes after its command, `fatal:` and the
+    whole URL, or before a last line that only says that it gave up. Without the URL or the path it is about: the line's detail
+    has them."""
+    m = re.match(r"git [\w-]+ failed: (.*)", error, re.S)
+    text = error
+    if m:
+        lines = [re.sub(r"^(?:(?:fatal|error|remote):\s*)+", "", l.strip(), flags=re.I) for l in m.group(1).split(" | ")]
+        lines = [re.sub(r"^unable to access '[^']*':\s*", "", l) for l in lines if re.search(r"\w", l)]
+        text = ([l for l in lines if not BEHIND.match(l)] or lines or [error])[0]
+        text = LONG_PLACE.sub("...", QUOTED_PLACE.sub("", text)).strip() or text
+        text = re.sub(r"\s+(?=:)", "", text)
+    text = " ".join(text.split())
+    return text if len(text) <= REASON_CHARS else text[:REASON_CHARS - 3].rsplit(" ", 1)[0] + "..."
+
+
 UNKNOWN = "unknown"
 
 

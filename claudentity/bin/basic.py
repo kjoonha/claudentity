@@ -22,6 +22,18 @@ def session_path(session):
     return os.path.join(sessions_dir(), "%s.json" % session)
 
 
+SESSION_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\Z")
+
+
+def session_id(text):
+    """The `type` of every --session: an id names files in claudentity's home, so it is a name and never a path. Refused while the
+    arguments are read, before any file is. A hook's id comes from Claude Code itself."""
+    if not SESSION_ID.match(text):
+        import argparse
+        raise argparse.ArgumentTypeError("not a session id: %r (letters, digits, . _ and - only)" % text)
+    return text
+
+
 def read_session(session):
     rec = core.read_json(session_path(session), None)
     return rec if isinstance(rec, dict) else None
@@ -182,9 +194,13 @@ def cmd_be(args):
     rec = read_session(args.session) or {}
     if rec.get("identity") and rec["identity"] != ids[args.identity]:
         file_before_switch(args.session, rec)
-    bind_session(args.session, ids[args.identity], unbound=False)
+    # what the session was shown already is not shown twice; from here on it has them all
+    shown, now = rec.get("habits") or [], core.wiki.habit_keys(core.shared_wiki())
+    snapshot = core.memory_snapshot(args.identity, soul=True, cwd=rec.get("cwd") or os.getcwd(),
+                                    shown=[k for k in now if k in shown])
+    bind_session(args.session, ids[args.identity], unbound=False, habits=now)
     print(json.dumps({"session": args.session, "identity": args.identity, "note": bound_note(claudentity_command()),
-                      "snapshot": core.memory_snapshot(args.identity, soul=True, cwd=rec.get("cwd") or os.getcwd())},
+                      "snapshot": snapshot},
                      ensure_ascii=False))
     return 0
 
@@ -198,6 +214,13 @@ def start_context(session, source, ids=None, joined=False):
     return text + "\n\nclaudentity: %s." % "; ".join(problems) if problems else text
 
 
+def shown_habits(session, rec, keys):
+    """Keep in the session's record `rec` which of the user's habits (wiki.habit_keys) its start text shows: `claudentity be`
+    leaves those out. A start writes it anew: a compaction took the earlier text away."""
+    if (rec.get("habits") or []) != keys:
+        touch_session(session, habits=keys)
+
+
 def start_text(session, source, ids, joined=False):
     """start_context's text, without the id problems. `joined`: the session is bound to the identity linked to the team of
     its project (team_start)."""
@@ -205,6 +228,13 @@ def start_text(session, source, ids, joined=False):
     bound = core.identity_name(rec.get("identity"), ids)
     rows = roster(ids)
     command = claudentity_command()
+    import learnbase  # imports this module: not at the top
+    # a session with an identity has the habits in its snapshot; one without gets them alone, but for a folder claudentity
+    # is to leave alone
+    off = not bound and learnbase.learning_off(rec.get("cwd"))
+    shown_habits(session, rec, [] if off else core.wiki.habit_keys(core.shared_wiki()))
+    habits = "" if bound or off else core.wiki.habits_block(core.shared_wiki())
+    habits = "\n\n" + habits if habits else ""
     if bound:
         others = [(n, *core.identity_folders(n)) for n, _ in rows if n != bound]
         peek = ("\n\n%s\nWhen the user's request reaches another identity's area, read the pages of its index that fit "
@@ -224,7 +254,7 @@ def start_text(session, source, ids, joined=False):
                     roster_text(rows), peek,
                     command, recall_note(command), ("\n\n" + rules) if rules else ""))
     if not rows:
-        return "claudentity session id: %s" % session
+        return "claudentity session id: %s%s" % (session, habits)
     return (
         "Identities (claudentity; each has a soul and a memory that grows):\n%s\n\n"
         "This session (id %s) is not bound to an identity. Judge from the nature of the user's request, "
@@ -232,8 +262,8 @@ def start_text(session, source, ids, joined=False):
         "If one fits, before working run `%s be <identity> --session %s`, read the note and snapshot it prints "
         "and work with that soul and memory, and tell the user in one line, in the user's language, "
         "which identity you work as. If none fits, work as usual. "
-        "If the user asks you to work as an identity, bind it with `%s be <identity> --session %s`."
-        % (roster_text(rows), session, command, session, command, session))
+        "If the user asks you to work as an identity, bind it with `%s be <identity> --session %s`.%s"
+        % (roster_text(rows), session, command, session, command, session, habits))
 
 
 # ---------------------------------------------------------------- the team of a session's project
@@ -315,12 +345,12 @@ def offer_text(offer):
 
 def person_context(session):
     """What a session with a person at the prompt is told once, with its first prompt (the mod calls `hook person` there
-    alone, never under `claude -p` or the SDK): the failed sync of its identity's team, and the offer to join its project's
-    team."""
+    alone, never under `claude -p` or the SDK): that the repository of its identity's team went public, and the offer to join
+    its project's team."""
     ids = core.identities()
     name = core.identity_name((read_session(session) or {}).get("identity"), ids)
     if name and core.team_link(name):
-        tell_sync_error(session, name, ids[name])
+        tell_public(session, name, ids[name])
     offer_context(session)
 
 
@@ -345,36 +375,25 @@ def offer_context(session):
                      ensure_ascii=False))
 
 
-SYNC_ERROR_CHARS = 200  # of a sync's error the learned line's notice holds
-TOLD_WAIT = 1  # seconds a person's first prompt waits for a running sync before it tells its error (else not now)
+TOLD_WAIT = 1  # seconds a person's first prompt waits for a running sync before it tells what one found (else not now)
 
 
-def tell_sync_error(session, name, ident):
-    """What a sync of the team of identity `name` found for the user: the session's learned line says once that the last
-    sync failed (status.json's `told`, for that error), and once that the repository is public now, so nothing is shared
-    by itself any more (`public_told`). Under the team's lock, which a sync holds while it runs: with a sync running,
-    nothing now."""
+def tell_public(session, name, ident):
+    """The session's learned line says once that the repository of identity `name`'s team is public now, so nothing is shared
+    by itself any more (status.json's `public_told`). Under the team's lock, which a sync holds while it runs: with a sync
+    running, nothing now."""
     lock = "team-" + ident
     if not core.wait_lock(lock, TOLD_WAIT):
         return
     try:
         path = os.path.join(core.team_dir(ident), "status.json")
         status = core.user_json(path)
-        error, said, told = status.get("error"), [], {}
-        if status.get("public") and not status.get("public_told"):
-            said.append("team %s: its repository is public now, so facts are not shared by themselves any more: "
-                        "/claudentity:team held shows what waits, `claudentity share` sends it" % name)
-            told["public_told"] = True
-        if isinstance(error, str) and error.strip() and not status.get("told"):
-            said.append("team %s: its last sync failed: %s. Work goes on; what was learned here goes with the next "
-                        "sync. /claudentity:team status shows it, /claudentity:team sync tries again" % (
-                            name, " ".join(error.split())[:SYNC_ERROR_CHARS].rstrip(".")))
-            told["told"] = True
-        if not said:
+        if not status.get("public") or status.get("public_told"):
             return
         import learnbase  # imports this module: not at the top
-        learnbase.set_notice(session, ". ".join(said))
-        core.write_json_atomic(path, dict(status, **told))
+        learnbase.set_notice(session, "team %s: its repository is public now, so facts are not shared by themselves any more: "
+                             "/claudentity:team held shows what waits, `claudentity share` sends it" % name)
+        core.write_json_atomic(path, dict(status, public_told=True))
     finally:
         core.unlock(lock)
 
@@ -627,7 +646,11 @@ def cmd_hook(args):
                 set_transcript(session, data["transcript_path"])
             import catchup  # imports this module: not at the top
             import learnbase
-            if learnbase.learning_off(cwd or own.get("cwd")):
+            learnbase.mark_config()
+            cfg = learnbase.settings()
+            if cfg["problem"]:
+                return 0  # which folders are excluded is not known: nothing is read, and it waits until config.json is fixed
+            if learnbase.learning_off(cwd or own.get("cwd"), cfg):
                 catchup.mark_read(session)  # never read, also not once learning is on again
                 return 0  # paused, or an excluded folder: no extractor starts at all
             if args.event != "stop" or grown_enough(session):
@@ -641,13 +664,16 @@ def cmd_hook(args):
             core.log_crash("the team of a session's project", e)
         bound = core.identity_name((read_session(session) or {}).get("identity"), ids)
         text = start_context(session, str(data.get("source") or ""), ids, bool(here) and bound == here)
-        if text:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
-                                                     "additionalContext": text}}, ensure_ascii=False))
+        import learnbase  # imports this module: not at the top
+        out = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}} if text else {}
+        mistake = learnbase.mark_config()
+        if mistake and data.get("source") != "compact":  # after a compaction the same session goes on: it was told
+            out["systemMessage"] = learnbase.config_message(mistake)
+        if out:
+            print(json.dumps(out, ensure_ascii=False))
         if bound and core.team_link(bound):  # the session starts with what came last; the sync runs on without it
             spawn_sync(bound, where)
         import catchup  # imports this module: not at the top
-        import learnbase
         try:
             catchup.catch_up_since()  # a home's first start writes it down
             if data.get("source") != "compact" and others_known(session) and learnbase.settings().get("enabled") is not False:
@@ -668,7 +694,7 @@ def add_parser(sub):
     be = sub.add_parser("be", help="bind a session to an identity")
     be.add_argument("identity", nargs="?")
     be.add_argument("--none", action="store_true", help="unbind the session")
-    be.add_argument("--session")
+    be.add_argument("--session", type=session_id)
     be.add_argument("--subagent", action="store_true", help="print the preamble to run the identity as a subagent")
     be.set_defaults(func=lambda args: cmd_be(args))
     hook = sub.add_parser("hook", help="the plugin's hooks")

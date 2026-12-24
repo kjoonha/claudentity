@@ -311,7 +311,7 @@ def _sync(name, ident, link, cwd, done):
 
 def _went_public(name, ident, link):
     """The default branch's team.json says the repository is public: facts are shared by themselves no more (the link's
-    `auto` goes off, never on by itself), and status.json keeps it for the user, told once (basic.tell_sync_error)."""
+    `auto` goes off, never on by itself), and status.json keeps it for the user, told once (basic.tell_public)."""
     with core.locked(timeout=teamstate.RECORDS_WAIT):
         now = core.team_link(name)
         if not now or (now.get("team"), now.get("url")) != (link["team"], link["url"]) or now.get("auto") is not True:
@@ -324,14 +324,13 @@ def _went_public(name, ident, link):
 
 def _write_status(ident, error):
     """status.json: {"synced": when the last sync without an error was, "tried": when the last one ended, "error": the last
-    one's, "told": whether the user was told of that error, "public": when a sync found the repository public and stopped
-    sharing by itself, "public_told": whether the user was told of that}."""
+    one's, which the line above the prompt shows until a sync works (learnbase.sync_problem), "public": when a sync found the
+    repository public and stopped sharing by itself, "public_told": whether the user was told of that}."""
     path = teamstate.state_path(ident, "status.json")
     old = core.user_json(path)
     core.write_json_atomic(path, dict(
         dict((k, old[k]) for k in ("public", "public_told") if k in old),
-        synced=old.get("synced") if error else wiki.stamp(), tried=wiki.stamp(), error=error,
-        told=bool(error and error == old.get("error") and old.get("told"))))
+        synced=old.get("synced") if error else wiki.stamp(), tried=wiki.stamp(), error=error))
 
 
 def sync(name, cwd=None):

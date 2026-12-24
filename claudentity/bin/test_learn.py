@@ -1763,6 +1763,53 @@ class TestHooks(LearnBase):
         self.assertEqual(self.cli("learn", "status"), 0, self.err)
         self.assertNotIn("last_error", json.loads(self.out))  # a call that answered clears it
 
+    def line_of(self, session):
+        self.assertEqual(self.cli("learned", "--session", session, "--json"), 0, self.err)
+        return json.loads(self.out)
+
+    def test_a_failure_that_lasts_shows_in_a_session_without_an_identity(self):
+        # seen live: with a wrong learn.model in an empty home nothing was ever learned, so no identity was made, and the
+        # line that says so was drawn for sessions with an identity alone
+        self.bind()
+        self.append(line("user", "hello there"))
+        self.assertNotIn("problem", self.line_of("s1"))
+        self.say(exit=1, stderr="[claude-code:unrecognized_model]")
+        self.assertNotEqual(self.extract(), 0)
+        for _ in range(2):  # as long as it lasts, not once: such a session has no other line
+            out = self.line_of("s2")
+            self.assertIsNone(out["identity"])
+            self.assertIn("learning failed", out["problem"])
+            self.assertIn("unrecognized_model", out["problem"])
+        self.assertEqual(self.cli("learn", "pause"), 0, self.err)
+        self.assertNotIn("problem", self.line_of("s2"))  # nothing is learned now: nothing fails
+        self.assertEqual(self.cli("learn", "resume"), 0, self.err)
+        self.answer(None)
+        self.append(line("user", "hello again"))
+        self.assertEqual(self.extract(), 0, self.err)
+        self.assertNotIn("problem", self.line_of("s2"))
+
+    def test_a_failure_says_its_day_and_goes_when_nobody_learned_again(self):
+        def failed(days):
+            at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+            core.write_json_atomic(learnbase.failed_path(), {"at": at, "error": "no such model"})
+            return time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
+        for days in (0, 3, 6.9):
+            day = failed(days)
+            self.assertEqual(self.line_of("s2")["problem"], "learning failed on %s: no such model (claudentity learn status)" % day)
+        failed(7.1)
+        self.assertNotIn("problem", self.line_of("s2"))
+        self.assertEqual(self.cli("learn", "status"), 0, self.err)
+        self.assertIn("last_error", json.loads(self.out))  # it is still the newest one
+
+    def test_what_is_kept_quiet_is_quiet_without_an_identity_too(self):
+        for error, missing in (("OAuth token has expired", False), ("cannot run claude: x", True)):
+            learnbase.set_failed(error, missing=missing)
+            self.assertNotIn("problem", self.line_of("s2"), error)
+        rec = core.user_json(learnbase.failed_path())
+        core.write_json_atomic(learnbase.failed_path(), dict(rec, since=time.time() - 9999))
+        self.assertIn("cannot run claude", self.line_of("s2")["problem"])  # no update takes that long
+
     def test_stop_spawns_only_past_every_kb(self):
         self.append(line("user", "x" * 3000))  # about 3 KB
         basic.touch_session("s1", transcript=self.transcript, offset=0)
