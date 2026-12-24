@@ -482,7 +482,7 @@ def memory_for_prompt(folder, text, cwd=None):
 
 def tagged(rel, entry):
     """An entry as the extractor sees it: with the tag its journal lines cite (fact_tag)."""
-    return "- %s [f:%s]" % (entry, fact_tag(rel, entry))
+    return "- %s [f:%s]" % (entry, prov.fact_tag(rel, entry))
 
 
 def wiki_for_prompt(folder, text, cwd=None):
@@ -854,10 +854,7 @@ def extract_locked(session, identity_wait=TIMEOUT + CLAUDE_WAIT + 30, asking=Non
     spent = over_budget()
     if spent is not None:
         note("extract %s skipped: today's extractions cost $%.2f, learn.daily_usd is reached" % (session, spent))
-        try:  # the offset stays (a later day may read it); the Stop hook waits for `every_kb` more before it looks again
-            basic.touch_session(session, failed_at=os.path.getsize(rec["transcript"]))
-        except (IOError, OSError):
-            pass
+        wait_for_more(session, rec)  # a later day may read this part
         capped = os.path.join(learn_dir(), "capped-%s" % time.strftime("%Y-%m-%d"))
         if not os.path.exists(capped):  # the learned line says it once a day
             try:
@@ -887,6 +884,14 @@ def extract_locked(session, identity_wait=TIMEOUT + CLAUDE_WAIT + 30, asking=Non
         core.unlock(lock)
 
 
+def wait_for_more(session, rec):
+    """The offset stays, and the Stop hook waits for `every_kb` more of the transcript before it tries again."""
+    try:
+        basic.touch_session(session, failed_at=os.path.getsize(rec["transcript"]))
+    except (IOError, OSError):
+        pass
+
+
 def extract_turn(session, rec, text, meta, new_offset, how):
     """extract_locked's model call and curator, under the identity's lock."""
     began = time.time()
@@ -900,11 +905,8 @@ def extract_turn(session, rec, text, meta, new_offset, how):
     except RuntimeError as e:
         note("extract %s failed: %s" % (session, e))
         set_failed(str(e), began, missing=isinstance(e, NotStarted))
-        if not isinstance(e, NotStarted):  # a call that ran and gave nothing useful was billed:
-            try:  # the Stop hook waits for `every_kb` more before it pays again
-                basic.touch_session(session, failed_at=os.path.getsize(rec["transcript"]))
-            except (IOError, OSError):
-                pass
+        if not isinstance(e, NotStarted):  # a call that ran and gave nothing useful was billed
+            wait_for_more(session, rec)
         core.fail("learn extract: %s" % e)  # the offset stays: the next try reads it again
         return NOT_ASKED if isinstance(e, NotStarted) else 1 if isinstance(e, Refused) else USELESS
     set_failed(None)
@@ -1237,7 +1239,7 @@ def put_page(folder, page, text, replaces=None, out=None):
         return w.write(folder, page, cur["text"].rstrip(NL) + NL + add.strip(NL) + NL, cur["base"],
                        "learn", "learned")
     if not text.startswith("when:"):
-        text = "when: notes on %s" % page[:-3].replace("-", " ") + NL + text
+        text = w.default_when(page) + NL + text
     rows = text.splitlines()
     out["_line"] = next((BULLET.sub("", l).strip() for l in rows[1:] if l.strip()), "")
     out["_summary"] = "page %s: %s (%d lines)" % (page, _short(rows[0][5:] if rows[0].startswith("when:") else rows[0]), len([l for l in rows[1:] if l.strip()]))
@@ -1472,7 +1474,7 @@ def tracked(folder, info, fn, out=None):
             if out is not None and got["added"]:
                 out["_key"] = got["added"][0]
             if got["added"]:
-                gone = unforget(key_tag(k) for k in got["added"])
+                gone = unforget(prov.key_tag(k) for k in got["added"])
                 if out is not None and gone:
                     out["_unforgot"] = gone
             if out is not None and got["removed"]:
@@ -1960,7 +1962,7 @@ def apply_entry(entry):
                         note("left alone, a line of the team's (%s): %s"
                              % (why, json.dumps(item, ensure_ascii=False)[:200]))
                     elif isinstance(item.get("tag"), str) and held_key(there, item):
-                        labels[item["tag"]] = key_tag(held_key(there, item))
+                        labels[item["tag"]] = prov.key_tag(held_key(there, item))
                     continue
                 if removing:
                     if item.get("target") not in ITEM_TARGETS:
@@ -1975,7 +1977,7 @@ def apply_entry(entry):
                         if folder == there:
                             extra["_gone"] = extra.get("_gone") or [prov.key(item_rel(item), gone)]
                             took = forget_links(ident, team_owner(ident), item_rel(item), gone, extra["_gone"])
-                            took["forgot"][0][1].update(tag=key_tag(extra["_gone"][0]), by=by)
+                            took["forgot"][0][1].update(tag=prov.key_tag(extra["_gone"][0]), by=by)
                             set_forgotten([(owner, f, True) for owner, f in took["forgot"]])
                         else:
                             took = forget_links(ident, wiki_owner(ident, folder), item_rel(item), gone, extra.get("_gone"),
@@ -2008,7 +2010,7 @@ def apply_entry(entry):
             if not removing and isinstance(item.get("tag"), str):
                 held = extra.get("_key") if done else held_key(folder, item)  # a line the wiki held: its tag
                 if held:
-                    labels[item["tag"]] = key_tag(held)
+                    labels[item["tag"]] = prov.key_tag(held)
             if done:
                 # by the identity's id: its rows stay its own under any name
                 row = {"time": core.wiki.stamp(), "identity": SHARED if who == SHARED else ident,
@@ -2088,17 +2090,6 @@ def journal_days():
 
 TAG = re.compile(r"\s*\[f:([^\]\s]*)\]")
 FACT_TAG = re.compile(r"^[0-9a-f]{8}$")
-
-
-def fact_tag(rel, line):
-    """The tag of wiki line `line` of file `rel` (`memory.md`, `pages/x.md`): the first 8 hex characters of its
-    provenance key. A journal line that rests on the fact ends with `[f:<tag>]`; forget follows it."""
-    return prov.key(rel, line).split("#", 1)[1][:8]
-
-
-def key_tag(key):
-    """The tag of the line with provenance key `key` (`rel#hex`)."""
-    return str(key).split("#", 1)[-1][:8]
 
 
 def journal_line(line, labels=None):
@@ -2226,7 +2217,7 @@ def cmd_rules(args):
                     gone = w.entry_holding(folder, "rules", text)
                     done = tracked(folder, None, lambda: w.memory_remove(folder, "rules", text, "user"))
                     # an earlier session that is read later must not bring it back; `rules add` takes it off the list
-                    set_forgotten([(record_id(identity), {"text": gone, "tag": fact_tag("rules.md", gone), "rel": "rules.md"}, True)])
+                    set_forgotten([(record_id(identity), {"text": gone, "tag": prov.fact_tag("rules.md", gone), "rel": "rules.md"}, True)])
         except w.WikiError as e:
             theirs = core.team_wiki(identity) if identity != SHARED else None
             if args.action == "remove" and e.kind == "no_match" and theirs and any(text in r for r in w.memory_entries(theirs, "rules")):
@@ -3303,7 +3294,7 @@ def without_forgotten(item, since):
 
     def hit(line):
         line = line.encode("utf-8", "replace").decode("utf-8")  # half of a surrogate pair has no tag
-        return bool({since["texts"].get(whole_fact(line)), fact_tag(item_rel(item), line)} & (since["tags"] - back))
+        return bool({since["texts"].get(whole_fact(line)), prov.fact_tag(item_rel(item), line)} & (since["tags"] - back))
     if back & since["all"]:
         return None, item
     if item.get("target") != "page":
@@ -3366,11 +3357,11 @@ def forget_links(ident, owner, rel, gone, keys=(), tags=None, when=None):
         mine, tags = os.path.normcase(journal_dir(ident)), set(tags)
         return {"journal": drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & tags) and
                                               os.path.normcase(os.path.dirname(path)) == mine), "forgot": []}
-    tags = set(key_tag(k) for k in older_keys(set([prov.key(rel, gone)]) | set(keys or ())))
+    tags = set(prov.key_tag(k) for k in older_keys(set([prov.key(rel, gone)]) | set(keys or ())))
     same = journal_fact(gone)
     taken = drop_journal_lines(ident, lambda path, entry, l: bool(line_tags(l) & tags) if line_tags(l)
                                else journal_fact(l) == same, everyone=owner == SHARED)
-    fact = {"text": " ".join(gone.split()), "tag": fact_tag(rel, gone), "rel": rel}
+    fact = {"text": " ".join(gone.split()), "tag": prov.fact_tag(rel, gone), "rel": rel}
     if when:
         fact["time"] = when
     if not team_forgotten_path(owner):  # forget_team_line has listed it already
@@ -3497,7 +3488,7 @@ def forget_team_line(identity, ident, item, folder, piece, by):
     if problem:
         return core.fail(problem)
     owner, rel, gone = team_owner(ident), got["where"], got["text"]
-    fact = {"text": gone, "tag": key_tag(got["key"]), "rel": rel, "by": by}
+    fact = {"text": gone, "tag": prov.key_tag(got["key"]), "rel": rel, "by": by}
     old = [f for f in forgotten(owner) if isinstance(f, dict) and f.get("tag") == fact["tag"]]
     before = prov.texts(folder), core.wiki.load_meta(folder)["lines"]
     set_forgotten([(owner, fact, True)])

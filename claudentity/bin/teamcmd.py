@@ -218,9 +218,8 @@ def with_soul(about, name):
 
 def proposals(ident):
     import team
-    rows = core.read_json(team._state(ident, "proposals.json"), [])
-    return [r for r in rows if isinstance(r, dict) and r.get("kind") in TITLES and isinstance(r.get("text"), str)] \
-        if isinstance(rows, list) else []
+    return [r for r in core.user_list(team._state(ident, "proposals.json"), dict)
+            if r.get("kind") in TITLES and isinstance(r.get("text"), str)]
 
 
 def keep(ident, rows):
@@ -716,7 +715,7 @@ def finish(name, ident, link, state, cwd, origin):
         raise Stop("the team is made and %d facts are shared, but the files that let teammates join are not proposed yet: %s. "
                    "Run the same command again" % (shared, str(e).rstrip(".")), **out)
     notes = ["history", "public" if state["public"] else "auto", "approval"] + ["merge"] * bool(out["proposed"])
-    if not origin or address(origin) != address(link["url"]):
+    if not origin or team.address(origin) != team.address(link["url"]):
         out["pointer"] = {"path": team.POINTER, "text": pointer_text(name, state)}
         notes.append("pointer")
     return dict(out, notes=[NOTES[n] for n in notes])
@@ -735,22 +734,11 @@ def note_made(ident, state, proposed, had_soul):
                             for kind, text in kinds])
 
 
-def address(url):
-    """What tells whether two URLs name one repository, or None."""
-    import team
-    try:
-        _, host, path = team._parse(url)
-    except team.TeamError:
-        return None
-    return (host or "").lower(), re.sub(r"\.git$", "", path.strip("/"))
-
-
 # ---------------------------------------------------------------- team join, decline, leave
 
 def declined():
     """The ids of the teams that the user does not want to join, or cannot see."""
-    got = core.read_json(os.path.join(core.claudentity_home(), "team", "declined.json"), [])
-    return [t for t in got if isinstance(t, str)] if isinstance(got, list) else []
+    return core.user_list(os.path.join(core.claudentity_home(), "team", "declined.json"), str)
 
 
 def set_declined(ident, yes=True):
@@ -772,9 +760,10 @@ def the_pointer(cwd):
 def not_borrowed(there):
     """Stop when an identity is linked to the team that the pointer `there` names by its id, in another repository: a pointer
     that anybody may have written does not stand for that team."""
+    import team
     for name in sorted(core.identities()):
         link = core.team_link(name)
-        if link and link["team"] == there["id"] and address(link["url"]) != address(there["url"]):
+        if link and link["team"] == there["id"] and team.address(link["url"]) != team.address(there["url"]):
             raise Stop("this project's .claudentity/team.json names the team of identity %s by its id, but another repository "
                        "(%s, not %s): it is not that team. Nothing changed" % (name, there["url"], link["url"]))
 
@@ -1018,10 +1007,8 @@ def held_of(name, ident):
         for l in lines:
             if l.strip():
                 by_text.setdefault(prov.norm(l), []).append((rel, l))
-    found, secret, listed = {}, 0, core.read_json(team._state(ident, "held.json"), [])
-    for h in listed if isinstance(listed, list) else []:
-        if not isinstance(h, dict):
-            continue
+    found, secret = {}, 0
+    for h in core.user_list(team._state(ident, "held.json"), dict):
         rel, text, why = str(h.get("rel")), h.get("text"), h.get("why")
         if why == "secret" or not isinstance(text, str):
             secret += 1
@@ -1189,7 +1176,7 @@ def restore(args):
     texts = [(o, e) for o, e in rows if isinstance(e.get("text"), str) and e["text"]]
     hits = [x for x in texts if piece in (x[1]["text"], x[1]["tag"])] or [x for x in texts if piece in x[1]["text"]]
     if not hits:
-        if any(not e.get("text") and e["tag"] in (piece, learn.fact_tag(e.get("rel") or "memory.md", piece)) for _, e in rows):
+        if any(not e.get("text") and e["tag"] in (piece, prov.fact_tag(e.get("rel") or "memory.md", piece)) for _, e in rows):
             raise Stop("that fact cannot be restored: its text was left out of the list, as the check before sharing held it. Say the "
                        "fact again in a session")
         raise Stop("no forgotten fact holds that text", forgotten=[as_forgotten(x) for x in texts[-10:]],
@@ -1218,7 +1205,7 @@ def restore_own(name, ident, owner, e):
     """restore's work on the own or the shared wiki."""
     import learn
     text, folder = e["text"], core.shared_wiki() if name == learn.SHARED else core.identity_wiki_path(name)
-    rel = e.get("rel") or next((r for r in prov.rels(folder) if learn.fact_tag(r, text) == e["tag"]), "memory.md")
+    rel = e.get("rel") or next((r for r in prov.rels(folder) if prov.fact_tag(r, text) == e["tag"]), "memory.md")
     key = prov.key(rel, text)
     rec = learn.undone_record(ident, key)
 
@@ -1226,7 +1213,7 @@ def restore_own(name, ident, owner, e):
         if not rel.startswith("pages/"):
             return wiki.memory_add(folder, rel[:-3], text, "restore", dup_ok=True)
         cur = wiki.read(folder, rel[6:])
-        head = (cur["text"] or "when: notes on %s" % rel[6:-3].replace("-", " ")).rstrip("\n")
+        head = (cur["text"] or wiki.default_when(rel[6:])).rstrip("\n")
         return wiki.write(folder, rel[6:], "%s\n- %s\n" % (head, text), cur["base"], "restore", "restored a line", dup_ok=True)
     with core.locked():
         if learn.record_id(name) != ident:
@@ -1260,7 +1247,7 @@ def restore_team(name, ident, link, owner, e):
         page = rel != "memory.md"
         there = prov.texts(team._state(ident, "wiki")).get(rel)
         already = key in prov.lines_of(rel, there)
-        rows = {rel: ([team._when(rel[6:])] if page and there is None else []) + [line]}
+        rows = {rel: ([wiki.default_when(rel[6:])] if page and there is None else []) + [line]}
         # the user read this text and asks for it; the page's name was the team's before
         tags = [e["tag"]] + ([teamnotes.tag_of(rel, rel[6:])] if page else [])
         try:

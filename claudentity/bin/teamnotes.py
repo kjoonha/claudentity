@@ -14,7 +14,7 @@ import wiki
 
 def tag_of(rel, line):
     """The tag a person names a line of file `rel` by, or (line `x.md` of `pages/x.md`) a page's name."""
-    return learn.fact_tag(rel, line)
+    return prov.fact_tag(rel, line)
 
 
 def facts_of(folder):
@@ -79,7 +79,7 @@ def pick(own, tags, there, env, vague=False):
             if first and tag_of(rel, first) not in tags and not vague and not (found and found[0] == "secret"):
                 also.append((rel, first, "the page's `when:` line"))
             if not first or tag_of(rel, first) not in tags or found and found[0] == "secret":
-                first = team._when(rel[6:])
+                first = wiki.default_when(rel[6:])
             kept = [first] + kept
         out[rel] = kept
     return out, also
@@ -158,7 +158,7 @@ def first_facts(own, rows, approved, author, env):
     for rel, lines in rows.items():
         add(facts, rel, lines, own["lines"])
         if rel != "memory.md":  # its first line may be one that only repeats the approved name
-            approved = approved | (set([tag_of(rel, lines[0])]) if lines[0] == team._when(rel[6:]) else set())
+            approved = approved | (set([tag_of(rel, lines[0])]) if lines[0] == wiki.default_when(rel[6:]) else set())
     facts, held, names = team._screen(team._outgoing(facts, team._empty(), author, roots), team._empty(), team._empty(),
                                       approved, env)
     roots = dict((s, root) for s, root in roots.items() if team._slug_passes(s))
@@ -211,7 +211,7 @@ def into_team(ident, rows, records, tags, env):
     base = (team._read_base(ident) or {}).get("facts") or team._empty()
     facts = team.load(folder, base)
     ours = set((rel, prov.norm(l)) for rel, lines in rows.items() for l in lines) | set((rel, rel[6:]) for rel in rows)
-    tags = set(tags) | set(tag_of(rel, ls[0]) for rel, ls in rows.items() if rel != "memory.md" and ls[0] == team._when(rel[6:]))
+    tags = set(tags) | set(tag_of(rel, ls[0]) for rel, ls in rows.items() if rel != "memory.md" and ls[0] == wiki.default_when(rel[6:]))
     for rel, lines in rows.items():
         add(facts, rel, lines, records)
     bad = [(rel, l, why) for rel, l, why in refused(facts, base, team._approved(ident) | tags, env)

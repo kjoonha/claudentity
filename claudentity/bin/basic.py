@@ -259,8 +259,7 @@ def offer_path(session):
 
 
 def offered():
-    got = core.read_json(os.path.join(core.claudentity_home(), OFFER_FILE), [])
-    return [t for t in got if isinstance(t, str)] if isinstance(got, list) else []
+    return core.user_list(os.path.join(core.claudentity_home(), OFFER_FILE), str)
 
 
 UNSAFE_CWD = re.compile(r'["$`\r\n]')  # a folder the offer cannot put in a command Claude runs, between "..."
@@ -276,9 +275,10 @@ def team_start(session, cwd, ids):
     if not there:
         return None
     import prov
+    import team
     import teamcmd
     same = [n for n in sorted(ids) if (core.team_link(n) or {}).get("team") == there["id"]]
-    true = [n for n in same if teamcmd.address(core.team_link(n)["url"]) == teamcmd.address(there["url"])]
+    true = [n for n in same if team.address(core.team_link(n)["url"]) == team.address(there["url"])]
     if true:
         rec = read_session(session) or {}
         if not core.identity_name(rec.get("identity"), ids) and not rec.get("unbound"):

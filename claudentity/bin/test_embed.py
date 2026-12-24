@@ -10,6 +10,7 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -73,7 +74,9 @@ class TestHybrid(unittest.TestCase):
     def test_a_failing_encoder_falls_back_to_bm25(self):
         def broken(texts, kind):
             raise RuntimeError("boom")
-        self.assertEqual(recall.hybrid(DOCS, "deploy", 3, encoder=broken), recall.Lexical().fit(DOCS).rank("deploy", 3))
+        with mock.patch("core.log_crash") as said:  # never silent
+            self.assertEqual(recall.hybrid(DOCS, "deploy", 3, encoder=broken), recall.Lexical().fit(DOCS).rank("deploy", 3))
+        self.assertEqual(said.call_count, 1)
         self.assertEqual(recall.hybrid(DOCS, "deploy", 3, encoder=lambda t, k: None),
                          recall.Lexical().fit(DOCS).rank("deploy", 3))
 

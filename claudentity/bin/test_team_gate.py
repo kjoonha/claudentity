@@ -36,7 +36,7 @@ class TestSyncGate(TwoHomes):
         os.makedirs(os.path.join(self.wiki, "pages"))
         wiki._write(os.path.join(self.wiki, "memory.md"), "- The key is %s\n- Fine\n" % GITHUB)
         wiki._write(wiki.page_path(self.wiki, "keys.md"), "when: signing\n- Sign it\n" + "\n".join(PEM) + "\n- Then ship\n")
-        self.approve(learn.fact_tag("memory.md", "The key is " + GITHUB))
+        self.approve(prov.fact_tag("memory.md", "The key is " + GITHUB))
         self.sync(held=5)
         self.assertEqual(self.facts(), ["Fine"])
         self.assertEqual(self.page("keys.md"), "when: signing\n- Sign it\n- Then ship\n")
@@ -48,7 +48,7 @@ class TestSyncGate(TwoHomes):
     def test_a_secret_split_over_lines(self):
         os.makedirs(os.path.join(self.wiki, "pages"))
         wiki._write(wiki.page_path(self.wiki, "x.md"), "when: x\n- one\nclient_secret:\nhunter2hunter\n")
-        self.approve(learn.fact_tag("pages/x.md", "client_secret:"))
+        self.approve(prov.fact_tag("pages/x.md", "client_secret:"))
         self.sync()
         self.assertNotIn("hunter2", self.everything())
 
@@ -57,8 +57,8 @@ class TestSyncGate(TwoHomes):
         self.teach(line)
         step = "Ask the owners for a new webhook every month"
         self.teach("when: ship\n- " + step, page="deploy-token.md")
-        self.approve(learn.fact_tag("memory.md", line), learn.fact_tag("pages/deploy-token.md", step),
-                     learn.fact_tag("pages/deploy-token.md", "deploy-token.md"))  # the page's name has a tag of its own
+        self.approve(prov.fact_tag("memory.md", line), prov.fact_tag("pages/deploy-token.md", step),
+                     prov.fact_tag("pages/deploy-token.md", "deploy-token.md"))  # the page's name has a tag of its own
         self.sync(held=0, pushed=2)
         self.assertIn(line, self.there())
         self.assertIn(step, self.there("pages/deploy-token.md"))
@@ -68,7 +68,7 @@ class TestSyncGate(TwoHomes):
         other = "Rotate the webhook address"
         self.teach(when + "\n- " + step, page="release.md")
         self.teach("when: ship\n- " + other, page="deploy-token.md")
-        self.approve(learn.fact_tag("pages/release.md", step), learn.fact_tag("pages/deploy-token.md", other))
+        self.approve(prov.fact_tag("pages/release.md", step), prov.fact_tag("pages/deploy-token.md", other))
         self.sync(held=4, pushed=1)
         self.assertEqual(self.there("pages/release.md"), "when: notes on release\n- " + step)
         self.assertEqual(self.page("release.md"), "when: notes on release\n- %s\n" % step)
@@ -154,10 +154,10 @@ class TestSyncGate(TwoHomes):
         line = "The staging PIN is 4821"
         self.teach("Fine")
         learn.set_forgotten([(learn.team_owner(self.id("shop")), {
-            "text": line, "tag": learn.fact_tag("memory.md", line), "rel": "memory.md", "by": "Kim"}, True)])
+            "text": line, "tag": prov.fact_tag("memory.md", line), "rel": "memory.md", "by": "Kim"}, True)])
         self.sync()
         self.assertEqual([(e["tag"], e["text"], e["by"]) for e in json.loads(self.there("forgotten.json"))],
-                         [(learn.fact_tag("memory.md", line), None, "Kim")])
+                         [(prov.fact_tag("memory.md", line), None, "Kim")])
         self.assertNotIn("4821", self.everything())
         learn.build_prompt({"identity": self.id("shop")}, "user: hi")  # an entry without a text breaks no prompt
 

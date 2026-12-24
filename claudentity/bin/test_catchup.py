@@ -10,6 +10,7 @@ from unittest import mock
 import basic
 import core
 import learn
+import prov
 from test_learn import LearnBase, line
 
 HOUR = 3600
@@ -444,7 +445,7 @@ class TestForgotten(CatchUpBase):
     def test_what_was_forgotten_since_does_not_come_back(self):
         self.left("old")
         self.forget()
-        tag = learn.fact_tag("memory.md", self.FACT)
+        tag = prov.fact_tag("memory.md", self.FACT)
         self.say(result=json.dumps({"items": [
             {"target": "memory", "text": self.FACT + ".", "tag": "n1"},
             {"target": "page", "page": "tests.md", "text": "when: tests\n- %s\n- Other line" % self.FACT},

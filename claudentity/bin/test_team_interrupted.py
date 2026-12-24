@@ -8,6 +8,7 @@ from unittest import mock
 from test_team_sync import TwoHomes
 import core
 import learn
+import prov
 import team
 import wiki
 
@@ -28,7 +29,7 @@ class TestInterrupted(TwoHomes):
         self.teach("when: x\n- one\n- two", page="x.md")
         self.sync("a")
         self.sync("b")
-        tag = learn.fact_tag("memory.md", fact)
+        tag = prov.fact_tag("memory.md", fact)
         self.teach("Lee's fact", "the staging PIN is 4821")
         self.reword("x.md", "two", "Lee's step")
         with core.locked():

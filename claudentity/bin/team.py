@@ -87,6 +87,15 @@ def slug(url):
     return "%s/%s" % (host.lower(), path) if host else "localhost/" + path.rsplit("/", 1)[-1]
 
 
+def address(url):
+    """What tells whether two URLs name one repository, or None."""
+    try:
+        _, host, path = _parse(url)
+    except TeamError:
+        return None
+    return (host or "").lower(), re.sub(r"\.git$", "", path.strip("/"))
+
+
 # ---------------------------------------------------------------- the pointer file
 
 POINTER = ".claudentity/team.json"
@@ -124,11 +133,10 @@ def pointer(cwd):
 def names_team(there, link):
     """Whether the pointer `there` (see pointer) names the team of `link`: its id, in the same repository. A pointer that
     anybody may have written can borrow a team's id (teamcmd.not_borrowed)."""
-    import teamcmd
     if not there or there.get("id") != link.get("team"):
         return False
-    here = teamcmd.address(there.get("url"))
-    return here is not None and here == teamcmd.address(link.get("url"))
+    here = address(there.get("url"))
+    return here is not None and here == address(link.get("url"))
 
 
 def eligible(link, cwd):
@@ -1012,7 +1020,7 @@ def merge(base, mine, theirs):
     if out["forgotten"]:
         when, again, drop = dict((e["tag"], e["time"]) for e in out["forgotten"]), set(), {}
         for k in _loose(out):  # a code block stays whole, whatever was forgotten of it
-            tag = k.split("#")[1][:8]
+            tag = prov.key_tag(k)
             if tag in when and _said(record(k)) > when[tag]:
                 again.add(tag)
             elif tag in when:
@@ -1238,7 +1246,7 @@ def _screen(facts, theirs, shown, approved, env):
     def refused(rel, line, text=None):
         """Why `line` (a page's name: `text` is what it says) may not go, or None."""
         got = share.check(line, env) if text is None else share.check_name(text, env)
-        return got[0] if got and (got[0] == "secret" or prov.key(rel, line).split("#")[1][:8] not in approved) else None
+        return got[0] if got and (got[0] == "secret" or prov.fact_tag(rel, line) not in approved) else None
 
     for rel, rows in _rows(facts).items():
         old = there.get(rel, [])
@@ -1249,7 +1257,7 @@ def _screen(facts, theirs, shown, approved, env):
             why = _screen_page(rows, added, why)
             for first, last in share.logins("\n".join(rows)):  # a command over lines, of which none tells it alone
                 why.update((i, "word") for i in range(first, last + 1) if i in why and not why[i] and first < last
-                           and prov.key(rel, rows[i]).split("#")[1][:8] not in approved)
+                           and prov.fact_tag(rel, rows[i]) not in approved)
             name = None if rel in there else refused(rel, rel[6:], rel[6:-3])
             if name:
                 names.append((rel, name))
@@ -1266,7 +1274,7 @@ def _screen(facts, theirs, shown, approved, env):
             held += [(rel, x, why[at + n]) for n, x in enumerate(piece) if x.strip()]
             if at == 0 and rel != "memory.md" and wiki.WHEN.match(l.strip()):
                 # the team's as it is shown here, never one that is hidden
-                left += [o for o in seen.get(rel, [])[:1] if wiki.WHEN.match(o.strip())] or [_when(rel[6:])]
+                left += [o for o in seen.get(rel, [])[:1] if wiki.WHEN.match(o.strip())] or [wiki.default_when(rel[6:])]
                 continue
             left += replaced.by(piece, [(facts["lines"].get(prov.key(rel, x)) or {}).get("was") for x in piece])
         if rel == "memory.md":
@@ -1332,11 +1340,6 @@ class _Replaced(object):
         return _lines(hits)
 
 
-def _when(page):
-    """The `when:` line of a page whose own one is not known or may not go."""
-    return "when: notes on %s" % page[:-3].replace("-", " ")
-
-
 def _screen_page(rows, added, why):
     """`why` ({number of an added line: why it stays, or None}) with the secrets only a page's lines together show."""
     import learn
@@ -1354,10 +1357,9 @@ def _screen_page(rows, added, why):
     return why
 
 
-_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 _HASH = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")  # of a commit or a file, whole: a shorter one may be a key
 _SHAPES = {"source": re.compile("|".join(prov.SOURCES)), "evidence": re.compile("|".join(prov.EVIDENCE)),
-           "learned": _TIME, "said": _TIME, "was": LINE_KEY}  # what these fields of a record may say
+           "learned": STAMP, "said": STAMP, "was": LINE_KEY}  # what these fields of a record may say
 
 
 def _slug_passes(slug):
@@ -1409,28 +1411,24 @@ def hold(ident, rel, text, why):
     machine, and why:
     "secret" (its text is not kept), "word", "env", "me", "folder", "review" or "conflict". For a caller that holds the
     records lock."""
-    import learn
-    entry = {"tag": learn.key_tag(prov.key(rel, text)), "rel": rel, "text": None if why == "secret" else prov.norm(text),
+    entry = {"tag": prov.fact_tag(rel, text), "rel": rel, "text": None if why == "secret" else prov.norm(text),
              "why": why, "time": wiki.stamp()}
-    rows = core.read_json(_state(ident, "held.json"), [])
-    rows = [r for r in rows if isinstance(r, dict) and r.get("tag") != entry["tag"]] if isinstance(rows, list) else []
+    rows = [r for r in core.user_list(_state(ident, "held.json"), dict) if r.get("tag") != entry["tag"]]
     core.write_json_atomic(_state(ident, "held.json"), rows + [entry])
 
 
 def held_gone(ident, before, after):
     """The entries of held.json whose lines are gone from the own notes (`before`, `after`: their prov.texts)."""
     was, now = (set(prov.norm(l) for text in side.values() for l in text.splitlines()) for side in (before, after))
-    rows = core.read_json(_state(ident, "held.json"), [])
-    return [r for r in rows if isinstance(r, dict) and isinstance(r.get("text"), str) and r["text"] in was - now] \
-        if isinstance(rows, list) else []
+    return [r for r in core.user_list(_state(ident, "held.json"), dict)
+            if isinstance(r.get("text"), str) and r["text"] in was - now]
 
 
 def change_held(ident, gone, back=()):
     """Take the entries `gone` out of held.json, as their lines do not wait to be shared any more, and put `back` those
     whose lines are in the own notes again. For a caller that holds the records lock."""
     path = _state(ident, "held.json")
-    rows = core.read_json(path, [])
-    rows = rows if isinstance(rows, list) else []
+    rows = core.user_list(path)
     left = [r for r in rows if r not in gone]
     tags = set(r.get("tag") for r in left if isinstance(r, dict))
     left += [r for r in back if isinstance(r, dict) and r.get("tag") not in tags]
@@ -1440,15 +1438,13 @@ def change_held(ident, gone, back=()):
 
 def _approved(ident):
     """The tags of what the user let pass the check."""
-    tags = core.read_json(_state(ident, "approved.json"), [])
-    return set(t for t in tags if isinstance(t, str)) if isinstance(tags, list) else set()
+    return set(core.user_list(_state(ident, "approved.json"), str))
 
 
 def both(ident):
     """The keys of the lines here that a teammate learned too, as far as the syncs saw: one record of the two is left in
     the end, which does not tell."""
-    keys = core.read_json(_state(ident, "both.json"), [])
-    return set(k for k in keys if isinstance(k, str)) if isinstance(keys, list) else set()
+    return set(core.user_list(_state(ident, "both.json"), str))
 
 
 def _note_both(ident, base, mine, shown, kept):
@@ -1472,7 +1468,7 @@ def _to_own(own, rel, rows, when, records):
         cur = wiki.read(own, name)
         if cur["text"] is None and wiki.WHEN.match(pieces[0][0].strip()):
             when = pieces[0][0]
-        head = (cur["text"] or when or _when(name)).rstrip("\n")
+        head = (cur["text"] or when or wiki.default_when(name)).rstrip("\n")
         have = set(prov.norm(l) for l in head.split("\n"))
         blocks, add = set(_pieces(rel, head.split("\n"))), []
         for p in pieces:
@@ -1658,7 +1654,7 @@ def _log_received(ident, mine, merged, changes, since):
             row.update(key=keys[0], by=(merged["lines"].get(keys[0]) or {}).get("by"), text=text)
             took = [x for k in keys for x in replaced.get(k, [])] + groups.get((what, False), [])
         else:
-            row.update(action="remove", by=forgot.get(learn.key_tag(keys[0])), text="removed: " + text)
+            row.update(action="remove", by=forgot.get(prov.key_tag(keys[0])), text="removed: " + text)
             took = keys
         rows.append(dict(row, replaces=took) if took else row)
 
@@ -1729,7 +1725,7 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
         for piece in dict.fromkeys(_pieces(rel, rows)):
             keys = [prov.key(rel, l) for l in piece if prov.eligible(rel, l)]
             some = tuple(l for l in piece if l.strip())
-            if some not in left_out and any(k in unsure and k not in now and (len(piece) > 1 or k.split("#")[1][:8] not in
+            if some not in left_out and any(k in unsure and k not in now and (len(piece) > 1 or prov.key_tag(k) not in
                                                                               forgot) for k in keys):
                 open_lines += some
         keep(rel, open_lines, "review")
@@ -1998,7 +1994,7 @@ def change(before, after, old, new, forgot=()):
             if what != "replace":
                 continue
             gone = set(k for p in was[i:j] for k in _key_set(rel, p)) - told
-            gone = sorted(k for k in gone if k.split("#")[1][:8] not in forgot)
+            gone = sorted(k for k in gone if prov.key_tag(k) not in forgot)
             for k in set(k for p in now[x:y] for k in _key_set(rel, p)) if gone else ():
                 out["was"][k] = out["was"].get(k, []) + gone
     return out if out["added"] or out["removed"] else None

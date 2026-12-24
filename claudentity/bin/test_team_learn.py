@@ -47,7 +47,7 @@ class TestWholeBlocks(TeamBase):
         self.assertEqual((left, len(held)), (page("- a", "cd build"), 5))
 
     def test_approval_is_per_line(self):
-        pin = learn.fact_tag("pages/x.md", "echo the PIN is 4821")
+        pin = prov.fact_tag("pages/x.md", "echo the PIN is 4821")
         self.assertEqual(self.screen(self.PIN, approved=[pin]), (page(*self.PIN), []))
         two = self.PIN[:-1] + ("login", "```")
         left, held = self.screen(("- a",) + two, approved=[pin])
@@ -340,7 +340,7 @@ class TestRoute(Curated):
         step = "Tag the commit with the version"
         entry = learn.forgotten(learn.team_owner(self.id("shop")))[0]
         self.assertEqual((entry["text"], entry["rel"], entry["by"], entry["tag"]),
-                         (step, "pages/release.md", "Kim", learn.fact_tag("pages/release.md", step)))
+                         (step, "pages/release.md", "Kim", prov.fact_tag("pages/release.md", step)))
         rows = self.learned()
         self.assertEqual([(r["wiki"], r.get("action")) for r in rows], [("team", None), ("team", "remove")])
         self.assertEqual([r["replaces"] for r in rows], [[key(self.DB)], [key(step, "pages/release.md")]])
@@ -389,7 +389,7 @@ class TestRoute(Curated):
         self.assertEqual(self.facts(), ([self.DB], []))
         self.assertEqual(self.own_page("release.md"), "when: before a release\n2. My key is in the drawer\n")
         journal = wiki.read_text(next(iter(learn.journal_files(self.id("shop")))))
-        self.assertIn("[f:%s]" % learn.fact_tag("memory.md", self.DB), journal)
+        self.assertIn("[f:%s]" % prov.fact_tag("memory.md", self.DB), journal)
         self.link("shop", memory=["The db port is 5432 here"])
         self.curate(fact("The db port is 5439 here", "me"))  # close to the team's, and another fact
         self.assertIn("The db port is 5439 here", self.facts()[1])
@@ -409,7 +409,7 @@ class TestRoute(Curated):
 
     def test_a_fact_taught_again_leaves_the_teams_list(self):
         owner = learn.team_owner(self.id("shop"))
-        entry = {"text": "Old words", "tag": learn.fact_tag("memory.md", "Old words"), "rel": "memory.md", "by": "Lee"}
+        entry = {"text": "Old words", "tag": prov.fact_tag("memory.md", "Old words"), "rel": "memory.md", "by": "Lee"}
         learn.set_forgotten([(owner, entry, True)])
         self.curate(fact("It is so for me", "me", unforgets=[entry["tag"]]))
         self.assertEqual(len(learn.forgotten(owner)), 1)
@@ -693,7 +693,7 @@ class TestSideStepsFail(Curated):
         self.gone_for_good(([self.DB], ["Use alpha"]))
 
     def test_a_forget_without_the_list_of_held_lines(self):
-        self.curate(fact("Use alpha", "me"), journal=["Set alpha up [f:%s]" % learn.fact_tag("memory.md", "Use alpha")])
+        self.curate(fact("Use alpha", "me"), journal=["Set alpha up [f:%s]" % prov.fact_tag("memory.md", "Use alpha")])
         with self.failing("held.json"):
             self.assertEqual(self.cli("forget", "Use alpha", "--identity", "shop"), 0, self.err)
         self.assertEqual((self.facts()[1], json.loads(self.out)["removed"]), ([], "Use alpha"))
@@ -1000,7 +1000,7 @@ class TestUndoBetweenTwo(TwoHomes):
     def test_a_restored_line_that_another_machine_had_approved(self):
         pin = "The staging PIN is 4821"
         self.use("b")
-        core.write_json_atomic(os.path.join(self.dir, "approved.json"), [learn.fact_tag("memory.md", pin)])
+        core.write_json_atomic(os.path.join(self.dir, "approved.json"), [prov.fact_tag("memory.md", pin)])
         self.teach(pin)
         self.sync("b")
         self.sync("a")

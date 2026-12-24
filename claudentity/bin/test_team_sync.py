@@ -34,7 +34,7 @@ def key(line, rel="memory.md"):
 
 
 def gone(line, time, rel="memory.md"):
-    return {"tag": learn.key_tag(key(line, rel)), "text": line, "rel": rel, "time": time, "by": "Lee"}
+    return {"tag": prov.key_tag(key(line, rel)), "text": line, "rel": rel, "time": time, "by": "Lee"}
 
 
 def stamp(hour):
@@ -545,7 +545,7 @@ class TestSync(TwoHomes):
         self.teach(fact, "Other fact")
         self.sync("a")
         self.sync("b")
-        tag = learn.fact_tag("memory.md", fact)
+        tag = prov.fact_tag("memory.md", fact)
         lines = ["Pinged it [f:%s]" % tag, fact, "Fixed the importer"]
         with core.locked():
             for ident in (self.id("shop"), learn.SHARED, None):
@@ -694,7 +694,7 @@ class TestTeamForget(test_team.LinkedBase):
         self.addCleanup(patch.stop)
 
     def test_forget_of_a_team_line(self):
-        tag = learn.fact_tag("memory.md", self.DB)
+        tag = prov.fact_tag("memory.md", self.DB)
         learn.write_journal(self.id("shop"), {"session": "s9", "journal": ["Ran it [f:%s]" % tag, "Other"]})
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
         got = json.loads(self.out)
@@ -710,7 +710,7 @@ class TestTeamForget(test_team.LinkedBase):
 
     def test_a_teams_forgetting_hides_lines_of_its_own_identity_only(self):
         self.add_identity("other", "another project")
-        tag, mine = learn.fact_tag("memory.md", "Fact"), learn.fact_tag("memory.md", "My own")
+        tag, mine = prov.fact_tag("memory.md", "Fact"), prov.fact_tag("memory.md", "My own")
         names = dict(core.identities(), shared=learn.SHARED, unbound=None)
         for name, ident in names.items():
             learn.write_journal(ident, {"session": "s9", "journal": ["%s used it [f:%s]" % (name, tag), "%s kept it" % name,

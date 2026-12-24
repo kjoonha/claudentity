@@ -39,6 +39,17 @@ def key(rel, line):
     return rel + "#" + hashlib.sha1((rel + "\n" + norm(line)).encode("utf-8")).hexdigest()[:12]
 
 
+def key_tag(key):
+    """The tag of the line with key `key`: the first 8 characters of its hash."""
+    return str(key).split("#", 1)[-1][:8]
+
+
+def fact_tag(rel, line):
+    """The tag of line `line` of file `rel` (`memory.md`, `pages/x.md`). A journal line that rests on the fact ends with
+    `[f:<tag>]`; forget follows it."""
+    return key_tag(key(rel, line))
+
+
 ENTRY_FILES = ("memory.md", "rules.md", "user.md")  # files of `- ` entries
 
 

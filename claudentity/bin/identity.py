@@ -7,6 +7,7 @@ import sys
 import time
 
 import core
+import prov
 import wiki
 
 FOLDER_FREE_WAIT = 30  # seconds: Windows lets go of a folder a process just closed some seconds later
@@ -183,7 +184,7 @@ def wiki_locked(args):
                 out = wiki.memory_remove(where, args.target, args.old, label)
             if args.op in ("add", "patch") and not out.get("duplicate"):
                 import learn
-                learn.unforget([learn.fact_tag(args.target + ".md", args.text)])  # taught again: no longer forgotten
+                learn.unforget([prov.fact_tag(args.target + ".md", args.text)])  # taught again: no longer forgotten
             print(json.dumps(out, ensure_ascii=False))
             return 0
         if args.action == "status":

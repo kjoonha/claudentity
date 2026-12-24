@@ -198,6 +198,12 @@ def user_json(path):
     return data if isinstance(data, dict) else {}
 
 
+def user_list(path, kind=object):
+    """The entries of type `kind` of the JSON list in the file at `path`; [] when it holds no list."""
+    data = read_json(path, [])
+    return [x for x in data if isinstance(x, kind)] if isinstance(data, list) else []
+
+
 ICON_SETS = ("emoji", "nerd", "plain")
 
 

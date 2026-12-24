@@ -15,6 +15,7 @@ import basic
 import core
 import files
 import learn
+import prov
 
 
 def line(kind, content, **extra):
@@ -1208,7 +1209,7 @@ class TestForgetLinks(LearnBase):
         self.apply()
 
     def tag(self, text, rel="memory.md"):
-        return learn.fact_tag(rel, text)
+        return prov.fact_tag(rel, text)
 
     def recall_texts(self, *words):
         self.assertEqual(self.cli("recall", *(list(words) + ["--json"])), 0, self.err)
