@@ -2,6 +2,9 @@
 import io
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -13,7 +16,7 @@ import basic
 import core
 
 
-class TestBasic(Base):
+class BasicBase(Base):
     def setUp(self):
         Base.setUp(self)
         os.environ.pop("CLAUDENTITY_LEARNER", None)
@@ -28,6 +31,8 @@ class TestBasic(Base):
         self.add_identity("backend", "the API and its database")
         self.add_identity("design", "the web UI")
 
+
+class TestBasic(BasicBase):
     def test_identity_list_shows_memory_and_learned(self):
         self.add_identity("backend", "the API")
         with io.open(os.path.join(core.identity_wiki_path("backend"), "memory.md"), "w", encoding="utf-8") as f:
@@ -340,6 +345,73 @@ class TestBasic(Base):
         said = json.loads(self.out)["systemMessage"]
         self.assertIn("claudentity is off in this session", said)
         self.assertIn("not-a-folder", said)
+
+
+class TestSessionId(BasicBase):
+    """A session's id is a name: a command given anything else reads and writes nothing."""
+    PATHS = ("../package", "a/b", "/x", "C:x", "C:/x", "//host.invalid/share/x", "\\\\host.invalid\\share\\x", "..", ".x", "", "a b", "a\n",
+             u"\ubc30\ud3ec", "co$de", "a:b")
+    COMMANDS = (("be", "backend", "--session"), ("be", "--none", "--session"), ("learned", "--json", "--session"),
+                ("learn", "extract", "--session"), ("learn", "catch-up", "--session"))
+
+    def test_every_command_refuses_an_id_that_is_no_name_before_it_touches_a_file(self):
+        self.two_identities()
+        beside = os.path.join(self.home, "package.json")
+        with io.open(beside, "w", encoding="utf-8") as f:
+            f.write(u'{"name": "shop"}')
+        for sid in self.PATHS + (os.path.join(self.home, "package").replace("\\", "/"),):
+            for command in self.COMMANDS:
+                with mock.patch.object(basic, "read_session") as read, mock.patch.object(basic, "write_session") as write:
+                    self.assertEqual(self.cli(*(command + (sid,))), 1, (command, sid))
+                self.assertEqual((read.call_count, write.call_count, self.out), (0, 0, ""), (command, sid))
+        self.assertEqual(core.read_text(beside), '{"name": "shop"}')
+
+    def test_what_claude_code_gives_is_one(self):
+        self.two_identities()
+        for sid in ("0a1b2c3d-4e5f-6789-abcd-ef0123456789", "s1", "_a.b-C", "7"):
+            self.assertEqual(self.cli("be", "backend", "--session", sid), 0, self.err)
+            self.assertEqual(self.cli("learned", "--session", sid, "--json"), 0, self.err)
+            self.assertEqual(json.loads(self.out)["identity"], "backend")
+
+    def test_an_identity_that_is_none_is_no_folder(self):
+        self.two_identities()
+        for name in ("../backend", "//host.invalid/share", "C:/x", "nobody", self.home):
+            for command in (("learned", "--json"), ("why", "x"), ("recall", "x"), ("rules",)):
+                with mock.patch.object(core.wiki, "read_text", side_effect=AssertionError("a file is read")):
+                    self.assertEqual(self.cli(*(command + ("--identity", name))), 1, (command, name))
+                self.assertIn("no identity", self.err)
+
+
+class TestOwnPython(BasicBase):
+    """The mod lets a program with a path run only when it is one that `python3` or `python` say they are: the one a session's
+    start text names has to be among them, whatever Python claudentity runs with."""
+    def asked(self, env):
+        with io.open(os.path.join(core.plugin_root(), "hooks", "register.tsx"), encoding="utf-8") as f:
+            say = re.search(r"const say = '(import sys[^']+)'", f.read()).group(1)
+        out = []
+        for name in ("python3", "python"):
+            found = shutil.which(name, path=env["PATH"])
+            if found:
+                p = subprocess.run([found, "-I", "-c", say], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                out.append(p.stdout.decode("utf-8").strip().replace("\\", "/") if p.returncode == 0 else "")
+        return [x for x in out if x]
+
+    def named(self, env):
+        sh = shutil.which("sh")
+        p = subprocess.run([sh, os.path.join(core.plugin_root(), "bin", "claudentity").replace("\\", "/"), "hook", "session-start"], env=env,
+                           input=b'{"session_id": "s1", "source": "startup"}', stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        text = json.loads(p.stdout.decode("utf-8"))["hookSpecificOutput"]["additionalContext"]
+        return re.search(r'run `"([^"]+)" "[^"]+/bin/claudentity\.py" be <identity> --session s1`', text).group(1)
+
+    @unittest.skipUnless(shutil.which("sh"), "no sh")
+    def test_the_python_the_start_text_names_is_one_the_mod_finds(self):
+        self.two_identities()
+        env = dict(os.environ, CLAUDENTITY_HOME=self.home)
+        self.assertIn(self.named(env), self.asked(env))
+        venv = self.path(u"a venv \ud30c\uc774\uc36c")
+        subprocess.check_call([sys.executable, "-m", "venv", "--without-pip", venv])
+        env["PATH"] = os.path.join(venv, "Scripts" if os.name == "nt" else "bin") + os.pathsep + env["PATH"]
+        self.assertIn(self.named(env), self.asked(env))
 
 
 if __name__ == "__main__":

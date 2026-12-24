@@ -22,6 +22,18 @@ def session_path(session):
     return os.path.join(sessions_dir(), "%s.json" % session)
 
 
+SESSION_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*\Z")
+
+
+def session_id(text):
+    """The `type` of every --session: an id names files in claudentity's home, so it is a name and never a path. Refused while the
+    arguments are read, before any file is. A hook's id comes from Claude Code itself."""
+    if not SESSION_ID.match(text):
+        import argparse
+        raise argparse.ArgumentTypeError("not a session id: %r (letters, digits, . _ and - only)" % text)
+    return text
+
+
 def read_session(session):
     rec = core.read_json(session_path(session), None)
     return rec if isinstance(rec, dict) else None
@@ -682,7 +694,7 @@ def add_parser(sub):
     be = sub.add_parser("be", help="bind a session to an identity")
     be.add_argument("identity", nargs="?")
     be.add_argument("--none", action="store_true", help="unbind the session")
-    be.add_argument("--session")
+    be.add_argument("--session", type=session_id)
     be.add_argument("--subagent", action="store_true", help="print the preamble to run the identity as a subagent")
     be.set_defaults(func=lambda args: cmd_be(args))
     hook = sub.add_parser("hook", help="the plugin's hooks")

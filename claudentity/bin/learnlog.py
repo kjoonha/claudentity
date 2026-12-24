@@ -127,6 +127,8 @@ def cmd_learned(args):
     rec = (basic.read_session(args.session) or {}) if args.session else {}
     if args.session:
         identity = core.identity_name(rec.get("identity"), ids)
+    elif identity and identity != SHARED and identity not in ids:
+        return core.fail("no identity %s" % identity)
     lines = [] if args.session and not identity else live_learned(read_learned()[0])
     if identity:
         want = SHARED if identity == SHARED else ids.get(identity, False)
