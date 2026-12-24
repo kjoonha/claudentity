@@ -112,6 +112,9 @@ test('a session without an identity shows a failure of the learning that lasts, 
     failed = '{"at": "t", "error": "OAuth token has expired", "untold": true}'
     await turn()
     expect(runs.length).toBe(0)  // Claude Code tells that itself
+    failed = JSON.stringify({ at: new Date(Date.now() - 8 * 86400e3).toISOString().replace(/\.\d+/, ''), error: 'no such model' })
+    await turn()
+    expect(runs.length).toBe(0)  // nobody learned again for days: it says nothing any more
     failed = '{"at": "t", "error": "no such model"}'
     for (let i = 0; i < 2; i++) {  // it stays as long as it lasts
       await turn()

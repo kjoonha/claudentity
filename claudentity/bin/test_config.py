@@ -86,7 +86,7 @@ class TestConfigProblem(CatchUpBase):
 
     def test_every_mistake_that_would_drop_a_setting_is_told(self):
         for text, words in (
-                ("", "not valid JSON"), ("{", "not valid JSON"), ('{"learn": {},}', "not valid JSON"), ("[" * 100000, "nested too deep"),
+                ("{", "not valid JSON"), ('{"learn": {},}', "not valid JSON"), ("[" * 100000, "nested too deep"),
                 ("[]", "not a JSON object"), ('"x"', "not a JSON object"),
                 (u'{"icons": "plain"}'.encode("utf-16"), "not UTF-8"), (b'{"x": "\xff"}', "not UTF-8"),
                 ('{"learn": []}', "learn has to be"), ('{"learn": "off"}', "learn has to be"),
@@ -94,7 +94,12 @@ class TestConfigProblem(CatchUpBase):
                 ('{"learn": {"daily_usd": "2 dollars"}}', "learn.daily_usd has to be"), ('{"learn": {"daily_usd": [2]}}', "learn.daily_usd has to be"),
                 ('{"learn": {"daily_usd": NaN}}', "learn.daily_usd has to be"), ('{"learn": {"enabled": "false"}}', "learn.enabled has to be"),
                 ('{"learn": {"min_chars": "many"}}', "learn.min_chars has to be"), ('{"learn": {"model": 5}}', "learn.model has to be"),
-                ('{"learn": {"model": null}}', "learn.model has to be"), ('{"learn": {"daily_usd": true}}', "learn.daily_usd has to be"),
+                ('{"learn": {"model": null}}', "learn.model has to be"), ('{"learn": {"exclude": false}}', "learn.exclude has to be"),
+                # not taken for 0 or none: it would read, or pay for, what the user may have wanted to stop
+                ('{"learn": {"enabled": 0}}', "learn.enabled has to be"), ('{"learn": {"enabled": ""}}', "learn.enabled has to be"),
+                ('{"learn": false}', "learn has to be"), ('{"learn": {"every_kb": -1}}', "learn.every_kb has to be"),
+                ('{"learn": {"every_kb": false}}', "learn.every_kb has to be"), ('{"learn": {"every_kb": ""}}', "learn.every_kb has to be"),
+                ('{"learn": {"daily_usd": "-"}}', "learn.daily_usd has to be"), ('{"learn": {"daily_usd": true}}', "learn.daily_usd has to be"),
                 ('{"learn": {"daily_usd": -2}}', "learn.daily_usd has to be"), ('{"wiki_path": 5}', "wiki_path has to be"),
                 ('{"wiki_path": " "}', "wiki_path has to be")):
             self.put(text)
@@ -114,6 +119,50 @@ class TestConfigProblem(CatchUpBase):
             self.assertNotIn("systemMessage", self.start(), text)
             self.assertIsNone(learnbase.learning_off(self.tmp), text)
         self.assertEqual(learnbase.settings()["model"], "haiku")
+
+    def test_a_blank_file_is_no_file(self):
+        for text in ("", " \n\t\r\n", u"\ufeff", u"\ufeff\n"):
+            self.put(text)
+            self.assertNotIn("systemMessage", self.start(), repr(text))
+            self.assertIsNone(learnbase.learning_off(self.tmp), repr(text))
+        self.assertEqual(self.cli("learn", "exclude", self.client), 0, self.err)
+        self.assertTrue(learnbase.excluded(self.client))
+
+    def test_the_ways_to_write_none_are_0_where_0_is_none(self):
+        for value in ("null", "false", '""', '" "', "-1", "-1.0", '"-1"'):
+            names = ("daily_usd", "first_kb", "min_chars", "journal_days")
+            self.put('{"learn": {%s}}' % ", ".join('"%s": %s' % (n, value) for n in names))
+            self.assertNotIn("systemMessage", self.start(), value)
+            got = learnbase.settings()
+            self.assertEqual([got[n] or 0 for n in names], [0, 0, 0, 0], value)
+            self.assertIsNone(learnbase.over_budget())
+            self.assertEqual(self.cli("learn", "status"), 0, self.err)
+
+    def test_an_entry_of_exclude_that_is_empty_is_skipped_and_the_others_hold(self):
+        self.put('{"learn": {"exclude": [null, "", "%s"]}}' % self.client)
+        self.assertNotIn("systemMessage", self.start())
+        self.assertIsNone(learnbase.learning_off(self.path("other")))
+        self.assertTrue(learnbase.learning_off(self.client))
+
+    def test_a_file_that_is_being_saved_is_looked_at_once_more(self):
+        whole = '{"learn": {"exclude": ["%s"]}}' % self.client
+        for half in ("", whole[:20]):
+            self.put(half)
+            core._looked_twice.clear()
+            with mock.patch.object(core.time, "sleep", side_effect=lambda s: self.put(whole)) as slept:
+                self.assertNotIn("systemMessage", self.start(cwd=self.client), half)
+                self.assertTrue(learnbase.learning_off(self.client))
+            self.assertEqual(slept.call_count, 1)
+            self.assertLessEqual(slept.call_args[0][0], 0.1)
+
+    def test_a_mistake_that_stays_is_waited_for_once(self):
+        for text in ("{", ""):
+            self.put(text)
+            core._looked_twice.clear()
+            with mock.patch.object(core.time, "sleep") as slept:
+                self.start()
+                self.line_of()
+            self.assertEqual(slept.call_count, 1, repr(text))
 
     @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 0)() == 0, "needs a file its owner cannot read")
     def test_a_file_that_may_not_be_read_is_a_problem(self):

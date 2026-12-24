@@ -62,12 +62,29 @@ def config_path():
     return os.path.join(claudentity_home(), "config.json")
 
 
+SAVING = 0.05  # seconds after which a config.json that is blank or no JSON is looked at once more: it may be half saved
+_looked_twice = set()  # the config.json paths this process waited for: one that stays so is not waited for at every read
+
+
 def read_config():
     """(config.json's values, None), or ({}, what is wrong with it): "is not valid JSON (...: line 4 column 5)", which
-    follows the file's name and never quotes the file. A file that is not there is no mistake."""
+    follows the file's name and never quotes the file. A file that is not there, or blank, is no mistake."""
     path = config_path()
+    user, problem = _read_config(path)
+    if (problem or user is None) and path not in _looked_twice:
+        _looked_twice.add(path)
+        time.sleep(SAVING)
+        user, problem = _read_config(path)
+    return user or {}, problem
+
+
+def _read_config(path):
+    """read_config, once; (None, None) for a blank file."""
     try:
-        user = json.loads(files.read_text(path))
+        text = files.read_text(path)
+        if not text.strip():
+            return None, None
+        user = json.loads(text)
     except UnicodeDecodeError:  # a ValueError: before it
         return {}, "is not UTF-8 text (save it as UTF-8)"
     except ValueError as e:

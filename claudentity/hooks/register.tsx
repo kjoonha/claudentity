@@ -412,12 +412,14 @@ async function sessionBound($: any): Promise<boolean> {
   }
 }
 
+const FAILURE_DAYS = 7  // learnbase.FAILURE_DAYS: later nobody learned again, and it is told no more
+
 /** Whether the newest extraction failed (learn/failed.json, read directly: a session without an identity starts Python for
  * nothing less). Whether the user is told is claudentity's to say; what is marked `untold` never is. */
 async function learningFails($: any): Promise<boolean> {
   try {
     const rec = JSON.parse(String(await $.fs.read(nativePath(`${await homeDir($)}/learn/failed.json`))))
-    return Boolean(rec?.error) && !rec.untold
+    return Boolean(rec?.error) && !rec.untold && !(Date.now() - Date.parse(rec.at) > FAILURE_DAYS * 86400e3)
   } catch {
     return false  // no extraction yet
   }

@@ -47,9 +47,20 @@ def is_number(value, kind=float):
         return False
 
 
+def is_none(value):
+    """Whether `value` is one of the ways to write "none" for a number that is 0 then: null, false, "" and -1."""
+    return value is None or value is False or isinstance(value, (str, int, float)) and str(value).strip() in ("", "-1", "-1.0")
+
+
+# the numbers whose 0 means "none" (no cap, no size of its own for the first part, no least length, no journal), so that is_none's
+# are 0 too. Not every_kb: its 0 reads a session after every turn
+NONE_IS_0 = ("daily_usd", "first_kb", "min_chars", "journal_days")
+
+
 def value_problem(user):
     """What is wrong with the values of config.json (`user`) that the learning goes by, or None: one it cannot read would
-    drop what the user set, a folder never to be read or the daily cap. null is a value not set, where it always was."""
+    drop what the user set, a folder never to be read or the daily cap. What can only mean "none" is no mistake (is_none; an
+    empty entry of `exclude` is skipped), what may have been meant to stop something is one."""
     if not core.wiki_path_ok(user):
         return "has a mistake: wiki_path has to be a folder's path"
     learn = user.get("learn")
@@ -59,13 +70,13 @@ def value_problem(user):
         return 'has a mistake: learn has to be an object, as {"exclude": [], "daily_usd": 0}'
     exclude = learn.get("exclude")
     if not (exclude is None or isinstance(exclude, str)
-            or isinstance(exclude, list) and all(isinstance(top, str) for top in exclude)):
+            or isinstance(exclude, list) and all(top is None or isinstance(top, str) for top in exclude)):
         return "has a mistake: learn.exclude has to be a list of folders' paths"
     if not (learn.get("enabled") is None or isinstance(learn["enabled"], bool)):
         return "has a mistake: learn.enabled has to be true or false"
     for name, kind in (("daily_usd", float), ("every_kb", float), ("first_kb", float), ("min_chars", int), ("journal_days", int)):
         value = learn.get(name, 0)
-        if not (value is None and name != "every_kb" or is_number(value, kind)):
+        if not (is_number(value, kind) or name in NONE_IS_0 and is_none(value)):
             return "has a mistake: learn.%s has to be a number, 0 or more" % name
     model = learn.get("model", LEARN_DEFAULTS["model"])
     if not (isinstance(model, str) and model.strip()):
@@ -83,7 +94,7 @@ def config_problem():
 def config_message(problem):
     """The whole of what the user is told of config_problem's `problem`."""
     return ("claudentity: %s %s. claudentity learns nothing until you fix it, as it cannot tell which folders you excluded or "
-            "your daily limit; what sessions say until then waits." % (core.config_path().replace("\\", "/"), problem))
+            "your daily limit; what sessions say until then waits, for 7 days at most." % (core.config_path().replace("\\", "/"), problem))
 
 
 def mark_config():
@@ -109,6 +120,7 @@ def settings():
     own = user.get("learn")
     out = dict(LEARN_DEFAULTS, **(own if isinstance(own, dict) else {}))
     out.update(exclude=exclude_list(out.get("exclude")), problem=problem)
+    out.update((name, 0) for name in NONE_IS_0 if is_none(out[name]))
     if problem:
         out["enabled"] = False
     return out
@@ -287,6 +299,9 @@ def failure_notice(session):
     return text
 
 
+FAILURE_DAYS = 7  # a failure is told in a session without an identity for so long: nobody learned again since (the mod has it too)
+
+
 def sync_problem(identity, ident):
     """(what the line says while the last sync of the team of `identity` (id `ident`) is a failed one, the whole text)."""
     error = core.user_json(os.path.join(core.team_dir(ident), "status.json")).get("error") if core.team_link(identity) else None
@@ -300,15 +315,19 @@ def sync_problem(identity, ident):
 
 def lasting_problem(cwd, identity=None, ident=None):
     """(What the line above the prompt of a session in folder `cwd` says for as long as it is so, the whole text or ""), or
-    ("", ""). config.json has a mistake. With an identity: the sync of its team fails. Without one: learning fails, and
-    while it does no identity is ever made that could say it; nothing where nothing is learned."""
+    ("", ""). config.json has a mistake. With an identity: the sync of its team fails. Without one: learning failed, in the last
+    FAILURE_DAYS, and while it does no identity is ever made that could say it; nothing where nothing is learned."""
     mistake = mark_config()
     if mistake:
         return "config.json %s; nothing is learned until it is fixed" % mistake, config_message(mistake)
     if identity:
         return sync_problem(identity, ident)
-    text = failure_text(last_failure())
-    return ("", "") if not text or learning_off(cwd) else (text, "")
+    rec = last_failure()
+    text, at = failure_text(rec), parse_stamp((rec or {}).get("at"))
+    if not text or at is not None and time.time() - at > FAILURE_DAYS * 86400 or learning_off(cwd):
+        return "", ""
+    day = " on " + time.strftime("%Y-%m-%d", time.localtime(at)) if at is not None else ""
+    return text.replace("learning failed", "learning failed" + day, 1), ""
 
 
 def take_notice(session):

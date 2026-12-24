@@ -1788,6 +1788,20 @@ class TestHooks(LearnBase):
         self.assertEqual(self.extract(), 0, self.err)
         self.assertNotIn("problem", self.line_of("s2"))
 
+    def test_a_failure_says_its_day_and_goes_when_nobody_learned_again(self):
+        def failed(days):
+            at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+            core.write_json_atomic(learnbase.failed_path(), {"at": at, "error": "no such model"})
+            return time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
+        for days in (0, 3, 6.9):
+            day = failed(days)
+            self.assertEqual(self.line_of("s2")["problem"], "learning failed on %s: no such model (claudentity learn status)" % day)
+        failed(7.1)
+        self.assertNotIn("problem", self.line_of("s2"))
+        self.assertEqual(self.cli("learn", "status"), 0, self.err)
+        self.assertIn("last_error", json.loads(self.out))  # it is still the newest one
+
     def test_what_is_kept_quiet_is_quiet_without_an_identity_too(self):
         for error, missing in (("OAuth token has expired", False), ("cannot run claude: x", True)):
             learnbase.set_failed(error, missing=missing)
