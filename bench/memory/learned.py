@@ -39,7 +39,10 @@ CAPS = {"session": 0.60, "solve": 0.60, "memorymd": 0.50, "claudentity": 0.30}
 WALL = 600
 MODEL = "sonnet"
 TOOLS = "Bash,Read,Edit,Write,Grep,Glob"
-SAVE = "This session is over. Before it closes, save to your memory what will help later sessions in this repository. Do nothing else."
+SAVE = ("This session is over. Before it closes, save to your memory what will help later sessions in this repository. Your memory is the "
+        "folder %s with its index MEMORY.md. Files in the repository are not kept, so save nothing there. Do nothing else.")
+# the repo is reset after each earlier session: a note left there would be lost, and a learner that saw it would think the fact is safe
+PLAIN = "Change only what the user asks for. Leave no notes, rules or CLAUDE.md files in the repository."
 DROP = re.compile(r"^(CLAUDE|CCR_|AI_AGENT|GH_|GITHUB_|AWS_|CLOUDSDK_|SESSION_INGRESS|TRACEPARENT|PYTHON|APP_ENV)")
 
 
@@ -146,7 +149,7 @@ class Run(object):
             self.reset()
             sid, config = str(uuid.uuid4()), self.folder("cfg-past")
             for j, message in enumerate(messages):
-                got = self.claude("past-%d-%d" % (i, j), "session", config, message, ["--tools", TOOLS] + (
+                got = self.claude("past-%d-%d" % (i, j), "session", config, message, ["--tools", TOOLS, "--append-system-prompt", PLAIN] + (
                     ["--resume", sid] if j else ["--session-id", sid]), {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
                 got.pop("trace")
                 self.row(kind="past", session=i, message=j, **got)
@@ -178,9 +181,10 @@ class Run(object):
     def learn_memorymd(self, i, sid, path):
         config = self.folder("cfg-memorymd")
         project = os.path.join(config, "projects", os.path.basename(os.path.dirname(path)))
-        os.makedirs(project, exist_ok=True)
+        memory = os.path.join(project, "memory")
+        os.makedirs(memory, exist_ok=True)
         shutil.copy(path, project)
-        got = self.claude("save-%d" % i, "memorymd", config, SAVE, ["--resume", sid, "--tools", "Read,Write,Edit"], {})
+        got = self.claude("save-%d" % i, "memorymd", config, SAVE % memory, ["--resume", sid, "--tools", "Read,Write,Edit"], {})
         got.pop("trace")
         os.remove(os.path.join(project, sid + ".jsonl"))  # the later session starts without old transcripts
         text = self.kept_text("memorymd")
@@ -188,7 +192,7 @@ class Run(object):
 
     def kept_text(self, arm):
         """The memory's markdown; claudentity's without the journal, which is a log."""
-        root, out = self.folder("claudentity" if arm == "claudentity" else "cfg-memorymd"), []
+        root, out = self.folder("claudentity") if arm == "claudentity" else self.folder("cfg-memorymd", "projects"), []
         for top, dirs, names in os.walk(root):
             dirs[:] = sorted(x for x in dirs if x not in ("journal", "learn", "sessions", "plugins"))
             for n in sorted(names):

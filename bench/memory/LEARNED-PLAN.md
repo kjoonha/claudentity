@@ -14,3 +14,9 @@ lets real earlier sessions happen, lets the real learners read them, and then ru
   such facts, not how often real work needs them.
 - Spend: at most $15 as claude reports it, two sessions at once, sonnet.
 - A pilot of one task may lead to fixes of the harness. It is thrown away.
+
+## After the pilots, before the run
+
+- The first pilot (scoped-rule, stale-build) showed the harness losing the built-in memory's notes: it wrote them to CLAUDE.md in the repo, which
+  is reset. The learner is now told where its memory folder is and that repo files are not kept. The earlier sessions are told to leave no notes
+  in the repo, because one wrote the rule to `.claude/rules` and the learner then took it as saved. Both changes help that arm, not claudentity.
