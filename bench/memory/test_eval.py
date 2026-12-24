@@ -219,6 +219,14 @@ class TestCases(unittest.TestCase):
         self.assertEqual(pick_eval.normalize_open(["pages/a.md", "C:\\w\\pages\\b.md", "memory.md", "c.md"]), ["pages/a.md", "pages/b.md"])
         self.assertEqual(pick_eval.normalize_open("a.md"), [])
 
+    def test_the_settings_of_the_learner_are_written_once(self):
+        settings = mock.Mock(side_effect=["settings.json"])
+        P = mock.Mock(learner=mock.Mock(learner_settings=settings))
+        restore = pick_eval.cache_settings(P)
+        self.assertEqual([P.learner.learner_settings() for _ in range(2)], ["settings.json"] * 2)
+        restore()
+        self.assertIs(P.learner.learner_settings, settings)
+
 
 @unittest.skipUnless(common.have_git(), "git is not installed")
 class TestFresh(TmpCase):

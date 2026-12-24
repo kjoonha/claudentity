@@ -128,10 +128,10 @@ def make_keys(P, folder, ledger, home, workers=3):
 def cache_settings(P):
     """claude -p settings are written by learner.learner_settings on every call: write once, so threads do not race."""
     orig, box, lock = P.learner.learner_settings, {}, threading.Lock()
-    def cached(claudentity):
+    def cached():
         with lock:
             if "path" not in box:
-                box["path"] = orig(claudentity)
+                box["path"] = orig()
             return box["path"]
     P.learner.learner_settings = cached
     return lambda: setattr(P.learner, "learner_settings", orig)
