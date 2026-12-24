@@ -14,10 +14,15 @@ from test_share_check import BLOCKS, CALL, LOGINS, SPLIT, HEX_DIGITS, LOWER, PEM
 from test_team import TEAM_ID
 from test_team_sync import TwoHomes, stamp
 import core
-import learn
+import curator
+import learnbase
+import learnlog
 import prov
 import share
-import team
+import teamfacts
+import teamgate
+import teamgit
+import teamstate
 import teamcmd
 import teamnotes
 import wiki
@@ -95,15 +100,15 @@ class Gates(object):
         self.stopped = dict((g, set()) for g in ("route", "own", "check", "held", "name", "forgotten", "too long", "no such field",
                                                  "cap", "record", "origin"))
         self.case = case
-        self.watch(learn, "route", self.route)
+        self.watch(curator, "route", self.route)
         self.watch(share, "check", self.check)
         self.watch(share, "check_name", self.check)
-        self.watch(team, "_screen", self.screen)
-        self.watch(team, "_forgotten", self.too_long)
-        self.watch(team, "slug", self.origin)
+        self.watch(teamgate, "screen", self.screen)
+        self.watch(teamfacts, "_forgotten", self.too_long)
+        self.watch(teamgit, "slug", self.origin)
         self.watch(prov, "team_record", lambda out, rec, *a: self.gone("no such field", rec, out))
-        self.watch(team, "_clean_record", lambda out, rec, *a: self.gone("cap", rec, out))
-        self.watch(team, "_screen_record", lambda out, rec, *a: self.gone("record", rec, out))
+        self.watch(teamfacts, "clean_record", lambda out, rec, *a: self.gone("cap", rec, out))
+        self.watch(teamgate, "_screen_record", lambda out, rec, *a: self.gone("record", rec, out))
 
     def watch(self, module, name, seen):
         real = getattr(module, name)
@@ -112,7 +117,7 @@ class Gates(object):
             given = copy.deepcopy(args[:2]) if name in ("route", "_forgotten") else args
             try:
                 out = real(*args, **kw)
-            except team.TeamError:
+            except teamgit.TeamError:
                 if name == "slug":  # no slug at all for such a URL
                     seen("", *given)
                 raise
@@ -162,7 +167,7 @@ class LeakBase(TwoHomes):
     def setUp(self):
         TwoHomes.setUp(self)
         # this machine's list of what was held back, written anew for each line: slow, and it goes nowhere
-        patch = mock.patch.object(team, "hold", lambda *args: None)
+        patch = mock.patch.object(teamstate, "hold", lambda *args: None)
         patch.start()
         self.addCleanup(patch.stop)
         self.gates, self.plants = Gates(self), []
@@ -361,9 +366,9 @@ class LeakBase(TwoHomes):
         # an undo puts back what the extraction took out: here lines with a secret
         lines = [l for _, l, _ in LINES[::16]]
         self.by_hand(lines)
-        for at in range(0, len(lines), learn.MAX_REMOVALS):
+        for at in range(0, len(lines), curator.MAX_REMOVALS):
             with self.no_sync():
-                self.learn([{"target": "memory", "remove": l, "scope": "team"} for l in lines[at:at + learn.MAX_REMOVALS]])
+                self.learn([{"target": "memory", "remove": l, "scope": "team"} for l in lines[at:at + curator.MAX_REMOVALS]])
             self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
         self.assertEqual(sorted(self.facts()), sorted([SHARED, URL_LINE, GOOD] + lines))
         self.sync()
@@ -473,10 +478,10 @@ class LeakBase(TwoHomes):
         self.assertEqual(self.cli("forget", GOOD, "--identity", "shop"), 0, self.err)
         self.sync()
         lines = [l for _, l, _ in LINES]
-        owner, ident = learn.team_owner(self.id("shop")), self.id("shop")
+        owner, ident = learnbase.team_owner(self.id("shop")), self.id("shop")
         with core.locked():
-            learn.set_forgotten([(o, {"text": l, "tag": teamnotes.tag_of("memory.md", l), "rel": "memory.md"}, True)
-                                 for l in lines for o in (owner, ident)])
+            learnlog.set_forgotten([(o, {"text": l, "tag": teamnotes.tag_of("memory.md", l), "rel": "memory.md"}, True)
+                                    for l in lines for o in (owner, ident)])
         for l in lines:
             if share.check("- " + l)[0] == "secret":  # one with a telling word the user may restore
                 self.refused("restore", l, "--identity", "shop")
@@ -486,7 +491,7 @@ class LeakBase(TwoHomes):
         self.plant("forgotten", *lines)
 
     def no_sync(self):
-        return mock.patch.object(learn, "sync_teams", lambda: None)
+        return mock.patch.object(curator, "sync_teams", lambda: None)
 
     # ------------------------------------------------------------ after any of them
 

@@ -7,8 +7,12 @@ from unittest import mock
 
 from test_team_sync import TwoHomes
 import core
-import learn
+import journals
+import learnlog
+import prov
 import team
+import teamgit
+import teamstate
 import wiki
 
 
@@ -18,9 +22,9 @@ class TestInterrupted(TwoHomes):
     branch is at says what it has."""
 
     # every function of a sync that writes or pushes; wiki._write: the files of the team's wiki one by one
-    STEPS = [(team.Remote, "fetch"), (team, "_log_received"), (learn, "forget_links"), (team, "_to_own"), (team, "hold"),
-             (wiki, "_write"), (team, "_write_wiki"), (team, "_write_base"), (team, "_apply_default"), (team.Remote, "commit"),
-             (team.Remote, "push"), (team, "_write_level")]
+    STEPS = [(teamgit.Remote, "fetch"), (team, "_log_received"), (learnlog, "forget_links"), (teamstate, "to_own"), (teamstate, "hold"),
+             (wiki, "_write"), (teamstate, "write_wiki"), (teamstate, "write_base"), (team, "_apply_default"), (teamgit.Remote, "commit"),
+             (teamgit.Remote, "push"), (team, "_write_level")]
 
     def test_a_stop_after_any_step(self):
         fact = "Old fact"
@@ -28,11 +32,11 @@ class TestInterrupted(TwoHomes):
         self.teach("when: x\n- one\n- two", page="x.md")
         self.sync("a")
         self.sync("b")
-        tag = learn.fact_tag("memory.md", fact)
+        tag = prov.fact_tag("memory.md", fact)
         self.teach("Lee's fact", "the staging PIN is 4821")
         self.reword("x.md", "two", "Lee's step")
         with core.locked():
-            learn.write_journal(self.id("shop"), {"session": "s9", "journal": ["Used it [f:%s]" % tag, "Other work"]})
+            journals.write_journal(self.id("shop"), {"session": "s9", "journal": ["Used it [f:%s]" % tag, "Other work"]})
         self.use("a")
         self.assertEqual(self.cli("forget", fact, "--identity", "shop"), 0, self.err)
         self.teach("Kim's fact")
@@ -65,7 +69,7 @@ class TestInterrupted(TwoHomes):
                 self.assertNotIn("Lee's fact", facts, where)
             else:  # it may have been: either it goes again, or the user is asked
                 self.assertEqual(("Lee's fact" in facts) + ("Lee's fact" in own), 1, where)
-            self.assertNotIn("Kim's fact", [r["text"] for r in learn.live_learned(self.learned())], where)
+            self.assertNotIn("Kim's fact", [r["text"] for r in learnlog.live_learned(self.learned())], where)
 
     def run_with_copies(self):
         """Run a sync; ([(step, copy of the home, commit of the remote's branch)], one for each state that differs, the names
@@ -128,7 +132,7 @@ class TestInterrupted(TwoHomes):
         self.assertEqual(sorted(h["why"] for h in self.state("held.json")), ["conflict", "word"], where)
         self.assertEqual(len(self.received()), 6, where)  # the first sync's three, and these:
         self.assertEqual(sorted(self.received()[-3:]), ["Kim's fact", "page x.md: Kim's step (+1 lines)", "removed: Old fact"], where)
-        journal = "".join(wiki.read_text(p) for p in learn.journal_files(self.id("shop")))
+        journal = "".join(wiki.read_text(p) for p in journals.journal_files(self.id("shop")))
         self.assertNotIn("Used it", journal, where)
         self.assertIn("Other work", journal, where)
 

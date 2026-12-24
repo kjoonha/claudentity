@@ -7,9 +7,10 @@ from unittest import mock
 from test_team_sync import GITHUB
 from test_teamcmd import LINT, LUNCH, RELEASE, WORD, Commands
 import core
-import learn
+import learnbase
+import learnlog
 import prov
-import team
+import teamstate
 import wiki
 
 class TestShare(Commands):
@@ -36,7 +37,7 @@ class TestShare(Commands):
         self.know(WORD)
         got = self.ask("share", "deploy", code=1)
         self.assertEqual([(c["tag"], c["why"]) for c in got["candidates"]], [(self.tag(WORD), "word")])
-        self.assertNotIn(self.tag(WORD), team._approved(self.id("shop")))
+        self.assertNotIn(self.tag(WORD), teamstate.approved_tags(self.id("shop")))
         self.assertEqual((self.there(), self.own_facts()), ("- " + LINT, [WORD]))
         self.ask("share", "--tags", self.tag(WORD))
         self.assertIn(WORD, self.there())
@@ -71,7 +72,7 @@ class TestShare(Commands):
     def test_a_held_line_leaves_the_list(self):
         self.know(LUNCH)
         with core.locked():
-            team.hold(self.id("shop"), "memory.md", "- " + LUNCH, "review")
+            teamstate.hold(self.id("shop"), "memory.md", "- " + LUNCH, "review")
         self.ask("share", "--tags", self.ask("team", "held")["shop"]["held"][0]["tag"])
         self.assertEqual(self.ask("team", "held")["shop"]["held"], [])
 
@@ -134,7 +135,7 @@ class TestRestore(Commands):
         if rows[0]["text"] is None:
             self.assertIn("cannot be restored", self.ask("restore", tag, code=1)["error"])
         with core.locked():
-            learn.set_forgotten([(learn.team_owner(self.id("shop")), dict(rows[0], text=None), True)])
+            learnlog.set_forgotten([(learnbase.team_owner(self.id("shop")), dict(rows[0], text=None), True)])
         for said in (tag, WORD):
             self.assertIn("cannot be restored", self.ask("restore", said, code=1)["error"])
         self.assertEqual(self.facts(), [LINT])
@@ -149,14 +150,14 @@ class TestRestore(Commands):
         self.assertEqual(self.ask("restore", "Tell the team")["rel"], "pages/release.md")
         self.assertEqual((self.own_facts(), self.page("release.md", self.own)), ([LINT], RELEASE))
         self.assertEqual(wiki.load_meta(self.own)["lines"][prov.key("memory.md", LINT)], records[prov.key("memory.md", LINT)])
-        self.assertEqual(learn.forgotten(self.id("shop")), [])
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])
 
     def test_a_line_that_is_there_is_not_doubled(self):
         self.know(LINT)
         with core.locked():
-            learn.set_forgotten([(self.id("shop"), {"text": LINT, "tag": self.tag(LINT), "rel": "memory.md"}, True)])
+            learnlog.set_forgotten([(self.id("shop"), {"text": LINT, "tag": self.tag(LINT), "rel": "memory.md"}, True)])
         self.assertTrue(self.ask("restore", LINT)["already"])
-        self.assertEqual((self.own_facts(), learn.forgotten(self.id("shop"))), ([LINT], []))
+        self.assertEqual((self.own_facts(), learnlog.forgotten(self.id("shop"))), ([LINT], []))
 
 
 if __name__ == "__main__":

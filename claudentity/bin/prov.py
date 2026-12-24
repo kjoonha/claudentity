@@ -39,10 +39,22 @@ def key(rel, line):
     return rel + "#" + hashlib.sha1((rel + "\n" + norm(line)).encode("utf-8")).hexdigest()[:12]
 
 
+def key_tag(key):
+    """The tag of the line with key `key`: the first 8 characters of its hash."""
+    return str(key).split("#", 1)[-1][:8]
+
+
+def fact_tag(rel, line):
+    """The tag of line `line` of file `rel` (`memory.md`, `pages/x.md`). A journal line that rests on the fact ends with
+    `[f:<tag>]`; forget follows it."""
+    return key_tag(key(rel, line))
+
+
 ENTRY_FILES = ("memory.md", "rules.md", "user.md")  # files of `- ` entries
 
 
-def _eligible(rel, line):
+def eligible(rel, line):
+    """Whether a line of file `rel` gets a record (short steps of a page too; a memory or user entry is a `- ` line)."""
     s = line.strip()
     if not s or W.WHEN.match(s) or s.startswith(("```", "~~~", "#")) \
             or set(s) <= set("|-: \t"):
@@ -50,16 +62,11 @@ def _eligible(rel, line):
     return line.startswith("- ") if rel in ENTRY_FILES else True
 
 
-def eligible(rel, line):
-    """Whether a line of file `rel` gets a record (short steps of a page too; a memory or user entry is a `- ` line)."""
-    return _eligible(rel, line)
-
-
 def lines_of(rel, text):
     """{key: text} of the lines of a file that get a record, in order."""
     out = {}
     for l in (text or "").splitlines():
-        if _eligible(rel, l):
+        if eligible(rel, l):
             out.setdefault(key(rel, l), norm(l)[:MAX_TEXT])
     return out
 
@@ -370,6 +377,8 @@ def sync_all(folder, before, after, info=None):
 
 
 def _prune(meta, rel, text):
+    """Drop the records of `rel` whose line is gone; a line reworded by hand (difflib >= 0.85) keeps its record under the
+    new key, marked "edited"."""
     cur, L, pre, changed = lines_of(rel, text), meta["lines"], rel + "#", False
     orphans = sorted(k for k in L if k.startswith(pre) and k not in cur)
     free = [k for k in cur if k not in L]
@@ -388,14 +397,8 @@ def _prune(meta, rel, text):
     return changed
 
 
-def prune(folder, rel, text):
-    """Curator only: drop the records of `rel` whose line is gone; a line reworded by hand (difflib >= 0.85)
-    keeps its record under the new key, marked "edited"."""
-    W.meta_update(folder, lambda m: _prune(m, rel, text))
-
-
 def prune_folder(folder):
-    """`prune` for every file of the folder, and for the files it no longer has (an archived page)."""
+    """Curator only: _prune for every file of the folder, and for the files it no longer has (an archived page)."""
     now = texts(folder)
 
     def go(meta):

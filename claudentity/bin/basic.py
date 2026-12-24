@@ -50,9 +50,9 @@ def touch_session(session, **fields):
 def bind_session(session, ident, **fields):
     """Bind `session` to the identity with id `ident`, and start what its prompts show of the identity's learning (learned.log) here:
     what it learns from now on, in other sessions, comes with the next prompt (the snapshot holds what came before)."""
-    import learn  # imports this module: not at the top
+    import learnlog  # imports this module: not at the top
     rec = touch_session(session, identity=ident, **fields)
-    write_seen(session, learn.learned_size())
+    write_seen(session, learnlog.learned_size())
     drop_old_seen()
     return rec
 
@@ -145,21 +145,22 @@ def file_before_switch(session, rec):
         size = os.path.getsize(rec.get("transcript") or "")
     except OSError:
         return  # no transcript (never one, or Claude Code's cleanup took it): nothing to extract
-    held, learn = False, None
+    held, curator = False, None
     try:
         if size <= int(rec.get("offset") or 0):
             return
-        import learn  # imports this module: not at the top
+        import curator  # imports this module: not at the top
+        import extractor
         name = "learn-" + session
         held = core.wait_lock(name, LOCK_WAIT)
         if held:
-            learn.extract_locked(session, identity_wait=LOCK_WAIT, claude_wait=0)  # the user waits for this command
+            extractor.extract_locked(session, identity_wait=LOCK_WAIT, claude_wait=0)  # the user waits for this command
     except Exception as e:  # noqa: BLE001 - the rebind goes on; the failure is kept as feedback
         core.log_crash("extraction before an identity switch", e)
     finally:
         if held:
             core.unlock("learn-" + session)
-    for name, cwd in learn.teams_changed() if learn else ():
+    for name, cwd in curator.teams_changed() if curator else ():
         spawn_sync(name, cwd)  # the user waits for this command: not for the network
 
 
@@ -242,7 +243,7 @@ OFFER_FILE = "offered.json"  # in claudentity's home: the ids of the teams offer
 
 
 def pointer_here(cwd):
-    """The pointer file (team.pointer) of the checkout holding `cwd`, or None. team.py is imported only when the checkout
+    """The pointer file (teamgit.pointer) of the checkout holding `cwd`, or None. team.py is imported only when the checkout
     has the file: a project without one starts as before."""
     if not isinstance(cwd, str) or not cwd:
         return None
@@ -250,8 +251,8 @@ def pointer_here(cwd):
     info = prov.git_info(cwd)
     if not info or not os.path.isfile(os.path.join(info["root"], ".claudentity", "team.json")):
         return None
-    import team
-    return team.pointer(cwd)
+    import teamgit
+    return teamgit.pointer(cwd)
 
 
 def offer_path(session):
@@ -259,8 +260,7 @@ def offer_path(session):
 
 
 def offered():
-    got = core.read_json(os.path.join(core.claudentity_home(), OFFER_FILE), [])
-    return [t for t in got if isinstance(t, str)] if isinstance(got, list) else []
+    return core.user_list(os.path.join(core.claudentity_home(), OFFER_FILE), str)
 
 
 UNSAFE_CWD = re.compile(r'["$`\r\n]')  # a folder the offer cannot put in a command Claude runs, between "..."
@@ -276,9 +276,10 @@ def team_start(session, cwd, ids):
     if not there:
         return None
     import prov
+    import teamgit
     import teamcmd
     same = [n for n in sorted(ids) if (core.team_link(n) or {}).get("team") == there["id"]]
-    true = [n for n in same if teamcmd.address(core.team_link(n)["url"]) == teamcmd.address(there["url"])]
+    true = [n for n in same if teamgit.address(core.team_link(n)["url"]) == teamgit.address(there["url"])]
     if true:
         rec = read_session(session) or {}
         if not core.identity_name(rec.get("identity"), ids) and not rec.get("unbound"):
@@ -371,8 +372,8 @@ def tell_sync_error(session, name, ident):
             told["told"] = True
         if not said:
             return
-        import learn  # imports this module: not at the top
-        learn.set_notice(session, ". ".join(said))
+        import learnbase  # imports this module: not at the top
+        learnbase.set_notice(session, ". ".join(said))
         core.write_json_atomic(path, dict(status, **told))
     finally:
         core.unlock(lock)
@@ -419,10 +420,10 @@ def spawn_sync(name, cwd, now=False):
         ident = core.identities().get(name)
         if not ident or not core.team_link(name):
             return
-        import learn  # imports this module: not at the top
+        import learnbase  # imports this module: not at the top
         status = core.user_json(os.path.join(core.team_dir(ident), "status.json"))
         # the last sync that worked, or the last that was tried: one that keeps failing is not started at every turn either
-        last = max([t for t in (learn.parse_stamp(status.get(k)) for k in ("synced", "tried")) if t is not None] or [None])
+        last = max([t for t in (learnbase.parse_stamp(status.get(k)) for k in ("synced", "tried")) if t is not None] or [None])
         if now or last is None or not 0 <= time.time() - last < SYNC_EVERY:
             spawn("team", "sync", name, *(["--cwd", str(cwd)] if cwd else []))
     except (OSError, core.StateError) as e:
@@ -431,7 +432,7 @@ def spawn_sync(name, cwd, now=False):
 
 def grown_enough(session):
     """Whether the transcript holds `learn.every_kb` KB or more past the extracted offset: a stat, no model."""
-    import learn  # imports this module: not at the top
+    import learnbase  # imports this module: not at the top
     rec = read_session(session) or {}
     try:
         size = os.path.getsize(rec.get("transcript") or "")
@@ -440,7 +441,7 @@ def grown_enough(session):
     offset = int(rec.get("offset") or 0)
     if size < offset:  # the file was replaced: it is read from its start
         offset = 0
-    cfg = learn.settings()
+    cfg = learnbase.settings()
     # nothing read yet: the first extraction comes sooner, so a session sees what claudentity keeps while it runs
     need = float(cfg["first_kb"] if offset == 0 and cfg.get("first_kb") else cfg["every_kb"]) * 1024
     failed = int(rec.get("failed_at") or 0)  # the size a call that answered nothing useful was made at
@@ -475,7 +476,7 @@ def write_seen(session, offset):
 def prompt_context(session):
     """Print what the session's identity learned in other sessions since this session last looked. A session
     that has not looked yet starts at the end of the log."""
-    import learn  # imports this module: not at the top
+    import learnlog  # imports this module: not at the top
     rec = read_session(session) or {}
     ident = rec.get("identity")
     if not ident:
@@ -483,11 +484,11 @@ def prompt_context(session):
     identity = core.identity_name(ident)  # once: a prompt hook runs before every prompt
     if not identity:
         return
-    seen, size = read_seen(session), learn.learned_size()
+    seen, size = read_seen(session), learnlog.learned_size()
     if seen is None or seen > size:  # not looked yet, or the log was cut: start at its end
         write_seen(session, size)
         return
-    lines, end = learn.read_learned(seen)
+    lines, end = learnlog.read_learned(seen)
     if end == seen:
         return
     write_seen(session, end)
@@ -522,7 +523,7 @@ def first_prompt_context(session, prompt):
     """On a bound session's first prompt, print the lines of its identity's wiki (and the shared wiki) that fit the
     prompt and that its snapshot did not show: memory.md has no cap, so the snapshot shows only part of it,
     and agents seldom search by themselves. Once per session (its record keeps `first_recall`)."""
-    import learn  # imports this module: not at the top
+    import lookup  # imports this module: not at the top
     rec = read_session(session) or {}
     text = " ".join(str(prompt or "").split())[:FIRST_QUERY]
     if not rec.get("identity") or rec.get("first_recall") or not text:
@@ -536,7 +537,7 @@ def first_prompt_context(session, prompt):
     for lines in [m[1] for m in w.memories_shown(*core.identity_folders(identity), cwd=rec.get("cwd"))] + [
             w.memory_shown(core.shared_wiki(), rec.get("cwd"))[0]]:
         shown.update(" ".join(l[2:].split()) for l in lines)
-    docs = [d for d in learn.recall_docs([identity], journal=False, standing=False) if d.text not in shown]
+    docs = [d for d in lookup.recall_docs([identity], journal=False, standing=False) if d.text not in shown]
     import recall  # the prompt waits for this hook: encoding the wiki here would hold it for seconds
     fused = False
     try:
@@ -604,12 +605,6 @@ def cmd_hook(args):
         session = data.get("session_id")
         if not isinstance(session, str) or not session:
             return 0
-        pending = core.migrate_once(0)
-        if pending:  # nothing else runs on records half moved over; a session start says so in one line
-            if args.event == "session-start":
-                print(json.dumps({"systemMessage": "%s (%s; it is off until then)" % (" ".join(pending.split()), core.UPDATING)},
-                                 ensure_ascii=False))
-            return 0
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else None
         if args.event == "prompt":  # every prompt of every session: the cheap checks first, in there
             prompt_context(session)
@@ -630,9 +625,10 @@ def cmd_hook(args):
         if args.event != "session-start":  # pre-compact, session-end, stop
             if isinstance(data.get("transcript_path"), str):
                 set_transcript(session, data["transcript_path"])
-            import learn  # imports this module: not at the top
-            if learn.learning_off(cwd or own.get("cwd")):
-                learn.mark_read(session)  # never read, also not once learning is on again
+            import catchup  # imports this module: not at the top
+            import learnbase
+            if learnbase.learning_off(cwd or own.get("cwd")):
+                catchup.mark_read(session)  # never read, also not once learning is on again
                 return 0  # paused, or an excluded folder: no extractor starts at all
             if args.event != "stop" or grown_enough(session):
                 spawn_extract(session)
@@ -650,10 +646,11 @@ def cmd_hook(args):
                                                      "additionalContext": text}}, ensure_ascii=False))
         if bound and core.team_link(bound):  # the session starts with what came last; the sync runs on without it
             spawn_sync(bound, where)
-        import learn  # imports this module: not at the top
+        import catchup  # imports this module: not at the top
+        import learnbase
         try:
-            learn.catch_up_since()  # a home's first start writes it down
-            if data.get("source") != "compact" and others_known(session) and learn.settings().get("enabled") is not False:
+            catchup.catch_up_since()  # a home's first start writes it down
+            if data.get("source") != "compact" and others_known(session) and learnbase.settings().get("enabled") is not False:
                 spawn_catch_up(session)
         except OSError as e:  # the start text is out: the next start catches up
             core.log_crash("starting the catch-up", e)

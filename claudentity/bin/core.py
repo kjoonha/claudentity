@@ -64,7 +64,7 @@ def load_config():
         "wiki_path": os.path.join(home, "wiki"),
         "statusline": True,  # claudentity's row on the status line, under the user's own statusLine command
         "icons": "emoji",  # its icons: emoji, nerd (a Nerd Font's Font Awesome glyphs), plain (characters any font has)
-        # `learn`, the learning: learn.LEARN_DEFAULTS, which learn.settings lays it over
+        # `learn`, the learning: learnbase.LEARN_DEFAULTS, which learnbase.settings lays it over
     }
     user = read_json(os.path.join(home, "config.json"), {})
     if isinstance(user, dict):
@@ -95,11 +95,6 @@ def read_json(path, default):
         return json.loads(text)
     except (ValueError, RecursionError):  # RecursionError: nested too deep
         return default
-
-
-def state_path():
-    """state.json: where claudentity kept the identities' names before they had ids (migrate.py moves it away)."""
-    return os.path.join(claudentity_home(), "state.json")
 
 
 class StateError(Exception):
@@ -203,6 +198,12 @@ def user_json(path):
     return data if isinstance(data, dict) else {}
 
 
+def user_list(path, kind=object):
+    """The entries of type `kind` of the JSON list in the file at `path`; [] when it holds no list."""
+    data = read_json(path, [])
+    return [x for x in data if isinstance(x, kind)] if isinstance(data, list) else []
+
+
 ICON_SETS = ("emoji", "nerd", "plain")
 
 
@@ -261,8 +262,6 @@ def log_feedback(kind, text):
                 return False
         entry = {"ts": round(now), "at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now)),
                  "kind": kind, "text": text}
-        if not os.path.isdir(os.path.dirname(path)):
-            os.makedirs(os.path.dirname(path))
         with io.open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         return True
@@ -517,6 +516,10 @@ def child_env():
                 or not k.startswith(("CLAUDECODE", "CLAUDE_CODE_", "AI_AGENT")))
 
 
+# a command that a detached parent (a hook, the learner) starts opens no console window on Windows
+NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+
+
 def run_timed(argv, timeout=GIT_TIMEOUT, input=None, **kw):
     """subprocess.run with a time limit: a command still running then is killed with everything it
     started and gets exit TIMED_OUT and `timed_out` True (a command's own exit 124 is no timeout), with what it
@@ -530,6 +533,7 @@ def run_timed(argv, timeout=GIT_TIMEOUT, input=None, **kw):
         files["stdin"] = kw["stdin"] = tempfile.TemporaryFile()
         kw["stdin"].write(input)
         kw["stdin"].seek(0)
+    kw = dict(NO_WINDOW, **kw)
     if os.name != "nt":
         kw.setdefault("start_new_session", True)  # its own process group: kill_tree stops it, not claudentity
     try:
@@ -571,7 +575,7 @@ def kill_tree(p):
     try:
         if os.name == "nt":
             call_timed(["taskkill", "/F", "/T", "/PID", str(p.pid)], 60, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
+                       stderr=subprocess.DEVNULL, **NO_WINDOW)
         else:
             os.killpg(p.pid, signal.SIGKILL)
     except OSError:
@@ -587,25 +591,6 @@ def kill_tree(p):
 
 
 # ---------------------------------------------------------------- the command line
-
-MIGRATE_WAIT = 5  # seconds a command the user runs waits for Windows to let go of a journal folder it moves
-UPDATING = "claudentity is updating its data (moving to identity ids)"
-
-
-def migrate_once(wait=MIGRATE_WAIT):
-    """A home from before identity ids (it has state.json) is moved over to ids (migrate.py) before anything else.
-    None when it is done; else what is left undone, what to do first: until then claudentity does no normal work.
-    Hooks and the work they start in the background pass `wait` 0: they never wait for a folder."""
-    if not os.path.exists(state_path()):
-        return None
-    import migrate
-    left = migrate.run(wait)
-    if left:
-        log_feedback("cli", left)
-    if not os.path.exists(state_path()):
-        return None
-    return left or migrate.last_left() or "Wait a moment: another claudentity process is moving it"
-
 
 def build_parser():
     import argparse
@@ -631,11 +616,9 @@ def main(argv):
     # the command and its subcommand only: later words may be the user's text
     cmd = " ".join(["claudentity"] + [a for a in argv if not a.startswith("-")][:2])
     CURRENT_COMMAND[:] = [cmd]
+    import learnbase  # loaded by build_parser: it imports this module
+    learnbase.use_lock()  # for whatever the command does: nothing below installs it again
     try:
-        if args.command != "hook":  # a hook does it in its own guard: a hook never breaks a session
-            pending = migrate_once(0 if args.command in ("learn", "team") else MIGRATE_WAIT)  # started by hooks
-            if pending:
-                return fail("%s. %s: nothing else runs until then" % (pending, UPDATING))
         return args.func(args)
     except StateError as e:
         return fail(str(e))

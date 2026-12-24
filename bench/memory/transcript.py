@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Compact turns -> Claude Code transcript JSONL (the shape learn.condense reads; see test_learn.line())."""
+"""Compact turns -> Claude Code transcript JSONL (the shape transcripts.condense reads; see test_learn.line())."""
 import json
 import random
 

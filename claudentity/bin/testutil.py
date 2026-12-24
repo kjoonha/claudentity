@@ -97,7 +97,7 @@ _guard_home()
 
 def isolate(test, home):
     """Give `test` (a TestCase, in its setUp) a claudentity home of its own, CLAUDENTITY_HOME at `home` (made), the
-    environment put back after it, and no records lock left set by an earlier test (learn.use_lock sets wiki.LOCK for
+    environment put back after it, and no records lock left set by an earlier test (learnbase.use_lock sets wiki.LOCK for
     the process)."""
     import wiki
     env = dict(os.environ)

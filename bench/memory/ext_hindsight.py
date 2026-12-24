@@ -5,7 +5,7 @@
 
 The cases, criteria and judge instructions are Hindsight's, read from a local clone of the repository as data: the
 case files are parsed (ast), never imported or run. What changes is the system under test: each case's input goes
-through claudentity's real extractor and curator (learn.build_prompt, learn.run_model, learn.apply_entry) over a scratch
+through claudentity's real extractor and curator (extractor.build_prompt, learner.run_model, curator.apply_entry) over a scratch
 CLAUDENTITY_HOME, and what claudentity kept is graded with Hindsight's criteria by a judge model that is not the extractor's.
 
 - retain: the retain capability cases. Which cases run, and which are graded on their traps only, is fixed below
@@ -197,7 +197,7 @@ def new_home(P, root, name, about):
     home = os.path.join(root, "home")
     P.use(home, {"learn": {"model": EXTRACT_MODEL}})
     with P.claudentity.locked():
-        identity = P.learn.create_identity(P.claudentity.identities(), {"name": name, "about": about})
+        identity = P.curator.create_identity(P.claudentity.identities(), {"name": name, "about": about})
     return home, identity
 
 
@@ -206,11 +206,11 @@ def learn_from(P, identity, path, session, repo):
     Returns the items the model proposed (or raises RuntimeError)."""
     P.basic.touch_session(session, identity=P.claudentity.identities()[identity], transcript=path)
     rec = P.basic.read_session(session)
-    lines, _ = P.learn.read_new(path, 0)
-    text = P.learn.cap_newest("\n".join(P.learn.condense(lines)))
-    answer = P.learn.run_model(P.learn.build_prompt(rec, text), session)
-    P.learn.apply_entry({"session": session, "identity": answer.get("identity"), "items": answer["items"],
-                         "meta": P.learn.transcript_meta(lines)})
+    lines, _ = P.transcripts.read_new(path, 0)
+    text = P.transcripts.cap_newest("\n".join(P.transcripts.condense(lines)))
+    answer = P.learner.run_model(P.extractor.build_prompt(rec, text), session)
+    P.curator.apply_entry({"session": session, "identity": answer.get("identity"), "items": answer["items"],
+                           "meta": P.transcripts.transcript_meta(lines)})
     return answer
 
 
@@ -240,7 +240,7 @@ def judge(P, home, response, criteria, context=None, confirm_met=False):
     try:
         def once():
             try:
-                a = P.learn.run_model(prompt)
+                a = P.learner.run_model(prompt)
             except RuntimeError as e:
                 return False, "judge failed: %s" % str(e)[:200]
             return bool(a.get("meets_criteria")), str(a.get("reasoning", ""))
@@ -401,7 +401,7 @@ def fixture(args, path):
 
 
 def run_claude(P, home, repo, prompt, ctx, model):
-    lean = P.learn.learner_settings()
+    lean = P.learner.learner_settings()
     cmd = outcome.session_command(P, model, outcome.MAX_TURNS, outcome.RUN_CAP_USD, ctx, lean)
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     try:

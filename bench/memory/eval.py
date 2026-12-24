@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Memory benchmark runner.  eval.py {extract,pick,fresh,latency,outcome,all,compare,build-cases} [options]
 Dev-only (not shipped in claudentity/). Imports the product from claudentity/bin with CLAUDENTITY_HOME pointed at a temp folder.
-Python 3.6+. Model calls go through learn.run_model, so every call is in learn/cost.log and capped by --budget-usd."""
+Python 3.6+. Model calls go through learner.run_model, so every call is in learn/cost.log and capped by --budget-usd."""
 import argparse
 import glob
 import json
@@ -197,12 +197,12 @@ def flat(d, prefix=""):
 
 
 def cmd_recall(args, P=None):
-    """Free: `claudentity recall`'s scorer (the product's recall.hybrid over learn.recall_docs: BM25, fused with the local
+    """Free: `claudentity recall`'s scorer (the product's recall.hybrid over lookup.recall_docs: BM25, fused with the local
     embeddings when they are installed and --embed is not off) against the naive BM25 reference, recall@3 by
     language, on the pick queries and corpus. No model call. The embeddings are looked for in $CLAUDENTITY_EMBED_HOME
     (the run's CLAUDENTITY_HOME is a temp folder)."""
     P = P or common.Product()
-    rec = P.learn.recall
+    rec = P.recall
     if args.embed == "off":
         os.environ["CLAUDENTITY_EMBED"] = "0"
     import embed
@@ -213,7 +213,7 @@ def cmd_recall(args, P=None):
     _, everything = pick_queries(args)
     try:
         _, folder, _ = pick_eval.setup_wiki(P, root, "haiku", large=args.large, stress=args.stress)
-        docs = P.learn.recall_docs(["shop"], journal=False)
+        docs = P.lookup.recall_docs(["shop"], journal=False)
         keyed = []
         for d in docs:
             wiki, rel = d.rel.split(" ", 1)

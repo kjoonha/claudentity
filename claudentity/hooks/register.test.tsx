@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { ICONS, lastJson, ownCommand, statusBits, statusRow, withPython, withRow } from './register'
+import { ICONS, lastJson, ownCommand, statusBits, statusRow, withRow } from './register'
 
 type Run = { argv: readonly string[], init?: { env?: Record<string, string>, stdin?: string } }
 
@@ -514,36 +514,23 @@ for (const on_ of [true, false]) {
   })
 }
 
-test('python3 before claudentity.py becomes python where python3 does not run', () => {
-  const cmd = 'python3 "C:/p/claudentity/bin/claudentity.py" learn status && python3 -m pytest -q'
-  expect(withPython(cmd, 'python')).toBe('python "C:/p/claudentity/bin/claudentity.py" learn status && python3 -m pytest -q')
-  expect(withPython(cmd, 'python3')).toBe(cmd)
-  expect(withPython(cmd, null)).toBe(cmd)
-  expect(withPython('cd r; python3 /p/bin/claudentity.py rules', 'python')).toBe('cd r; python /p/bin/claudentity.py rules')
-  expect(withPython('echo mypython3 /p/claudentity.py', 'python')).toBe('echo mypython3 /p/claudentity.py')
-  expect(withPython('C="python3 C:/p/bin/claudentity.py"; $C identity add shop', 'python')).toBe('C="python C:/p/bin/claudentity.py"; $C identity add shop')
-  expect(withPython("C='python3 \"${R}/bin/claudentity.py\"'", 'python')).toBe("C='python \"${R}/bin/claudentity.py\"'")
-})
-
-test('every shell tool runs claudentity.py with the python that runs here', async ($, on) => {
+test('a bound session runs claudentity.py with python where python3 does not run', async ($, on) => {
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
   noPython3 = true
+  sessionRecord = JSON.stringify({ identity: TOY_ID })
+  learnedOut = LEARNED
   sessionFile(on)
-  engine(on, [])
-  const ran: any[] = []
-  on('tool.call', (_: any, e: any) => {
-    ran.push(e)
-    return { result: { stdout: '' } }
-  })
+  const runs: Run[] = []
+  engine(on, runs)
   try {
     await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-    for (const tool of ['Bash', 'PowerShell', 'Monitor']) {
-      await $.tool.call({ tool, command: 'python3 C:/p/claudentity/bin/claudentity.py identity list' } as any)
-      expect([tool, ran.at(-1).command]).toEqual([tool, 'python C:/p/claudentity/bin/claudentity.py identity list'])
-    }
+    const own = runs.filter(r => String(r.argv[1]).endsWith('claudentity.py'))
+    expect(own.length > 0).toBe(true)
+    expect(own.every(r => r.argv[0] === 'python')).toBe(true)
   } finally {
     noPython3 = false
+    reset()
   }
 })
 

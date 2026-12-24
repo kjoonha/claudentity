@@ -28,24 +28,6 @@ let personLooked: string | undefined  // the session whose news for a person (pe
 let learnedRun: Promise<void> | null = null
 let learnedAgain = false
 
-// the shell tools whose `command` withPython mends
-const SHELL_TOOLS = ['Bash', 'PowerShell', 'Monitor']
-
-// `python3` before a `claudentity.py` path, also inside a quoted variable (`C="python3 C:/.../claudentity.py"; $C ...`)
-const PYTHON3_CLI = /(^|[\s;&|(`$"'=])python3(?=\s+["']?[^\s"']*claudentity\.py)/g
-
-/** Does `command` run claudentity.py with `python3`, the name withPython changes? */
-function python3Cli(command: string): boolean {
-  return command.search(PYTHON3_CLI) >= 0
-}
-
-/** `command` with `python3` before a `claudentity.py` path changed to `python` when `python3` does not run here
- * (missing, or the Windows Store stub). */
-export function withPython(command: string, py: string | null): string {
-  if (py !== 'python') return command
-  return command.replace(PYTHON3_CLI, '$1python')
-}
-
 /** The claudentity commands a session may run with no permission prompt: binding itself to an identity (`be`,
  * which every session is asked to do) and commands that only read claudentity's own files. Changing memory
  * (`forget`, `undo`, `learn pause`) still goes through the person's permission mode. */
@@ -418,15 +400,6 @@ export const register: Register = on => {
     // the learned line: now, and after each turn (in turn.complete)
     await refreshLearned($)
     return r
-  })
-
-  // a command that runs claudentity.py with python3 where only python runs gets python
-  on('tool.call', async ($, e: any, next) => {
-    if (SHELL_TOOLS.includes(e.tool) && python3Cli(String(e.command ?? ''))) {
-      const command = withPython(String(e.command), await findPython($))
-      if (command !== e.command) e = { ...e, command }
-    }
-    return next(e)
   })
 
   // a session bound to an identity: one line of what the identity learned today, opening to its last lines

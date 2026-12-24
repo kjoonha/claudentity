@@ -222,7 +222,9 @@ def hybrid(docs, query, k, encoder=None, meaning=True):
         return lexical[:k]
     try:
         close = semantic(docs, query, encoder)
-    except Exception:  # noqa: BLE001 - embeddings are extra: BM25 answers without them
+    except Exception as e:  # noqa: BLE001 - embeddings are extra: BM25 answers without them
+        import core  # only here: ranking alone needs no home
+        core.log_crash("search by meaning", e)
         close = None
     if close is None:
         return lexical[:k]

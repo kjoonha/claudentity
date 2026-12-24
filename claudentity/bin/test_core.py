@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 import testutil
 from testutil import Base, HERE
@@ -102,11 +103,33 @@ class TestCli(Base):
             self.assertEqual(self.cli(*gone), 1, gone)
 
 
+class TestNoWindow(Base):
+    @unittest.skipUnless(os.name == "nt", "console windows are Windows'")
+    def test_a_command_and_the_kill_of_one_that_hangs_open_no_console_window(self):
+        started, real = [], subprocess.Popen
+
+        class Popen(real):
+            def __init__(self, argv, **kw):
+                started.append((argv[0], kw.get("creationflags", 0) & subprocess.CREATE_NO_WINDOW))
+                real.__init__(self, argv, **kw)
+        with mock.patch.object(subprocess, "Popen", Popen):
+            p = core.run_timed([sys.executable, "-c", "import time; time.sleep(60)"], 1)
+        self.assertTrue(core.timed_out(p))
+        self.assertEqual(started, [(sys.executable, subprocess.CREATE_NO_WINDOW), ("taskkill", subprocess.CREATE_NO_WINDOW)])
+
+
 class TestIsolation(Base):
     def test_the_real_home_is_out_of_reach(self):
         os.environ["CLAUDENTITY_HOME"] = testutil.REAL_HOME
         with self.assertRaises(AssertionError):
             core.claudentity_home()
+
+    def test_a_command_installs_the_records_lock(self):
+        self.assertIsNone(wiki.LOCK)
+        self.assertEqual(self.cli("learned"), 0, self.err)
+        with wiki.LOCK():
+            self.assertTrue(core.holds("records"))
+            self.assertIsNone(wiki.LOCK())  # held already: no nesting
 
     def test_a_records_lock_an_earlier_test_set_is_gone(self):
         import test_prov
@@ -118,7 +141,7 @@ class TestIsolation(Base):
                     seen.append(wiki.LOCK)
             return Probe()
         for case in (probe(test_prov.Base), probe(Base)):
-            wiki.LOCK = lambda: None  # what learn.use_lock leaves for the process
+            wiki.LOCK = lambda: None  # what learnbase.use_lock leaves for the process
             unittest.TextTestRunner(stream=io.StringIO()).run(case)
             self.assertEqual(seen.pop(), None)
             self.assertIsNone(wiki.LOCK)  # and none is left for the next test

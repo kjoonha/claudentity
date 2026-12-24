@@ -7,8 +7,10 @@ from testutil import read_text
 from test_team_sync import GITHUB
 from test_teamcmd import LINT, SHOP, Commands
 import core
-import learn
+import curator
+import learnbase
 import team
+import teamgit
 import teamcmd
 import wiki
 
@@ -24,15 +26,15 @@ class TestRules(Commands):
     def spoken(self, text, scope="team", cwd=None):
         """The curator files a rule the user spoke in a session in the project, and the sync after it runs."""
         cwd = cwd or self.code
-        learn.use_lock()
-        learn.apply_entry({"session": "s1", "identity": self.id("shop"), "meta": {"cwd": cwd, "cwds": [cwd], "said": "2026-12-19T10:00:00Z"},
-                           "items": [{"target": "rules", "text": text, "scope": scope, "evidence": "user"}]})
+        learnbase.use_lock()
+        curator.apply_entry({"session": "s1", "identity": self.id("shop"), "meta": {"cwd": cwd, "cwds": [cwd], "said": "2026-12-19T10:00:00Z"},
+                             "items": [{"target": "rules", "text": text, "scope": scope, "evidence": "user"}]})
         self.assertIsNone(team.sync("shop", cwd)["error"])
 
     def spoken_item(self, item, sync=True):
         """The curator files `item`, a rule the user spoke in the project; and the sync after it runs."""
-        learn.use_lock()
-        learn.apply_entry({"session": "s1", "identity": self.id("shop"), "meta": {"cwd": self.code, "cwds": [self.code],
+        learnbase.use_lock()
+        curator.apply_entry({"session": "s1", "identity": self.id("shop"), "meta": {"cwd": self.code, "cwds": [self.code],
                            "said": "2026-12-19T10:00:00Z"}, "items": [dict({"scope": "team", "evidence": "user"}, **item)]})
         if sync:
             self.assertIsNone(team.sync("shop", self.code)["error"])
@@ -62,7 +64,7 @@ class TestRules(Commands):
         branch, = self.proposed()
         self.assertEqual(self.bare("show", branch + ":.claudentity/rules.md"), "- Ask first\n- " + PUSH)
         self.assertEqual(self.bare("rev-parse", branch + "~1"), self.bare("rev-parse", "main"))
-        self.assertIn(PULL, read_text(learn.notice_path("s1")))
+        self.assertIn(PULL, read_text(learnbase.notice_path("s1")))
         self.assertEqual([(p["state"], p["url"]) for p in self.ask("team", "status")["shop"]["proposals"]], [("sent", PULL)])
         self.sync("b")
         self.assertNotIn(PUSH, core.memory_snapshot("shop"))
@@ -96,7 +98,7 @@ class TestRules(Commands):
         self.spoken_item({"target": "rules", "remove": "Ask first"})
         branch, = self.proposed()
         self.assertEqual(self.bare("show", branch + ":.claudentity/rules.md"), "")
-        self.assertIn(branch, read_text(learn.notice_path("s1")))
+        self.assertIn(branch, read_text(learnbase.notice_path("s1")))
         self.assertIn("Ask first", core.memory_snapshot("shop"))  # it holds until the merge
         self.spoken_item({"target": "rules", "text": "Ask twice", "replaces": "Ask first"})
         self.assertEqual(self.rules("a"), (["Ask twice"], ["Ask first"]))
@@ -117,22 +119,22 @@ class TestRules(Commands):
         self.assertEqual(len(self.proposed()), 1)
 
     def test_a_removal_from_another_folder_is_left_alone(self):
-        learn.use_lock()
-        learn.apply_entry({"session": "s1", "identity": self.id("shop"), "meta": {"cwd": self.tmp, "cwds": [self.tmp],
+        learnbase.use_lock()
+        curator.apply_entry({"session": "s1", "identity": self.id("shop"), "meta": {"cwd": self.tmp, "cwds": [self.tmp],
                            "said": "2026-12-19T10:00:00Z"}, "items": [{"target": "rules", "remove": "Ask first", "scope": "team",
                                                                         "evidence": "user"}]})
         self.sync("a")
         self.assertEqual((self.proposed(), self.state_of()), ([], []))
 
     def test_one_proposal_is_sent_once(self):
-        real = team.Remote.fetch
+        real = teamgit.Remote.fetch
 
         def meanwhile(remote):  # another command sent it while this one waited for the lock
             real(remote)
             rows = teamcmd.proposals(self.id("shop"))
             if rows and rows[0]["state"] != "sent":
                 teamcmd.keep(self.id("shop"), [dict(rows[0], state="sent", branch="claudentity-rules/0000aaaa")])
-        with mock.patch.object(team.Remote, "fetch", meanwhile):
+        with mock.patch.object(teamgit.Remote, "fetch", meanwhile):
             got = self.ask("rules", "add", PUSH, "--team")
         self.assertEqual(got["proposed"], {"branch": "claudentity-rules/0000aaaa", "url": None, "already": True})
         self.assertEqual(self.proposed(), [])
@@ -146,13 +148,13 @@ class TestRules(Commands):
         self.assertEqual(self.proposed(), [got["branch"]])
 
     def test_no_access_keeps_a_spoken_rule_waiting(self):
-        real, told = team.Remote.push, []
+        real, told = teamgit.Remote.push, []
 
         def refused(remote, commit, branch):
             if branch.startswith("claudentity-rules/"):
-                raise team.AuthError("git push failed: Permission denied")
+                raise teamgit.AuthError("git push failed: Permission denied")
             return real(remote, commit, branch)
-        with mock.patch.object(team.Remote, "push", refused), mock.patch.object(learn, "tell", lambda s, t: told.append(t)):
+        with mock.patch.object(teamgit.Remote, "push", refused), mock.patch.object(learnbase, "tell", lambda s, t: told.append(t)):
             self.spoken(PUSH)
             self.sync("a")
         self.assertEqual(len(told), 1)
@@ -235,12 +237,12 @@ class TestRules(Commands):
         self.assertEqual(teamcmd.with_rule("a")(b"- a\n"), b"- a\n")
 
     def test_a_push_nobody_answered_is_looked_up_not_repeated(self):
-        real = team.Remote.push
+        real = teamgit.Remote.push
 
         def lost(remote, commit, branch):
             real(remote, commit, branch)
-            raise team.TeamError("the connection was lost")
-        with mock.patch.object(team.Remote, "push", lost):
+            raise teamgit.TeamError("the connection was lost")
+        with mock.patch.object(teamgit.Remote, "push", lost):
             got = self.ask("rules", "add", PUSH, "--team", code=1)
         self.assertIn("not proposed yet", got["error"])
         self.assertEqual(got["rule"], PUSH)
@@ -252,7 +254,7 @@ class TestRules(Commands):
         self.server_hook("pre-receive", "while read a b ref; do case $ref in *rules*) echo no >&2; exit 1;; esac; done\n")
         self.spoken(PUSH)
         self.assertEqual(self.ask("team", "status")["shop"]["proposals"][0]["state"], "refused")
-        self.assertIn("holds for you", read_text(learn.notice_path("s1")))
+        self.assertIn("holds for you", read_text(learnbase.notice_path("s1")))
         with mock.patch.object(teamcmd, "send_row", side_effect=AssertionError("tried again")):
             self.sync("a")
         os.remove(self.path("srv.git/hooks/pre-receive"))
@@ -270,12 +272,16 @@ class TestRules(Commands):
         self.assertEqual(self.ask("team", "status")["shop"]["proposals"], [])
         self.assertTrue(self.ask("identity", "soul", "shop", "--about", "the web shop and its worker")["already"])
 
-    def test_propose(self):
-        got = teamcmd.propose("shop", {".claudentity/rules.md": b"- One\n"}, "A title")
+    def test_a_proposal_is_a_branch_and_one_with_a_secret_is_not_sent(self):
+        def send(text):
+            remote = teamcmd.at(self.id("shop"), core.team_link("shop")["url"], self.code)
+            remote.fetch()
+            return teamcmd.send(remote, {".claudentity/rules.md": text}, "A title")
+        got = send(b"- One\n")
         self.assertEqual(sorted(got), ["branch", "url"])
         self.assertEqual(self.bare("show", got["branch"] + ":.claudentity/rules.md"), "- One")
         with self.assertRaises(teamcmd.Stop):
-            teamcmd.propose("shop", {".claudentity/rules.md": b"- %s\n" % GITHUB.encode("ascii")}, "A title")
+            send(b"- %s\n" % GITHUB.encode("ascii"))
 
 
 if __name__ == "__main__":

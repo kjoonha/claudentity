@@ -9,7 +9,13 @@ from unittest import mock
 
 import basic
 import core
-import learn
+import catchup
+import journals
+import learnbase
+import learner
+import learnlog
+import transcripts
+import prov
 from test_learn import LearnBase, line
 
 HOUR = 3600
@@ -112,13 +118,13 @@ class TestCatchUp(CatchUpBase):
             self.left("s%d" % i, hours=40 - i, text="work number-%d" % i)
         self.catch_up()
         self.catch_up()  # another start right after
-        self.assertEqual(len(self.calls()), learn.CATCH_UP_CALLS)
+        self.assertEqual(len(self.calls()), catchup.CATCH_UP_CALLS)
         for i, text in enumerate(self.asked()):  # in the order they were said: the newer corrects the older
             self.assertIn("number-%d" % i, text)
-        an_hour_later = [t - learn.CATCH_UP_EVERY for t in core.user_json(learn.catch_up_path())["calls"]]
-        core.write_json_atomic(learn.catch_up_path(), {"calls": an_hour_later})
+        an_hour_later = [t - catchup.CATCH_UP_EVERY for t in core.user_json(catchup.catch_up_path())["calls"]]
+        core.write_json_atomic(catchup.catch_up_path(), {"calls": an_hour_later})
         self.catch_up()
-        self.assertEqual(len(self.calls()), 2 * learn.CATCH_UP_CALLS)
+        self.assertEqual(len(self.calls()), 2 * catchup.CATCH_UP_CALLS)
 
     def test_a_part_too_short_costs_no_call_takes_no_ones_place_and_stays_unread(self):
         self.config(min_chars=150)
@@ -132,7 +138,7 @@ class TestCatchUp(CatchUpBase):
 
     def test_two_starts_at_once_read_it_once(self):
         self.left("old")
-        real, inner = learn.run_model, []
+        real, inner = learner.run_model, []
 
         def model(prompt, session=None):
             fd = core._lock_fds.pop(core.lock_path("learn-catch-up"))  # the other process does not know this one's locks
@@ -141,7 +147,7 @@ class TestCatchUp(CatchUpBase):
             finally:
                 core._lock_fds[core.lock_path("learn-catch-up")] = fd
             return real(prompt, session)
-        with mock.patch.object(learn, "run_model", model):
+        with mock.patch.object(learner, "run_model", model):
             self.catch_up()
         self.assertEqual((inner, len(self.calls())), ([0], 1))
 
@@ -171,12 +177,12 @@ class TestCatchUp(CatchUpBase):
 
     def test_the_daily_cap_holds_and_the_part_waits(self):
         self.config(daily_usd=1)
-        learn.add_cost("x", 2)
+        learnbase.add_cost("x", 2)
         self.left("old")
         self.catch_up()
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.read("old"))
-        self.assertFalse(os.path.exists(learn.notice_path("old")))  # nobody reads that session's line any more
+        self.assertFalse(os.path.exists(learnbase.notice_path("old")))  # nobody reads that session's line any more
         self.config(daily_usd=0)
         self.catch_up()
         self.assertTrue(self.read("old"))
@@ -185,17 +191,17 @@ class TestCatchUp(CatchUpBase):
         self.left("bad", hours=9)
         self.left("good", hours=5)
         self.say(result="no json")
-        with mock.patch.object(learn, "CATCH_UP_EVERY", 0):
+        with mock.patch.object(catchup, "CATCH_UP_EVERY", 0):
             self.catch_up()
             self.assertEqual(len(self.calls()), 1)  # what failed once most likely fails for the next too
-            for _ in range(learn.CATCH_UP_TRIES - 1):
+            for _ in range(catchup.CATCH_UP_TRIES - 1):
                 self.catch_up()
             self.answer(None, {"target": "memory", "text": "Run the shop tests with SHOP_ENV=test"})
             self.catch_up()
             self.catch_up()
         self.assertFalse(self.read("bad"))
         self.assertTrue(self.read("good"))
-        self.assertEqual(len(self.calls()), learn.CATCH_UP_TRIES + 1)
+        self.assertEqual(len(self.calls()), catchup.CATCH_UP_TRIES + 1)
 
     def test_a_missing_claude_counts_as_no_try(self):
         self.left("old")
@@ -213,7 +219,7 @@ class TestCatchUp(CatchUpBase):
         self.assertTrue(os.path.exists(self.since))  # by the hook: a home's very first session may be the one cut off
         self.catch_up("s1")
         self.assertEqual(self.calls(), [])
-        with mock.patch.object(learn.time, "time", lambda: self.now + 6 * HOUR):
+        with mock.patch.object(time, "time", lambda: self.now + 6 * HOUR):
             self.left("later", hours=-1)
             self.catch_up("s2")
         self.assertEqual(len(self.calls()), 1)
@@ -228,12 +234,12 @@ class TestCatchUp(CatchUpBase):
 
     def looks(self):
         """The transcripts one catch-up opens, by session."""
-        opened, real = [], learn.read_new
+        opened, real = [], transcripts.read_new
 
         def read_new(path, offset):
             opened.append(os.path.basename(path)[:-6])
             return real(path, offset)
-        with mock.patch.object(learn, "read_new", read_new):
+        with mock.patch.object(transcripts, "read_new", read_new):
             self.catch_up()
         return opened
 
@@ -245,7 +251,7 @@ class TestCatchUp(CatchUpBase):
     def test_a_part_from_before_it_is_not_condensed(self):
         core.wiki._write(self.since, iso(self.now - 6 * HOUR)[:19] + "Z")
         self.parts("s", (7, "said before"), (5, "said after"))
-        with mock.patch.object(learn, "condense", side_effect=AssertionError("condensed")):
+        with mock.patch.object(transcripts, "condense", side_effect=AssertionError("condensed")):
             self.catch_up()
 
     def test_a_part_not_worth_a_call_is_opened_again_only_when_its_file_changed(self):
@@ -263,16 +269,16 @@ class TestCatchUp(CatchUpBase):
     def test_after_a_failure_at_no_cost_the_next_run_begins_with_another_part(self):
         for sid, hours in (("bad1", 9), ("bad2", 8), ("good1", 7), ("good2", 6)):
             self.left(sid, hours=hours, text="work of " + sid)
-        real = learn.run_model
+        real = learner.run_model
 
         def model(prompt, session=None):
             if session.startswith("bad"):
-                raise learn.Refused("claude -p exited 1: Prompt is too long")
+                raise learner.Refused("claude -p exited 1: Prompt is too long")
             return real(prompt, session)
-        with mock.patch.object(learn, "run_model", model):
+        with mock.patch.object(learner, "run_model", model):
             for _ in range(3):  # the third gets past both
                 self.catch_up()
-                os.remove(learn.catch_up_path())  # an hour later
+                os.remove(catchup.catch_up_path())  # an hour later
         self.assertEqual([self.read(s) for s in ("bad1", "bad2", "good1", "good2")], [False, False, True, True])
         self.catch_up()
         self.assertTrue(self.read("bad1"))  # not given up
@@ -283,13 +289,13 @@ class TestCatchUp(CatchUpBase):
                 f.write(data)
             self.hook("session-start", "s1")
             self.assertNotIn("claudentity is off", self.out)
-            self.assertAlmostEqual(learn.parse_stamp(core.read_text(self.since).strip()), time.time(), delta=60)
+            self.assertAlmostEqual(learnbase.parse_stamp(core.read_text(self.since).strip()), time.time(), delta=60)
 
     def test_a_start_with_the_clock_behind_opens_nothing_said_before_the_update(self):
         core.wiki._write(self.since, iso(self.now - HOUR)[:19] + "Z")
         self.left("paused-then", hours=3)
         behind = self.now - 9 * HOUR
-        with mock.patch.object(learn.time, "time", lambda: behind), \
+        with mock.patch.object(time, "time", lambda: behind), \
                 mock.patch.object(core.wiki, "stamp", lambda: iso(behind)[:19] + "Z"):
             self.hook("session-start", "s1")
             self.catch_up("s1")
@@ -319,13 +325,13 @@ class TestCatchUp(CatchUpBase):
                      "Credit balance is too low", "There's an issue with the selected model (x)"):
             self.say(result=text, exit=1, envelope={"is_error": True, "total_cost_usd": 0})
             self.catch_up()
-            self.assertEqual(len(learn.catch_up_calls(time.time())), 1, text)  # the hour's count holds
-            os.remove(learn.catch_up_path())  # an hour later
+            self.assertEqual(len(catchup.catch_up_calls(time.time())), 1, text)  # the hour's count holds
+            os.remove(catchup.catch_up_path())  # an hour later
         self.assertFalse((basic.read_session("old").get("catch_up") or {}).get("tries"))
         self.say(result="API Error: 500", exit=1, envelope={"is_error": True, "total_cost_usd": 0.03})
         self.catch_up()
         self.assertEqual(basic.read_session("old")["catch_up"]["tries"], 1)
-        self.assertEqual(learn.cost_of_session("old"), 0.03)  # it was billed
+        self.assertEqual(learnbase.cost_of_session("old"), 0.03)  # it was billed
         with mock.patch.object(core, "timed_out", return_value=True):
             self.catch_up()
         self.assertEqual(basic.read_session("old")["catch_up"]["tries"], 2)
@@ -347,29 +353,29 @@ class TestCatchUp(CatchUpBase):
             self.left("s%d" % i, hours=40 - i)
         self.catch_up()
         back = time.time() - 2 * HOUR
-        with mock.patch.object(learn.time, "time", lambda: back):
+        with mock.patch.object(time, "time", lambda: back):
             self.catch_up()
         self.catch_up()
-        self.assertEqual(len(self.calls()), learn.CATCH_UP_CALLS)
+        self.assertEqual(len(self.calls()), catchup.CATCH_UP_CALLS)
 
 
 class TestPaused(CatchUpBase):
     def test_a_pause_during_the_catch_up_stops_it(self):
         for i in range(4):
             self.left("s%d" % i, hours=40 - i)
-        real = learn.run_model
+        real = learner.run_model
 
         def model(prompt, session=None):
             self.assertEqual(self.cli("learn", "pause"), 0, self.err)
             return real(prompt, session)
-        with mock.patch.object(learn, "run_model", model):
+        with mock.patch.object(learner, "run_model", model):
             self.catch_up()
         self.assertEqual([self.read("s%d" % i) for i in range(4)], [True, False, False, False])
 
     def test_a_pause_between_the_look_and_the_reading_marks_nothing(self):
         self.left("old")
         self.config(enabled=False)
-        learn.catch_up_one("old")
+        catchup.catch_up_one("old")
         self.assertFalse(self.read("old"))
 
     def test_taking_a_folder_off_the_list_while_paused_touches_no_other_folder(self):
@@ -384,7 +390,7 @@ class TestPaused(CatchUpBase):
     def test_what_was_said_while_learning_was_paused_is_never_read(self):
         self.left("before", hours=9, text="said BEFORE the pause")
         self.assertEqual(self.cli("learn", "pause"), 0, self.err)
-        core.wiki._write(learn.paused_path(), iso(self.now - 7 * HOUR)[:19] + "Z")
+        core.wiki._write(catchup.paused_path(), iso(self.now - 7 * HOUR)[:19] + "Z")
         self.assertEqual(self.cli("learn", "pause"), 0, self.err)  # again: it began when it began
         self.left("old")
         self.catch_up()
@@ -444,7 +450,7 @@ class TestForgotten(CatchUpBase):
     def test_what_was_forgotten_since_does_not_come_back(self):
         self.left("old")
         self.forget()
-        tag = learn.fact_tag("memory.md", self.FACT)
+        tag = prov.fact_tag("memory.md", self.FACT)
         self.say(result=json.dumps({"items": [
             {"target": "memory", "text": self.FACT + ".", "tag": "n1"},
             {"target": "page", "page": "tests.md", "text": "when: tests\n- %s\n- Other line" % self.FACT},
@@ -459,18 +465,18 @@ class TestForgotten(CatchUpBase):
         self.assertNotIn("SHOP_ENV", self.memory("shop"))
         page = core.read_text(core.wiki.page_path(core.identity_wiki_path("shop"), "tests.md"))
         self.assertNotIn("SHOP_ENV", page)
-        journal = "".join(core.read_text(p) for p in learn.journal_files(self.id("shop")))
+        journal = "".join(core.read_text(p) for p in journals.journal_files(self.id("shop")))
         self.assertIn("Left: the deploy", journal)
         self.assertIn("Left: the docs", journal)
         for gone in ("Set the env", "Same again", "It was", "SHOP_ENV"):
             self.assertNotIn(gone, journal)
-        self.assertEqual([f["tag"] for f in learn.forgotten(self.id("shop"))], [tag])  # still forgotten
+        self.assertEqual([f["tag"] for f in learnlog.forgotten(self.id("shop"))], [tag])  # still forgotten
         self.assertIn("before the user forgot", self.calls()[0]["stdin"])
 
     def forgotten_at(self, hours):
         self.forget()
-        fact, = learn.forgotten(self.id("shop"))
-        learn.set_forgotten([(self.id("shop"), dict(fact, time=iso(self.now - hours * HOUR)[:19] + "Z"), True)])
+        fact, = learnlog.forgotten(self.id("shop"))
+        learnlog.set_forgotten([(self.id("shop"), dict(fact, time=iso(self.now - hours * HOUR)[:19] + "Z"), True)])
         return fact["tag"]
 
     def test_a_fact_said_before_the_forget_stays_out_when_the_session_went_on_after_it(self):
@@ -481,9 +487,9 @@ class TestForgotten(CatchUpBase):
                                         "journal": ["Fixed the footer", self.FACT]}))
             read()
             self.assertNotIn("SHOP_ENV", self.memory("shop"), sid)
-            self.assertEqual(len(learn.forgotten(self.id("shop"))), 1, sid)
+            self.assertEqual(len(learnlog.forgotten(self.id("shop"))), 1, sid)
             self.assertIn("before the user forgot", self.calls()[-1]["stdin"], sid)
-        journal = "".join(core.read_text(p) for p in learn.journal_files(self.id("shop")))
+        journal = "".join(core.read_text(p) for p in journals.journal_files(self.id("shop")))
         self.assertIn("footer", journal)
         self.assertNotIn("SHOP_ENV", journal)
 
@@ -494,8 +500,8 @@ class TestForgotten(CatchUpBase):
                                     "journal": ["Set it again [f:n1]", "Used it [f:%s]" % tag]}))
         self.catch_up()
         self.assertIn("SHOP_ENV", self.memory("shop"))
-        self.assertEqual(learn.forgotten(self.id("shop")), [])
-        journal = "".join(core.read_text(p) for p in learn.journal_files(self.id("shop")))
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])
+        journal = "".join(core.read_text(p) for p in journals.journal_files(self.id("shop")))
         self.assertIn("Set it again", journal)
         self.assertIn("Used it", journal)
 
@@ -516,10 +522,10 @@ class TestForgotten(CatchUpBase):
         self.assertEqual(core.wiki.memory_entries(core.identity_wiki_path("shop"), "rules"), [])
         self.assertEqual(self.cli("restore", "push to main", "--identity", "shop"), 0, self.err)
         self.assertEqual(core.wiki.memory_entries(core.identity_wiki_path("shop"), "rules"), ["Never push to main"])
-        self.assertEqual(learn.forgotten(self.id("shop")), [])
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])
         self.assertEqual(self.cli("rules", "remove", "push to main", "--identity", "shop"), 0, self.err)
         self.assertEqual(self.cli("rules", "add", "Never push to main", "--identity", "shop"), 0, self.err)
-        self.assertEqual(learn.forgotten(self.id("shop")), [])  # the user's own word brings it back
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])  # the user's own word brings it back
 
     def test_a_line_a_late_read_session_took_out_is_forgotten_as_of_when_it_was_said(self):
         # said at -5 h that it is wrong, said at -3 h that it holds: the later word wins, though both are read now
@@ -537,7 +543,7 @@ class TestForgotten(CatchUpBase):
         self.left("old", hours=50)
         self.say(result=json.dumps({"items": [], "journal": ["Fixed the importer"]}))
         self.catch_up()
-        (_, text, at), = learn.journal_entries(self.id("shop"))
+        (_, text, at), = journals.journal_entries(self.id("shop"))
         self.assertIn("importer", text)
         self.assertAlmostEqual(at, self.now - 50 * HOUR, delta=5)
 
@@ -555,7 +561,7 @@ class TestUsageLimit(CatchUpBase):
         self.assertEqual(len(self.calls()), 1)
         rec = basic.read_session("s1")
         self.assertEqual((rec["offset"], rec.get("failed_at")), (0, None))
-        self.assertIsNone(learn.last_failure())
+        self.assertIsNone(learnbase.last_failure())
         self.bind("s2", identity="shop")
         self.assertEqual(self.cli("learned", "--session", "s2", "--json"), 0, self.err)
         self.assertNotIn("notice", json.loads(self.out))
@@ -564,8 +570,8 @@ class TestUsageLimit(CatchUpBase):
         self.catch_up()
         self.assertEqual(len(self.calls()), 1)
         self.assertFalse(self.read("s1"))
-        until = core.user_json(learn.limit_path())["until"]
-        with mock.patch.object(learn.time, "time", lambda: until + 1):
+        until = core.user_json(learner.limit_path())["until"]
+        with mock.patch.object(time, "time", lambda: until + 1):
             self.assertEqual(self.extract("s1"), 0, self.err)
         self.assertEqual(basic.read_session("s1")["offset"], os.path.getsize(path))
         self.assertIn("SHOP_ENV", self.memory("shop"))
@@ -573,9 +579,9 @@ class TestUsageLimit(CatchUpBase):
     def test_the_catch_up_gives_nothing_up_for_it(self):
         self.left("old")
         self.limit()
-        for _ in range(learn.CATCH_UP_TRIES + 2):
+        for _ in range(catchup.CATCH_UP_TRIES + 2):
             self.catch_up()
-            os.remove(learn.limit_path())  # the reset
+            os.remove(learner.limit_path())  # the reset
         self.answer(None, {"target": "memory", "text": "Run the shop tests with SHOP_ENV=test"})
         self.catch_up()
         self.assertTrue(self.read("old"))
@@ -584,26 +590,26 @@ class TestUsageLimit(CatchUpBase):
         for text, kw in ((u"You've hit your weekly limit \u00b7 resets Dec 27, 9am", {"api_error": None}),
                          ("Claude usage limit reached", {"api_error": None})):
             self.limit(text, **kw)
-            with self.assertRaises(learn.LimitReached):
-                learn.run_model("hi")
+            with self.assertRaises(learner.LimitReached):
+                learner.run_model("hi")
         for text in (u"You're out of extra usage \u00b7 resets 3pm", u"5-hour limit reached \u2219 resets 3pm",
                      u"Weekly limit reached \u00b7 resets 3pm", "You've reached your Fable limit for this week"):
             self.limit(text, api_error=None)
-            with self.assertRaises(learn.LimitReached):
-                learn.run_model("hi")
+            with self.assertRaises(learner.LimitReached):
+                learner.run_model("hi")
         for text in ("API Error: Rate limit reached", "Context limit reached", "You've hit your rate limit"):
             self.limit(text, api_error=None, total_cost_usd=0.05)
             with self.assertRaises(RuntimeError) as e:
-                learn.run_model("hi", "paid")
-            self.assertNotIsInstance(e.exception, learn.LimitReached, text)
-        self.assertEqual(learn.cost_of_session("paid"), 0.15)
+                learner.run_model("hi", "paid")
+            self.assertNotIsInstance(e.exception, learner.LimitReached, text)
+        self.assertEqual(learnbase.cost_of_session("paid"), 0.15)
         self.say(result="x", envelope={"is_error": True, "api_error": "usage_limit_reached"})
-        with self.assertRaises(learn.LimitReached):
-            learn.run_model("hi")
+        with self.assertRaises(learner.LimitReached):
+            learner.run_model("hi")
         self.say(result="Not logged in", exit=1, envelope={"is_error": True})
         with self.assertRaises(RuntimeError) as e:
-            learn.run_model("hi")
-        self.assertNotIsInstance(e.exception, learn.LimitReached)
+            learner.run_model("hi")
+        self.assertNotIsInstance(e.exception, learner.LimitReached)
 
     def test_an_expired_login_gives_no_notice_a_wrong_model_does(self):
         self.left("s1")
@@ -615,21 +621,21 @@ class TestUsageLimit(CatchUpBase):
             self.bind(sid, identity="shop")
             self.assertEqual(self.cli("learned", "--session", sid, "--json"), 0, self.err)
             self.assertEqual("notice" in json.loads(self.out), told, text)
-            self.assertIn(text[:20], learn.last_failure()["error"])  # `learn status` says it all the same
+            self.assertIn(text[:20], learnbase.last_failure()["error"])  # `learn status` says it all the same
 
     def test_when_the_limit_ends(self):
         now = time.mktime((2026, 12, 23, 13, 3, 0, 0, 0, -1))
 
         def at(*when):
             return time.mktime(when + (0, 0, 0, -1))
-        hour = now + learn.LIMIT_AGAIN
+        hour = now + learner.LIMIT_AGAIN
         for text, want in (("resets 3pm (Asia/Seoul)", at(2026, 12, 23, 15, 0)), ("resets 3:30pm", at(2026, 12, 23, 15, 30)),
                            ("resets Dec 27, 9am", at(2026, 12, 27, 9, 0)), ("resets Dec 27 at 12am", at(2026, 12, 27, 0, 0)),
                            ("resets Jan 2, 9am", hour),  # farther than any limit
                            ("resets 1pm", hour),  # a moment ago, not tomorrow
                            ("resets 25pm", hour), ("resets Feb 31, 9am", hour), ("no time at all", hour)):
-            self.assertEqual(learn.limit_end(text, now), want, text)
-        self.assertEqual(learn.limit_end("resets Jan 2, 9am", at(2026, 12, 30, 9, 0)), at(2027, 1, 2, 9, 0))
+            self.assertEqual(learner.limit_end(text, now), want, text)
+        self.assertEqual(learner.limit_end("resets Jan 2, 9am", at(2026, 12, 30, 9, 0)), at(2027, 1, 2, 9, 0))
 
 
 if __name__ == "__main__":

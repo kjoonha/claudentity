@@ -5,6 +5,8 @@ from unittest import mock
 
 from test_team_sync import TwoHomes
 import team
+import teamgit
+import teamstate
 import wiki
 
 
@@ -49,7 +51,7 @@ class TestPushedBack(TwoHomes):
 
     def test_purged_after_a_stop(self):
         self.received_and_gone()
-        self.stop_after(team, "_write_wiki")
+        self.stop_after(teamstate, "write_wiki")
         self.assertIn("Purged fact", self.facts())
         self.push_files(dict((k, v) for k, v in self.LEFT.items() if v), keep=False)
         self.settles()
@@ -102,12 +104,12 @@ class TestPushedBack(TwoHomes):
         self.settles()
 
     def lost_answer(self):
-        real = team.Remote.push
+        real = teamgit.Remote.push
 
         def push(*a):
             real(*a)
-            raise team.TeamError("git took longer than 60 s")
-        with mock.patch.object(team.Remote, "push", push):
+            raise teamgit.TeamError("git took longer than 60 s")
+        with mock.patch.object(teamgit.Remote, "push", push):
             self.sync(error="60 s")
 
     def test_purged_after_a_push_whose_answer_was_lost(self):
@@ -138,7 +140,7 @@ class TestPushedBack(TwoHomes):
 
     def race(self, between, stop=False):
         """b syncs, and `between` runs before its push, which is so rejected; with `stop` the process ends right there."""
-        real, seen = team.Remote.push, []
+        real, seen = teamgit.Remote.push, []
 
         def push(*a):
             if not seen:
@@ -146,11 +148,11 @@ class TestPushedBack(TwoHomes):
                 between()
                 self.use("b")
                 if stop:
-                    with self.assertRaises(team.Rejected):
+                    with self.assertRaises(teamgit.Rejected):
                         real(*a)
                     raise Stop()
             return real(*a)
-        with mock.patch.object(team.Remote, "push", push):
+        with mock.patch.object(teamgit.Remote, "push", push):
             if not stop:
                 return self.sync("b", held=0)
             self.use("b")
@@ -210,7 +212,7 @@ class TestPushedBack(TwoHomes):
         self.teach("Fact one")
         self.sync()
         self.teach("Fact two")
-        with mock.patch.object(team.Remote, "push", side_effect=team.TeamError("no connection")):
+        with mock.patch.object(teamgit.Remote, "push", side_effect=teamgit.TeamError("no connection")):
             self.sync(error="no connection")
         self.push_files({"memory.md": b"- Fact one\n- Lee's fact\n"})
         self.sync(held=0, pushed=1)

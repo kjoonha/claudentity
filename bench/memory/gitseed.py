@@ -68,7 +68,7 @@ def cmd_gitseed(args, save):
     if seeded:
         prompt = JUDGE % ("\n".join("%d. %s" % (i + 1, f) for i, f in enumerate(facts)),
                           "\n".join("- " + s for s in seeded))
-        answer = P.learn.run_model(prompt)
+        answer = P.learner.run_model(prompt)
         ledger.settle(home)
         covered = sorted(set(int(n) for n in answer.get("covered") or [] if str(n).isdigit() and 0 < int(n) <= len(facts)))
     data = {"what": "gitseed", "facts": len(facts), "seeded_lines": len(seeded), "covered": len(covered),

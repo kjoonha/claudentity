@@ -13,9 +13,18 @@ import test_team
 from test_learn import LearnBase
 import basic
 import core
-import learn
+import curator
+import extractor
+import journals
+import learnbase
+import learnlog
+import lookup
 import prov
 import team
+import teamfacts
+import teamgate
+import teamgit
+import teamstate
 import wiki
 
 TEAM_ID = test_team.TEAM_ID
@@ -34,7 +43,7 @@ def key(line, rel="memory.md"):
 
 
 def gone(line, time, rel="memory.md"):
-    return {"tag": learn.key_tag(key(line, rel)), "text": line, "rel": rel, "time": time, "by": "Lee"}
+    return {"tag": prov.key_tag(key(line, rel)), "text": line, "rel": rel, "time": time, "by": "Lee"}
 
 
 def stamp(hour):
@@ -43,11 +52,11 @@ def stamp(hour):
 
 class TestMerge(unittest.TestCase):
     def test_both_sides_keep_what_they_added(self):
-        self.assertEqual(team.merge(f("a"), f("a", "mine"), f("a", "theirs"))[0]["memory"], ["a", "theirs", "mine"])
-        self.assertEqual(team.merge(f(), f("a", "b"), f("b", "c"))[0]["memory"], ["b", "c", "a"])
+        self.assertEqual(teamfacts.merge(f("a"), f("a", "mine"), f("a", "theirs"))[0]["memory"], ["a", "theirs", "mine"])
+        self.assertEqual(teamfacts.merge(f(), f("a", "b"), f("b", "c"))[0]["memory"], ["b", "c", "a"])
 
     def test_a_removal_on_either_side_holds(self):
-        self.assertEqual(team.merge(f("a", "b", "c"), f("b", "c"), f("a", "b"))[0]["memory"], ["b"])
+        self.assertEqual(teamfacts.merge(f("a", "b", "c"), f("b", "c"), f("a", "b"))[0]["memory"], ["b"])
 
     def test_two_rewordings_of_one_line_keep_the_later_said(self):
         def new(line, hour, **kw):
@@ -56,7 +65,7 @@ class TestMerge(unittest.TestCase):
                                    (new("port 2", 5), new("port 3", 4), ["port 2"]),
                                    (new("port 2", 5, said=stamp(1)), new("port 3", 4), ["port 3"]),  # said before learned
                                    (new("port 2", 4), new("port 3", 4), ["port 3"])):
-            got = team.merge(f("port 1"), mine, theirs)[0]
+            got = teamfacts.merge(f("port 1"), mine, theirs)[0]
             self.assertEqual(got["memory"], left)
             self.assertEqual(list(got["lines"]), [key(left[0])])
 
@@ -64,27 +73,27 @@ class TestMerge(unittest.TestCase):
         one, two = {"x.md": "when: x\n- one\n"}, {"x.md": "when: x\n- two\n"}
         for base, mine, theirs, left in ((one, two, one, two), (one, one, two, two), (one, {}, one, {}), (one, one, {}, {}),
                                          ({}, one, {}, one), ({}, {}, one, one), (one, two, two, two), (one, {}, {}, {})):
-            got = team.merge(f(pages=base), f(pages=mine), f(pages=theirs))
+            got = teamfacts.merge(f(pages=base), f(pages=mine), f(pages=theirs))
             self.assertEqual((got[0]["pages"], got[1]), (left, []))
 
     def test_a_page_changed_on_both_sides_keeps_both_when_the_lines_are_apart(self):
         page = "when: x\n- one\n- two\n- three\n- four\n"
-        got, lost = team.merge(f(pages={"x.md": page}), f(pages={"x.md": page.replace("one", "1")}),
-                               f(pages={"x.md": page.replace("four", "4")}))
+        got, lost = teamfacts.merge(f(pages={"x.md": page}), f(pages={"x.md": page.replace("one", "1")}),
+                                    f(pages={"x.md": page.replace("four", "4")}))
         self.assertEqual(got["pages"], {"x.md": "when: x\n- 1\n- two\n- three\n- 4\n"})
         self.assertEqual(lost, [])
 
     def test_a_page_conflict_keeps_theirs_and_returns_my_lines(self):
         def page(*lines):
             return f(pages={"x.md": "when: x\n" + "".join("- %s\n" % l for l in lines)})
-        got, lost = team.merge(page("one", "two"), page("mine", "two", "also mine"), page("theirs", "two"))
+        got, lost = teamfacts.merge(page("one", "two"), page("mine", "two", "also mine"), page("theirs", "two"))
         self.assertEqual(got["pages"], page("theirs", "two", "also mine")["pages"])  # only "one" was changed by both
         self.assertEqual(lost, [("x.md", ["- mine"])])
-        got, lost = team.merge(page("one"), page("one", "mine"), f())  # deleted there, changed here
+        got, lost = teamfacts.merge(page("one"), page("one", "mine"), f())  # deleted there, changed here
         self.assertEqual((got["pages"], lost), ({}, [("x.md", ["- mine"])]))
-        got, lost = team.merge(page("one"), f(), page("one", "theirs"))  # taken out here: what they added stays
+        got, lost = teamfacts.merge(page("one"), f(), page("one", "theirs"))  # taken out here: what they added stays
         self.assertEqual((got["pages"], lost), (page("theirs")["pages"], []))
-        got, lost = team.merge(page("one"), page("1"), page())  # taken out there, reworded here
+        got, lost = teamfacts.merge(page("one"), page("1"), page())  # taken out there, reworded here
         self.assertEqual((got["pages"], lost), ({}, [("x.md", ["- 1"])]))
 
     def test_lines_both_sides_added_at_one_place_are_all_kept(self):
@@ -97,15 +106,15 @@ class TestMerge(unittest.TestCase):
                 (page("one"), page("1"), page("one", "theirs"), page("1", "theirs")),  # ... or only I did
                 (page("one", "two"), page("one", "two", "mine"), page("one"), page("one", "mine")),  # they took one out
                 (f(), page("same", "mine"), page("same", "theirs"), page("same", "theirs", "mine"))):  # made on both sides
-            got, lost = team.merge(base, mine, theirs)
+            got, lost = teamfacts.merge(base, mine, theirs)
             self.assertEqual((got["pages"], lost), (left["pages"], []))
-            self.assertEqual(team.merge(theirs, got, got), (got, []))  # it settles
-            self.assertEqual(team.merge(theirs, theirs, got), (got, []))
+            self.assertEqual(teamfacts.merge(theirs, got, got), (got, []))  # it settles
+            self.assertEqual(teamfacts.merge(theirs, theirs, got), (got, []))
         marks = ("<<<<<<< mine", "=======", "||||||| base", ">>>>>>> theirs", "<" * 40)
-        got, lost = team.merge(page("one"), page("one", *marks), page("one", "theirs"))
+        got, lost = teamfacts.merge(page("one"), page("one", *marks), page("one", "theirs"))
         self.assertEqual((got["pages"], lost), (page("one", "theirs", *marks)["pages"], []))
         bare = "when: x\n" + "\n".join(marks) + "\n"
-        got, lost = team.merge(f(pages={"x.md": "when: x\n"}), f(pages={"x.md": bare}), page("theirs"))
+        got, lost = teamfacts.merge(f(pages={"x.md": "when: x\n"}), f(pages={"x.md": bare}), page("theirs"))
         self.assertEqual((got["pages"], lost), ({"x.md": "when: x\n- theirs\n" + "\n".join(marks) + "\n"}, []))
 
     def test_blank_lines_and_code_blocks_both_sides_added_stay_whole(self):
@@ -124,21 +133,21 @@ class TestMerge(unittest.TestCase):
                 (("- a",), make + ("- a",), ("- b",), make + ("- b",)),
                 (("- a",), ("- a", "- b", "", "```", "x", "```"), ("- a", "- b"), ("- a", "- b", "", "```", "x", "```")),
                 ((), make, test, test + make)):
-            got, lost = team.merge(page(*base), page(*mine), page(*theirs))
+            got, lost = teamfacts.merge(page(*base), page(*mine), page(*theirs))
             self.assertEqual((got["pages"], lost), (page(*left)["pages"], []))
-            self.assertEqual(team.merge(page(*theirs), got, got), (got, []))  # it settles
-            self.assertEqual(team.merge(page(*theirs), page(*theirs), got), (got, []))
+            self.assertEqual(teamfacts.merge(page(*theirs), got, got), (got, []))  # it settles
+            self.assertEqual(teamfacts.merge(page(*theirs), page(*theirs), got), (got, []))
         # a line they took out between my two additions does not come back
-        got, lost = team.merge(page("- a", "- gone"), page(*(("- a", "- b", "- gone") + make)), page("- c"))
+        got, lost = teamfacts.merge(page("- a", "- gone"), page(*(("- a", "- b", "- gone") + make)), page("- c"))
         self.assertEqual((got["pages"], lost), (page(*(("- c", "- b") + make))["pages"], []))
         # one block both changed is one line both changed: theirs stays, mine is left out whole
         mine, theirs = block[:2] + ("run", "```"), block[:2] + ("test", "```")
-        got, lost = team.merge(page(*block), page(*mine), page(*theirs))
+        got, lost = teamfacts.merge(page(*block), page(*mine), page(*theirs))
         self.assertEqual((got["pages"], lost), (page(*theirs)["pages"], [("x.md", list(mine))]))
 
     def merged(self, base, mine, theirs):
         """(the page's lines, my lines left out) of the merge of three pages given as lines."""
-        got, lost = team.merge(*[f(pages={"x.md": "\n".join(("when: x",) + rows) + "\n"}) for rows in (base, mine, theirs)])
+        got, lost = teamfacts.merge(*[f(pages={"x.md": "\n".join(("when: x",) + rows) + "\n"}) for rows in (base, mine, theirs)])
         return tuple(got["pages"].get("x.md", "").split("\n")[1:-1]), [l for _, rows in lost for l in rows]
 
     def test_a_line_one_side_took_out_never_comes_back(self):
@@ -150,7 +159,7 @@ class TestMerge(unittest.TestCase):
         self.assertEqual(self.merged(base, wrapped, gone), (gone, ["```", "make", "- P", "```"]))
         self.assertEqual(self.merged(base, gone, wrapped), (wrapped, []))
         # I took out the page, they went on with it
-        self.assertEqual(team.merge(f(pages={"x.md": "when: x\n- a\n- b\n"}), f(), f(pages={"x.md": "when: x\n- a\n- c\n"})),
+        self.assertEqual(teamfacts.merge(f(pages={"x.md": "when: x\n- a\n- b\n"}), f(), f(pages={"x.md": "when: x\n- a\n- c\n"})),
                          (f(pages={"x.md": "when: x\n- c\n"}), []))
 
     def test_a_code_block_is_kept_held_or_taken_out_whole(self):
@@ -162,8 +171,8 @@ class TestMerge(unittest.TestCase):
         self.assertEqual(self.merged(a + old, a + old + new, a), (a, list(new)))  # my old one is as it was
         self.assertEqual(self.merged(a + old, a + old + ("cd build",), a), (a, ["cd build"]))
         # they took out the whole page: what is new in mine is held, a block as a whole
-        self.assertEqual(team.merge(f(pages={"x.md": "when: x\n- a\n```\ncd build\nmake\n```\n"}),
-                                    f(pages={"x.md": "when: x\n- a\n```\ncd build\nrm -rf *\n```\n"}), f()),
+        self.assertEqual(teamfacts.merge(f(pages={"x.md": "when: x\n- a\n```\ncd build\nmake\n```\n"}),
+                                         f(pages={"x.md": "when: x\n- a\n```\ncd build\nrm -rf *\n```\n"}), f()),
                          (f(), [("x.md", list(new))]))
 
     def test_a_code_block_i_took_out_leaves_the_one_beside_it_whole(self):
@@ -185,9 +194,9 @@ class TestMerge(unittest.TestCase):
     def test_a_when_line_changed_on_both_sides(self):
         def page(when, *lines):
             return f(pages={"x.md": "when: %s\n" % when + "".join("- %s\n" % l for l in lines)})
-        got, lost = team.merge(page("x", "one"), page("mine", "one", "two"), page("theirs", "one"))
+        got, lost = teamfacts.merge(page("x", "one"), page("mine", "one", "two"), page("theirs", "one"))
         self.assertEqual((got["pages"], lost), (page("theirs", "one", "two")["pages"], [("x.md", ["when: mine"])]))
-        got, lost = team.merge(page("x", "one"), page("mine", "one"), page("x", "one", "two"))
+        got, lost = teamfacts.merge(page("x", "one"), page("mine", "one"), page("x", "one", "two"))
         self.assertEqual((got["pages"], lost), (page("mine", "one", "two")["pages"], []))
 
     def test_what_a_stopped_sync_was_writing_is_no_change_of_mine(self):
@@ -199,8 +208,8 @@ class TestMerge(unittest.TestCase):
         for here, level in ((f("a", "old", "mine", pages=page("p", "old", "mine")), base),
                             (f("a", "new", "mine", pages=page("p", "new", "mine"), forgotten=came["forgotten"]), came),
                             (f("a", "new", "mine", pages=page("p", "old")), dict(base, memory=["a", "new"]))):
-            self.assertEqual(team._level(base, here, came), level)
-        self.assertEqual(team._level(base, f("new"), came), f("a", "new", pages=base["pages"]))  # what I took out stays my change
+            self.assertEqual(teamfacts.level(base, here, came), level)
+        self.assertEqual(teamfacts.level(base, f("new"), came), f("a", "new", pages=base["pages"]))  # what I took out stays my change
 
     def test_the_time_for_large_files_from_others_grows_with_their_size_only(self):
         def spent(n):
@@ -210,24 +219,24 @@ class TestMerge(unittest.TestCase):
             # pages where the same lines stand again and again
             page = [l for i in range(n // 8) for l in ("- same", "", "- l%d" % i, "```", "make", "```", "- same", "- t%d" % (i % 9))]
             start = time.process_time()
-            team._merge_rows(page, page[3:] + ["- mine"], page[:-5:] + page[::-1])
-            got = team.merge(f(), mine, theirs)[0]
-            team._with_hidden(dict(got, memory=rows[1:]), theirs, {"memory.md": {0}})
-            team._level(f(), mine, theirs)
-            team._changes(f(*rows), f(*[r + " new" for r in rows], lines=new))
+            teamfacts._merge_rows(page, page[3:] + ["- mine"], page[:-5:] + page[::-1])
+            got = teamfacts.merge(f(), mine, theirs)[0]
+            teamgate.with_hidden(dict(got, memory=rows[1:]), theirs, {"memory.md": {0}})
+            teamfacts.level(f(), mine, theirs)
+            team.changes_between(f(*rows), f(*[r + " new" for r in rows], lines=new))
             return time.process_time() - start
         spent(100)
         self.assertLess(spent(16000), 9 * spent(4000))  # 4 times as much; 16 times when it grows with the square
 
     def test_hidden_lines_go_back_where_they_stood(self):
         for rows, left in (("abc", "axbyc"), ("ac", "axyc"), ("", "xy"), ("cab", "caxby"), ("axb", "axby"), ("abcn", "axbycn")):
-            self.assertEqual("".join(team._put_back(list(rows), list("axbyc"), {1, 3})), left)
+            self.assertEqual("".join(teamfacts.put_back(list(rows), list("axbyc"), {1, 3})), left)
 
     def test_a_forgotten_fact_stays_gone_until_it_is_said_again_later(self):
         for hour, memory, left in ((3, [], 1), (4, [], 1), (5, ["a"], 0)):
             said = f("a", lines={key("a"): {"said": stamp(hour), "learned": stamp(9)}})
             for mine, theirs in ((said, f(forgotten=[gone("a", stamp(4))])), (f(forgotten=[gone("a", stamp(4))]), said)):
-                got = team.merge(f(), mine, theirs)[0]
+                got = teamfacts.merge(f(), mine, theirs)[0]
                 self.assertEqual((got["memory"], len(got["forgotten"]), len(got["lines"])), (memory, left, len(memory)), hour)
 
     def test_a_forgotten_page_line_stays_gone_after_a_conflict(self):
@@ -235,32 +244,32 @@ class TestMerge(unittest.TestCase):
         base = f(pages={"x.md": "when: x\n- one\n- two\n"}, lines={key("one", rel): rec, key("two", rel): rec})
         mine = f(pages={"x.md": "when: x\n- two\n"}, forgotten=[gone("one", stamp(4), rel)])
         theirs = f(pages={"x.md": "when: x\n- one\n- 2\n"}, lines={key("one", rel): rec})
-        got, lost = team.merge(base, mine, theirs)
+        got, lost = teamfacts.merge(base, mine, theirs)
         self.assertEqual((got["pages"], lost, got["lines"]), ({"x.md": "when: x\n- 2\n"}, [], {}))
 
     def test_forgotten_entries_merge_by_tag(self):
         a, b, c = (gone(x, stamp(1)) for x in "abc")
-        got = team.merge(f(forgotten=[a, b]), f(forgotten=[b, c]), f(forgotten=[a, b]))[0]["forgotten"]
+        got = teamfacts.merge(f(forgotten=[a, b]), f(forgotten=[b, c]), f(forgotten=[a, b]))[0]["forgotten"]
         self.assertEqual(got, [b, c])  # a was taken off here
         again = dict(b, time=stamp(7))
         for mine, theirs in ((again, b), (b, again)):
-            self.assertEqual(team.merge(f(), f(forgotten=[mine]), f(forgotten=[theirs]))[0]["forgotten"], [again])
+            self.assertEqual(teamfacts.merge(f(), f(forgotten=[mine]), f(forgotten=[theirs]))[0]["forgotten"], [again])
 
     def test_records_follow_their_lines(self):
         one, two, k = {"learned": stamp(1)}, {"learned": stamp(2)}, key("a")
         for base, mine, theirs, left in (({}, one, two, one), (one, one, two, two), (one, two, one, two), ({}, None, two, two),
                                          (one, one, None, one)):
             sides = [f("a", lines={k: r} if r else {}) for r in (base, mine, theirs)]
-            self.assertEqual(team.merge(*sides)[0]["lines"], {k: left})
-        self.assertEqual(team.merge(f(), f("a", lines={key("b"): one}), f())[0]["lines"], {})
+            self.assertEqual(teamfacts.merge(*sides)[0]["lines"], {k: left})
+        self.assertEqual(teamfacts.merge(f(), f("a", lines={key("b"): one}), f())[0]["lines"], {})
 
     def test_merging_twice_changes_nothing(self):
         m = f("a", "b", pages={"x.md": "when: x\n- one\n"}, lines={key("a"): {"learned": stamp(1)}},
               forgotten=[gone("z", stamp(1))])
-        self.assertEqual(team.merge(m, m, m), (m, []))
+        self.assertEqual(teamfacts.merge(m, m, m), (m, []))
         other = f("b", "c", pages={"x.md": "when: x\n- one\n- two\n"}, forgotten=[gone("a", stamp(2))])
-        once = team.merge(m, other, m)[0]
-        self.assertEqual(team.merge(m, once, once)[0], once)
+        once = teamfacts.merge(m, other, m)[0]
+        self.assertEqual(teamfacts.merge(m, once, once)[0], once)
 
 
 class RandomPages(object):
@@ -322,7 +331,7 @@ def wrong_merge(base, mine, theirs):
 
     def blocks(page):
         return [u for u in page if len(u) > 1]
-    got, lost = team.merge(*[facts(p) for p in (base, mine, theirs)])
+    got, lost = teamfacts.merge(*[facts(p) for p in (base, mine, theirs)])
     out, mark = [], None
     for l in got["pages"].get("x.md", "when: x\n").rstrip("\n").split("\n")[1:]:
         if mark:
@@ -355,7 +364,7 @@ def wrong_merge(base, mine, theirs):
     if t - b - r:
         return "their %r is gone" % (t - b - r)
     their = facts(theirs)
-    if team.merge(their, got, their) != (got, []) or team.merge(their, got, got) != (got, []):
+    if teamfacts.merge(their, got, their) != (got, []) or teamfacts.merge(their, got, got) != (got, []):
         return "it does not settle"
 
 
@@ -428,21 +437,21 @@ class TwoHomes(test_team.GitBase, LearnBase):
         def write():
             for l in lines:
                 if page:
-                    learn.put_page(folder, page, l)
+                    curator.put_page(folder, page, l)
                 else:
                     wiki.memory_add(folder, "memory", l, "learn", dup_ok=True)
         with core.locked():
-            learn.tracked(folder, info, write)
+            curator.tracked(folder, info, write)
 
     def reword(self, page, old, new):
         with core.locked():
-            learn.tracked(self.wiki, {"source": "extract", "session": "s-local", "learned": stamp(2)},
-                          lambda: wiki.patch(self.wiki, page, old, new, "learn", dup_ok=True))
+            curator.tracked(self.wiki, {"source": "extract", "session": "s-local", "learned": stamp(2)},
+                            lambda: wiki.patch(self.wiki, page, old, new, "learn", dup_ok=True))
 
     def drop(self, *lines):
         with core.locked():
             for l in lines:
-                learn.remove_item(self.wiki, {"target": "memory", "remove": l})
+                curator.remove_item(self.wiki, {"target": "memory", "remove": l})
 
     def facts(self, who=None):
         if who:
@@ -487,7 +496,7 @@ class TwoHomes(test_team.GitBase, LearnBase):
 class TestSync(TwoHomes):
     def test_what_a_learned_b_knows(self):
         self.sync("b")
-        self.bind(identity="shop", seen=learn.learned_size())
+        self.bind(identity="shop", seen=learnlog.learned_size())
         self.use("a")
         self.teach("Start the database before the tests", said=stamp(1))
         self.teach("when: before a release\n- Tag the commit", page="release.md")
@@ -519,7 +528,7 @@ class TestSync(TwoHomes):
         self.teach("Lee's fact")
         self.use("a")
         self.teach("Kim's fact")
-        real, seen = team.Remote.push, []
+        real, seen = teamgit.Remote.push, []
 
         def push(remote, commit, branch):
             if not seen:
@@ -527,7 +536,7 @@ class TestSync(TwoHomes):
                 self.sync("b", pushed=1)
                 self.use("a")
             return real(remote, commit, branch)
-        with mock.patch.object(team.Remote, "push", push):
+        with mock.patch.object(teamgit.Remote, "push", push):
             self.sync("a", pushed=1, pulled=1)
         self.assertEqual(self.facts(), ["Lee's fact", "Kim's fact"])
         self.sync("b", pulled=1, pushed=0)
@@ -535,7 +544,7 @@ class TestSync(TwoHomes):
 
     def test_others_who_push_every_time(self):
         self.teach("Kim's fact")
-        with mock.patch.object(team.Remote, "push", side_effect=team.Rejected("first")) as push:
+        with mock.patch.object(teamgit.Remote, "push", side_effect=teamgit.Rejected("first")) as push:
             self.sync(error="next sync")
         self.assertEqual(push.call_count, 3)
         self.sync(pushed=1)
@@ -545,27 +554,27 @@ class TestSync(TwoHomes):
         self.teach(fact, "Other fact")
         self.sync("a")
         self.sync("b")
-        tag = learn.fact_tag("memory.md", fact)
+        tag = prov.fact_tag("memory.md", fact)
         lines = ["Pinged it [f:%s]" % tag, fact, "Fixed the importer"]
         with core.locked():
-            for ident in (self.id("shop"), learn.SHARED, None):
-                learn.write_journal(ident, {"session": "s9", "journal": lines})
+            for ident in (self.id("shop"), learnbase.SHARED, None):
+                journals.write_journal(ident, {"session": "s9", "journal": lines})
         self.use("a")
         self.assertEqual(self.cli("forget", "quartz", "--identity", "shop"), 0, self.err)
         self.sync("a", pushed=1)
         self.sync("b", pulled=1)
         self.assertEqual(self.facts(), ["Other fact"])
-        text = [core.wiki.read_text(p) for p in learn.journal_files(self.id("shop"))]
+        text = [core.wiki.read_text(p) for p in journals.journal_files(self.id("shop"))]
         mine = [t for t in text if "Pinged" not in t]
         self.assertEqual((len(text), len(mine)), (3, 1))  # this identity's own journal only
         self.assertIn(fact, mine[0])  # by the tag only
         self.assertIn("Fixed the importer", mine[0])
-        self.assertEqual([(e["text"], e["rel"], e["by"]) for e in learn.forgotten(learn.team_owner(self.id("shop")))],
+        self.assertEqual([(e["text"], e["rel"], e["by"]) for e in learnlog.forgotten(learnbase.team_owner(self.id("shop")))],
                          [(fact, "memory.md", "Kim")])
-        self.assertEqual(learn.forgotten(self.id("shop")), [])
-        self.assertIn("- %s [f:%s]" % (fact, tag), learn.build_prompt({"identity": self.id("shop")}, "user: hi"))
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])
+        self.assertIn("- %s [f:%s]" % (fact, tag), extractor.build_prompt({"identity": self.id("shop")}, "user: hi"))
         self.assertEqual(self.learned()[-1]["text"], "removed: " + fact)
-        self.assertEqual(learn.newest_learned(9)[self.id("shop")], ["Other fact"])
+        self.assertEqual(learnlog.newest_learned(9)[self.id("shop")], ["Other fact"])
 
     def test_the_same_line_learned_by_both_settles(self):
         self.teach("Same fact", learned=stamp(1))
@@ -639,7 +648,7 @@ class TestSync(TwoHomes):
         self.teach("Fact 1")
         self.sync()
         self.teach("Fact 2")
-        fetch, push, n = team.Remote.fetch, team.Remote.push, [2]
+        fetch, push, n = teamgit.Remote.fetch, teamgit.Remote.push, [2]
 
         def during(real):
             def call(*a):
@@ -647,7 +656,7 @@ class TestSync(TwoHomes):
                 self.teach("Fact %d" % n[0])  # takes the records lock: no network call holds it
                 return real(*a)
             return call
-        with mock.patch.object(team.Remote, "fetch", during(fetch)), mock.patch.object(team.Remote, "push", during(push)):
+        with mock.patch.object(teamgit.Remote, "fetch", during(fetch)), mock.patch.object(teamgit.Remote, "push", during(push)):
             self.sync(pushed=2)
         self.assertEqual(self.facts(), ["Fact 1", "Fact 2", "Fact 3", "Fact 4"])
         self.sync(pushed=1)
@@ -673,13 +682,13 @@ class TestSync(TwoHomes):
 
     def test_a_sync_never_raises(self):
         self.teach("Quartz fact")
-        with mock.patch.object(team, "merge", side_effect=ValueError("Quartz fact")):
+        with mock.patch.object(teamfacts, "merge", side_effect=ValueError("Quartz fact")):
             got = self.sync(error="ValueError")
         self.assertNotIn("Quartz", got["error"])
-        with core.locked("team-" + self.id("shop")), mock.patch.object(team, "LOCK_WAIT", 0):
+        with core.locked("team-" + self.id("shop")), mock.patch.object(teamstate, "LOCK_WAIT", 0):
             self.sync(error="lock")
-        with mock.patch.object(team, "RECORDS_WAIT", 0), \
-                mock.patch.object(team.Remote, "fetch", lambda remote: core.try_lock("records")):
+        with mock.patch.object(teamstate, "RECORDS_WAIT", 0), \
+                mock.patch.object(teamgit.Remote, "fetch", lambda remote: core.try_lock("records")):
             self.sync(error="lock")
         core.unlock("records")
         self.sync(pushed=1)
@@ -688,36 +697,36 @@ class TestSync(TwoHomes):
 class TestTeamForget(test_team.LinkedBase):
     def setUp(self):
         test_team.LinkedBase.setUp(self)
-        self.owner = learn.team_owner(self.id("shop"))
-        patch = mock.patch.object(team, "user_name", lambda cwd: "Kim")
+        self.owner = learnbase.team_owner(self.id("shop"))
+        patch = mock.patch.object(teamgit, "user_name", lambda cwd: "Kim")
         patch.start()
         self.addCleanup(patch.stop)
 
     def test_forget_of_a_team_line(self):
-        tag = learn.fact_tag("memory.md", self.DB)
-        learn.write_journal(self.id("shop"), {"session": "s9", "journal": ["Ran it [f:%s]" % tag, "Other"]})
+        tag = prov.fact_tag("memory.md", self.DB)
+        journals.write_journal(self.id("shop"), {"session": "s9", "journal": ["Ran it [f:%s]" % tag, "Other"]})
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
         got = json.loads(self.out)
         self.assertEqual((got["removed"], got["journal_removed"], got["team"]), (self.DB, 1, True))
         self.assertEqual((wiki.memory_entries(self.team), prov.lines(self.team)), ([], {}))
-        entry = learn.forgotten(self.owner)[0]
+        entry = learnlog.forgotten(self.owner)[0]
         self.assertEqual(dict(entry, time=None), {"tag": tag, "text": self.DB, "rel": "memory.md", "by": "Kim", "time": None})
-        self.assertEqual(learn.forgotten(self.id("shop")), [])
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])
         self.assertIn("My db port is 5433", self.memory("shop"))
         self.assertEqual(self.cli("forget", "Tag the commit", "--identity", "shop"), 0, self.err)
         self.assertEqual(wiki.pages(self.team), [])
-        self.assertEqual(learn.forgotten(self.owner)[1]["rel"], "pages/release.md")
+        self.assertEqual(learnlog.forgotten(self.owner)[1]["rel"], "pages/release.md")
 
     def test_a_teams_forgetting_hides_lines_of_its_own_identity_only(self):
         self.add_identity("other", "another project")
-        tag, mine = learn.fact_tag("memory.md", "Fact"), learn.fact_tag("memory.md", "My own")
-        names = dict(core.identities(), shared=learn.SHARED, unbound=None)
+        tag, mine = prov.fact_tag("memory.md", "Fact"), prov.fact_tag("memory.md", "My own")
+        names = dict(core.identities(), shared=learnbase.SHARED, unbound=None)
         for name, ident in names.items():
-            learn.write_journal(ident, {"session": "s9", "journal": ["%s used it [f:%s]" % (name, tag), "%s kept it" % name,
-                                                                     "%s dropped it [f:%s]" % (name, mine)]})
-        learn.set_forgotten([(self.owner, {"text": "Fact", "tag": tag, "rel": "memory.md"}, True),
-                             (learn.SHARED, {"text": "My own", "tag": mine}, True)])
-        text = "\n".join(d.text for d in learn.recall_docs(list(core.identities()), unbound=True))
+            journals.write_journal(ident, {"session": "s9", "journal": ["%s used it [f:%s]" % (name, tag), "%s kept it" % name,
+                                                                        "%s dropped it [f:%s]" % (name, mine)]})
+        learnlog.set_forgotten([(self.owner, {"text": "Fact", "tag": tag, "rel": "memory.md"}, True),
+                                (learnbase.SHARED, {"text": "My own", "tag": mine}, True)])
+        text = "\n".join(d.text for d in lookup.recall_docs(list(core.identities()), unbound=True))
         self.assertEqual([n for n in names if "%s used it" % n not in text], ["shop"])
         self.assertEqual([n for n in names if "%s kept it" % n not in text], [])
         self.assertEqual([n for n in names if "%s dropped it" % n in text], [])  # this machine's own list: every journal
@@ -729,26 +738,26 @@ class TestTeamForget(test_team.LinkedBase):
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
         self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
         self.assertEqual((wiki.memory_entries(self.team), wiki.load_meta(self.team)["lines"]), ([self.DB], record))
-        self.assertEqual(learn.forgotten(self.owner), [])
+        self.assertEqual(learnlog.forgotten(self.owner), [])
         self.assertNotIn("Older note", self.memory("shop"))  # never the older change in its place
 
     def test_a_forget_that_fails_leaves_nothing_half_done(self):
         def files():
             return [wiki.read_text(os.path.join(self.team, r)) for r in ("memory.md", ".meta.json")]
         before, log = files(), self.learned()
-        with mock.patch.object(learn, "remove_item", side_effect=wiki.WikiError("refused")):
+        with mock.patch.object(curator, "remove_item", side_effect=wiki.WikiError("refused")):
             self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 1)
-        self.assertEqual((learn.forgotten(self.owner), files(), self.learned()), ([], before, log))
+        self.assertEqual((learnlog.forgotten(self.owner), files(), self.learned()), ([], before, log))
 
     def test_what_i_shared_today(self):
         now, ident = wiki.stamp(), self.id("shop")
         core.write_json_atomic(os.path.join(core.team_dir(ident), "base.json"),
                                {"commit": "0" * 40, "facts": f("a", "b", "theirs", pages={"x.md": "when: x\n- step\n"})})
-        os.makedirs(learn.learn_dir(), exist_ok=True)
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
         rows = [{"text": "a", "wiki": "team", "session": "s1"}, {"text": "held", "wiki": "team", "session": "s1"},
                 {"text": "step", "wiki": "team", "session": "s1", "key": key("step", "pages/x.md")},
                 {"text": "mine", "session": "s1"}, {"text": "theirs", "wiki": "team", "session": None, "by": "Lee"}]
-        with io.open(learn.learned_path(), "w", encoding="utf-8") as h:
+        with io.open(learnlog.learned_path(), "w", encoding="utf-8") as h:
             for r in rows:
                 h.write(json.dumps(dict({"key": key(r["text"])}, time=now, identity=ident, target="memory", **r)) + "\n")
         self.cli("learned", "--json", "--identity", "shop")

@@ -5,10 +5,11 @@ import string
 import time
 import unittest
 
-import learn
+import transcripts
 import prov
 import share
-import team
+import teamfacts
+import teamgate
 import wiki
 
 ENV = {"home": "C:/Users/kim", "user": "kim", "host": "KIM-PC"}
@@ -70,7 +71,7 @@ PW = "Tr0ub4dor&3"
 class TestReviewRound1(unittest.TestCase):
     def secret(self, text):
         self.assertTrue(wiki.secret_problem(text), text)
-        self.assertNotIn("Tr0ub4dor", learn.unshared(text), text)
+        self.assertNotIn("Tr0ub4dor", transcripts.unshared(text), text)
 
     def test_url_credentials_after_diff_marks(self):
         for lead in ["-", "+", "...", "(", "=", "> "]:
@@ -82,8 +83,8 @@ class TestReviewRound1(unittest.TestCase):
                   '{\\"DB_PASSWORD\\": \\"' + PW + '\\"}', '{"DB_PASSWORD": "' + PW + '"}']:
             got = wiki.secret_problem(t)
             self.assertTrue(got, t)
-            self.assertNotIn(HEX, learn.unshared(t))
-            self.assertNotIn("Tr0ub4dor", learn.unshared(t))
+            self.assertNotIn(HEX, transcripts.unshared(t))
+            self.assertNotIn("Tr0ub4dor", transcripts.unshared(t))
 
     def test_lower_and_mixed_case_names(self):
         for t in ["db_password=" + PW, "Db_Password: " + PW, "stripe_token=" + HEX, "dbPassword=" + PW,
@@ -104,14 +105,14 @@ class TestReviewRound1(unittest.TestCase):
     def test_a_quoted_value_goes_whole(self):
         for t in ['DB_PASSWORD="Tr0ub4dor;x y,z"', "DB_PASSWORD='Tr0ub4dor;x y,z'", 'DB_PASSWORD="my Tr0ub4dor long phrase here"',
                   "DB_PASSWORD='my Tr0ub4dor long phrase here'", 'password="Tr0ub4dor with spaces"']:
-            out = learn.unshared(t)
+            out = transcripts.unshared(t)
             self.assertNotIn("Tr0ub4dor", out, t)
             for piece in ["x y", "long", "phrase", "spaces", "z"]:
                 if piece in t:
                     self.assertNotIn(piece, out.replace("[secret]", ""), t)
 
     def test_an_unclosed_quote_stops_at_the_line_end(self):
-        out = learn.unshared("DB_PASSWORD='" + "Tr0ub4dor and more\nnext line stays, and so does this one")
+        out = transcripts.unshared("DB_PASSWORD='" + "Tr0ub4dor and more\nnext line stays, and so does this one")
         self.assertIn("next line stays", out)
         self.assertNotIn("Tr0ub4dor", out)
 
@@ -140,7 +141,7 @@ class TestReviewRound1(unittest.TestCase):
             chunk = chunk[:60000]
             started = time.time()
             wiki.secret_problem(chunk)
-            learn.unshared(chunk)
+            transcripts.unshared(chunk)
             share.check(chunk, ENV)
             self.assertLess(time.time() - started, 10, chunk[:14])
 
@@ -148,7 +149,7 @@ class TestReviewRound1(unittest.TestCase):
 class TestWidenedForms(unittest.TestCase):
     def test_the_extractor_never_sees_the_value(self):
         text = u"토큰은" + "ghp_" + "a1B2" * 9 + " and DB_PASSWORD=" + "Tr0ub4dor&3 ok"
-        out = learn.unshared(text)
+        out = transcripts.unshared(text)
         self.assertNotIn("a1B2", out)
         self.assertNotIn("Tr0ub4dor", out)
 
@@ -380,9 +381,9 @@ class TestServiceTokens(unittest.TestCase):
 
     def test_the_extractor_sees_nothing_of_them(self):
         for kind, line, value in [(k, "Deploys use " + v, v) for k, v in sorted(TOKENS.items())] + WRITTEN:
-            self.assertNotIn(value[-8:], learn.unshared(line), kind)
+            self.assertNotIn(value[-8:], transcripts.unshared(line), kind)
         for kind, rows in BLOCKS.items():
-            self.assertEqual(learn.unshared("\n".join(["a"] + rows + ["b"])), "a\n[secret]\nb", kind)
+            self.assertEqual(transcripts.unshared("\n".join(["a"] + rows + ["b"])), "a\n[secret]\nb", kind)
 
     def test_the_names_of_their_prefixes_are_ordinary_words(self):
         for t in ["the sbp_handler_registry module", "gsk_client = Groq()", "r8_cache_dir = '/tmp/r8'", "tskey-auth ones expire in 90 days",
@@ -408,7 +409,7 @@ class TestServiceTokens(unittest.TestCase):
                   "http -a user:pass example.com", "http -a $USER:$PASS example.com", '{"cmd": "curl -u \\"$USER:$PASS\\" x"}', '"mysql -p\\"$DB_PASSWORD\\""',
                   "redis://:$PW@cache/0"]:
             self.assertIsNone(wiki.secret_problem(t), t)
-            self.assertEqual(learn.unshared(t), t)
+            self.assertEqual(transcripts.unshared(t), t)
         for t in ["curl -u $CI_USER:$CI_PASS https://ci.example.com", "curl --user deploy:${PASS} https://ci.example.com",
                   "curl -sSfu \"$USER:$PASS\" https://ci.example.com", "curl -o out:file.txt https://example.com/x",
                   "curl https://example.com/up:load -u deploy", "the image is pinned: sha256:" + sha * 2,
@@ -423,19 +424,19 @@ class TestServiceTokens(unittest.TestCase):
     def test_a_command_is_one_over_its_lines(self):
         text = "\n".join(CALL)
         self.assertTrue(wiki.secret_problem(text))
-        self.assertEqual(learn.unshared(text), text.replace(CALL[1].split(":")[1], "[secret]"))
+        self.assertEqual(transcripts.unshared(text), text.replace(CALL[1].split(":")[1], "[secret]"))
         pw = CALL[1].split(":")[1]
         for t in ["curl \\\r\n -u deploy:%s x", "curl -d '{\n \"a\": 1;\n}' -u 'deploy:%s' x", "curl 'x?a=1&b=2' -sSfu deploy:%s",
                   "curl -u a:$A --proxy-user b:%s x", "curl -U b:%s x", "curl -u $CI_USER:%s x", "mysql -uroot -p'%s'",
                   "mariadb-dump \\\n  -p%s shop", "http --auth=kim:%s x", "`curl -u a:%s x`", "redis-cli --pass %s",
                   '{"cmd": "curl -u \\"deploy:%s\\" x"}', '{"cmd": "mysql -uroot -p\\"%s\\" shop"}', '"redis-cli -a \\"%s\\" ping"']:
             self.assertTrue(wiki.secret_problem(t % pw), t)
-            self.assertEqual(learn.unshared(t % pw), t % "[secret]")
+            self.assertEqual(transcripts.unshared(t % pw), t % "[secret]")
 
     def test_a_registrys_login_is_one_that_decodes(self):
         login = base64.b64encode(b"deploy:" + made("login", 9).encode()).decode()
         self.assertTrue(wiki.secret_problem('{"auth": "%s"}' % login))
-        self.assertEqual(learn.unshared('{"auth": "%s"}' % login), '{"auth": "[secret]"}')
+        self.assertEqual(transcripts.unshared('{"auth": "%s"}' % login), '{"auth": "[secret]"}')
 
     def test_they_are_linear(self):
         for chunk in ["curl '" * 10000, "curl;`" * 10000, "mysql -p" * 8000, "curl \\\n" * 8000, "curl " + "\"'" * 30000,
@@ -446,7 +447,7 @@ class TestServiceTokens(unittest.TestCase):
             chunk = chunk[:20000]
             started = time.time()
             wiki.secret_problem(chunk)
-            learn.unshared(chunk)
+            transcripts.unshared(chunk)
             self.assertLess(time.time() - started, 5, chunk[:14])
 
 
@@ -499,7 +500,7 @@ class TestLoginsInCommands(unittest.TestCase):
         t = "curl -u deploy:%s" % self.PW.split("&")[0][:2]  # two characters: too short for the exact forms
         self.assertEqual(share.check(t, ENV)[0], "word")
         self.assertIsNone(wiki.secret_problem(t))
-        self.assertEqual(learn.unshared(t), t)
+        self.assertEqual(transcripts.unshared(t), t)
 
     def test_the_lines_of_a_command(self):
         text = "a\ncurl x \\\n  -v \\\n  -u \\\n  deploy:%s\nb\nmysql -p%s" % (self.PW, self.PW)
@@ -526,7 +527,7 @@ class TestLoginsInCommands(unittest.TestCase):
                   "curl -u deploy:'%s' x", "curl https://ci.example.com/x?a=1&b=2 -u 'deploy:%s'", "curl.exe -u 'deploy:%s' x", "mysql.exe -p'%s'",
                   '{"cmd": "mysql -p\'%s\' shop"}']:
             self.assertTrue(wiki.secret_problem(t % pw), t)
-            self.assertEqual(learn.unshared(t % pw), t % "[secret]")
+            self.assertEqual(transcripts.unshared(t % pw), t % "[secret]")
         for t in [u"curl -u 사용자:비밀번호 x", "curl -u user:your_password_here x", "curl -u user:my-password x",
                   '{"a": "curl -s localhost", "b": "docker run -u node:node app"}', "curl -s localhost & docker run -u node:node app"]:
             self.assertIsNone(wiki.secret_problem(t), t)
@@ -535,7 +536,7 @@ class TestLoginsInCommands(unittest.TestCase):
         for t in ["docker run --name mysql -p3306 mysql:8", "docker run -d --name=mysql -e X=y -p3306 mysql:8", "docker run --name \"mysql\" -p3306 mysql:8",
                   "Run the mysql tests with `pytest -pno:cacheprovider`", u"mysql 테스트는 pytest -pno:cacheprovider 로 돌린다"]:
             self.assertIsNone(wiki.secret_problem(t), t)
-            self.assertEqual(learn.unshared(t), t)
+            self.assertEqual(transcripts.unshared(t), t)
         for t in ["docker run --name mysql mysql:8; mysql -uroot -p%s", "docker exec --name mysql mysql -p%s", "mysql -p%s", "mysql -p3306%s"]:
             self.assertTrue(wiki.secret_problem(t % self.PW.split("&")[0]), t)
         self.assertTrue(wiki.secret_problem("mysql -uroot -p123456"))
@@ -562,21 +563,21 @@ class TestRecords(unittest.TestCase):
         good = {"source": "extract", "evidence": "user", "learned": "2026-12-01T00:00:00Z", "said": "2026-12-01T00:00:00Z",
                 "was": "memory.md#" + "a1" * 6, "by": "Kim", "repo": {"slug": "example.com/acme/shop", "commit": "a1" * 20},
                 "files": [{"path": "a.py", "sha1": "b2" * 20, "symbols": ["f_x"]}]}
-        self.assertEqual(team._screen_record(good, ENV), good)
+        self.assertEqual(teamgate._screen_record(good, ENV), good)
         bad = dict(dict.fromkeys(("source", "evidence", "learned", "said", "was"), "hunter2"), by="Kim",
                    repo={"slug": "example.com/acme/shop", "commit": "hunter2"}, files=[{"path": "a.py", "sha1": "hunter2"}])
-        self.assertEqual(team._screen_record(bad, ENV), {
+        self.assertEqual(teamgate._screen_record(bad, ENV), {
             "by": "Kim", "repo": {"slug": "example.com/acme/shop"}, "files": [{"path": "a.py", "symbols": []}]})
 
     def test_a_hash_is_a_whole_one(self):
         half = "a1" * 16  # as long as many services' keys
-        got = team._screen_record({"repo": {"commit": half}, "files": [{"path": "a.py", "sha1": half, "symbols": []}]}, ENV)
+        got = teamgate._screen_record({"repo": {"commit": half}, "files": [{"path": "a.py", "sha1": half, "symbols": []}]}, ENV)
         self.assertEqual(got, {"repo": {}, "files": [{"path": "a.py", "symbols": []}]})
 
     def test_a_key_in_a_name_has_no_word_beside_it(self):
         name = "key" + "-" + made("name", 32, HEX_DIGITS)
-        got = team._screen_record({"repo": {"name": name, "branch": "fix/" + name, "slug": "example.com/acme/" + name},
-                                   "files": [{"path": name + ".txt", "symbols": []}, {"path": "a.py", "symbols": [name]}]}, ENV)
+        got = teamgate._screen_record({"repo": {"name": name, "branch": "fix/" + name, "slug": "example.com/acme/" + name},
+                                       "files": [{"path": name + ".txt", "symbols": []}, {"path": "a.py", "symbols": [name]}]}, ENV)
         self.assertEqual(got, {"repo": {}, "files": [{"path": "a.py", "symbols": []}]})
 
     def test_a_field_over_its_cap_is_dropped_not_cut(self):
@@ -585,10 +586,10 @@ class TestRecords(unittest.TestCase):
             self.assertEqual(len(branch) > 80, True)
             rec = prov.team_record({"source": "extract", "repo": {"name": branch, "branch": branch, "commit": "a1" * 20}}, "Kim" * 40,
                                    "example.com/" + "a" * 160 + "/" + token)
-            got = team._clean_record(rec, "x")
+            got = teamfacts.clean_record(rec, "x")
             self.assertEqual(got, {"source": "extract", "by": ("Kim" * 40)[:80], "repo": {"commit": "a1" * 20}})
         e = {"tag": "a1b2c3d4", "text": "a " * 985 + token, "rel": "memory.md", "time": "2026-12-01T00:00:00Z", "by": "Kim"}
-        self.assertEqual(team._forgotten([e]), [dict(e, text=None)])
+        self.assertEqual(teamfacts._forgotten([e]), [dict(e, text=None)])
         got = prov.imported({"repo": {"branch": "b" * 60 + "-" + token}, "files": [{"path": "a" * 180 + "/" + token}],
                              "commands": ["x" * 180 + " " + token]})
         self.assertEqual(got, {"repo": {}})

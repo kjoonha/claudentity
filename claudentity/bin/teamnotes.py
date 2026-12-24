@@ -5,21 +5,25 @@ import shutil
 import time
 
 import core
-import learn
+import curator
 import prov
 import share
 import team
+import teamfacts
+import teamgate
+import teamgit
+import teamstate
 import wiki
 
 
 def tag_of(rel, line):
     """The tag a person names a line of file `rel` by, or (line `x.md` of `pages/x.md`) a page's name."""
-    return learn.fact_tag(rel, line)
+    return prov.fact_tag(rel, line)
 
 
 def facts_of(folder):
     """The facts in the wiki `folder`, without a list of forgotten ones."""
-    return dict(team.load(folder), forgotten=[])
+    return dict(teamfacts.load(folder), forgotten=[])
 
 
 def entry(rel, line, why=None, env=None):
@@ -37,11 +41,11 @@ def entry(rel, line, why=None, env=None):
 
 def listed(facts, env):
     """An `entry` for each page's name and each line of `facts`, which no team has yet, with `why` when the check holds it."""
-    _, held, names = team._screen(dict(facts, lines={}), team._empty(), team._empty(), set(), env)
+    _, held, names = teamgate.screen(dict(facts, lines={}), teamfacts.empty(), teamfacts.empty(), set(), env)
     why = dict(((rel, l), w) for rel, l, w in held)
     why.update(((rel, rel[6:]), w) for rel, w in names)
     out = {}
-    for rel, rows in team._rows(facts).items():
+    for rel, rows in teamfacts.rows_of(facts).items():
         for l in ([rel[6:]] if rel != "memory.md" else []) + rows:
             if l.strip():
                 out.setdefault((rel, tag_of(rel, l)), entry(rel, l, why.get((rel, l)), env))
@@ -57,9 +61,9 @@ def pick(own, tags, there, env, vague=False):
     has to go with them and is not named). `there`: the team's facts. A page that is new there needs its name and its
     `when:` line; one that is a secret, or (`vague`) not named, is replaced by words that only repeat the name."""
     out, also = {}, []
-    for rel, rows in team._rows(own).items():
+    for rel, rows in teamfacts.rows_of(own).items():
         kept, after = [], False
-        for piece in team._pieces(rel, rows):
+        for piece in teamfacts.pieces_of(rel, rows):
             some = [l for l in piece if l.strip()]
             named = [l for l in some if tag_of(rel, l) in tags]
             if not some:
@@ -79,7 +83,7 @@ def pick(own, tags, there, env, vague=False):
             if first and tag_of(rel, first) not in tags and not vague and not (found and found[0] == "secret"):
                 also.append((rel, first, "the page's `when:` line"))
             if not first or tag_of(rel, first) not in tags or found and found[0] == "secret":
-                first = team._when(rel[6:])
+                first = wiki.default_when(rel[6:])
             kept = [first] + kept
         out[rel] = kept
     return out, also
@@ -93,15 +97,15 @@ def add(facts, rel, rows, records):
         new = [l for l in dict.fromkeys(rows) if l[2:] not in have]
         facts["memory"] = facts["memory"] + [l[2:] for l in new]
     else:
-        here = team._rows(facts).get(rel, [])
-        blocks, have = set(team._pieces(rel, here)), set(prov.norm(l) for l in here if l.strip())
-        new = [l for p in team._pieces(rel, rows) for l in p if not (
+        here = teamfacts.rows_of(facts).get(rel, [])
+        blocks, have = set(teamfacts.pieces_of(rel, here)), set(prov.norm(l) for l in here if l.strip())
+        new = [l for p in teamfacts.pieces_of(rel, rows) for l in p if not (
             p in blocks and p[0].strip() if len(p) > 1 else prov.norm(p[0]) in have or here and is_when(p[0]))]
         text = "\n".join(here + new).rstrip("\n") + "\n"
         if [l for l in new if l.strip()] and len(text) > wiki.PAGE_CHARS:
             raise wiki.WikiError("the team's page %s would be %d characters, over its cap of %d: nothing was moved"
                                  % (rel[6:], len(text), wiki.PAGE_CHARS))
-        team._set_page(facts, rel[6:], text.rstrip("\n").split("\n"))
+        teamfacts.set_page(facts, rel[6:], text.rstrip("\n").split("\n"))
     for l in rows:
         k = prov.key(rel, l)
         if prov.eligible(rel, l) and not facts["lines"].get(k):
@@ -112,15 +116,15 @@ def add(facts, rel, rows, records):
 
 def refused(facts, there, approved, env):
     """[(file, line or page name, why)] of what the gate of a sync would hold of `facts`."""
-    _, held, names = team._screen(dict(facts, lines={}, forgotten=[]), there, there, approved, env)
+    _, held, names = teamgate.screen(dict(facts, lines={}, forgotten=[]), there, there, approved, env)
     return held + [(rel, rel[6:], why) for rel, why in names]
 
 
 def approve(ident, tags):
     """Note that the user let the lines and names `tags` pass. For a caller that holds the records lock."""
-    have = team._approved(ident)
+    have = teamstate.approved_tags(ident)
     if set(tags) - have:
-        core.write_json_atomic(team._state(ident, "approved.json"), sorted(have | set(tags)))
+        core.write_json_atomic(teamstate.state_path(ident, "approved.json"), sorted(have | set(tags)))
 
 
 def take_out(own, rows):
@@ -131,22 +135,22 @@ def take_out(own, rows):
 
     def go():
         for rel, lines in sorted(rows.items()):
-            gone = set(clean(p) for p in team._pieces(rel, lines) if p[0].strip() and not (rel != "memory.md" and is_when(p[0])))
+            gone = set(clean(p) for p in teamfacts.pieces_of(rel, lines) if p[0].strip() and not (rel != "memory.md" and is_when(p[0])))
             if rel == "memory.md":
                 old = wiki._lines(own, "memory")
                 new = [l for l in old if not (l.startswith("- ") and clean((l,)) in gone)]
                 if new != old:
-                    wiki._save_memory(own, "memory", old, new, "team", "moved to the team: %d" % (len(old) - len(new)), None)
+                    wiki._save_memory(own, "memory", old, new, "team", "moved to the team: %d" % (len(old) - len(new)))
                 continue
             text = wiki.read_text(wiki.page_path(own, rel[6:]))
             if text is None:
                 continue
-            left = [l for p in team._pieces(rel, text.rstrip("\n").split("\n")) for l in p if clean(p) not in gone]
+            left = [l for p in teamfacts.pieces_of(rel, text.rstrip("\n").split("\n")) for l in p if clean(p) not in gone]
             if not any(l.strip() and not is_when(l) for l in left):
                 wiki.archive(own, rel[6:], "moved to the team", "team")
             elif "\n".join(left) != text.rstrip("\n"):
                 wiki.saved(own, rel[6:], "\n".join(left).rstrip("\n") + "\n", "team", "lines moved to the team", None)
-    learn.tracked(own, None, go)
+    curator.tracked(own, None, go)
 
 
 # ---------------------------------------------------------------- a new team
@@ -154,43 +158,43 @@ def take_out(own, rows):
 def first_facts(own, rows, approved, author, env):
     """(the team's first facts: `rows` of the facts `own` as teammates get them, {repository slug: checkout}, what the gate
     refuses of them)."""
-    facts, roots = team._empty(), {}
+    facts, roots = teamfacts.empty(), {}
     for rel, lines in rows.items():
         add(facts, rel, lines, own["lines"])
         if rel != "memory.md":  # its first line may be one that only repeats the approved name
-            approved = approved | (set([tag_of(rel, lines[0])]) if lines[0] == team._when(rel[6:]) else set())
-    facts, held, names = team._screen(team._outgoing(facts, team._empty(), author, roots), team._empty(), team._empty(),
-                                      approved, env)
-    roots = dict((s, root) for s, root in roots.items() if team._slug_passes(s))
+            approved = approved | (set([tag_of(rel, lines[0])]) if lines[0] == wiki.default_when(rel[6:]) else set())
+    facts, held, names = teamgate.screen(teamstate.outgoing(facts, teamfacts.empty(), author, roots), teamfacts.empty(), teamfacts.empty(),
+                                          approved, env)
+    roots = dict((s, root) for s, root in roots.items() if teamgate.slug_passes(s))
     return facts, roots, held + [(rel, rel[6:], why) for rel, why in names]
 
 
 def push_first(remote, facts, note):
     """Make the facts branch hold `facts`, and return its commit. `note(commit)` is called before a push: a later run tells
     by it that the branch is this user's."""
-    files, now = team._blobs(facts), remote.facts_commit()
+    files, now = teamgate.blobs(facts), remote.facts_commit()
     for rel, data in files.items():
-        if len(data) > team.MAX_FILE:
-            raise team.TeamError("%s would be over %d bytes for the team: nothing was sent" % (rel, team.MAX_FILE))
+        if len(data) > teamfacts.MAX_FILE:
+            raise teamgit.TeamError("%s would be over %d bytes for the team: nothing was sent" % (rel, teamfacts.MAX_FILE))
     if now:  # of a run that stopped
         there = remote.listing(now)
         if sorted(there) == sorted(files) and remote.contents([there[r][0] for r in sorted(there)]) == [files[r] for r in sorted(files)]:
             return now
-    sent = remote.commit(files, now, False, team.MESSAGE)
+    sent = remote.commit(files, now, False, teamstate.MESSAGE)
     note(sent)
-    remote.push(sent, team.BRANCH)
+    remote.push(sent, teamgit.BRANCH)
     return sent
 
 
 def settle(name, ident, link, commit, facts, roots, approved):
     """Write this machine's copy of the new team's facts, level with `commit`, and link the identity last: stopped before
     that it is as it was. For a caller that holds the records lock."""
-    folder = team._state(ident, "wiki")
-    team._write_wiki(folder, facts)
+    folder = teamstate.state_path(ident, "wiki")
+    teamstate.write_wiki(folder, facts)
     if roots:
         core.write_json_atomic(os.path.join(folder, prov.ROOTS_FILE), roots)
     approve(ident, approved)
-    team._write_base(ident, commit, facts)
+    teamstate.write_base(ident, commit, facts)
     core.write_json_atomic(os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), link)
 
 
@@ -204,40 +208,40 @@ class Refused(Exception):
         self.rows, self.secret = rows, any(why == "secret" for _, _, why in rows)
 
 
-def into_team(name, ident, rows, records, tags, env):
+def into_team(ident, rows, records, tags, env):
     """Write the lines `rows` ({file: lines}) into the team's wiki here, the user having named `tags`; the next sync sends
     them. Refused, with nothing written, when its gate would hold one. For a caller that holds the records lock."""
-    folder = team._state(ident, "wiki")
-    base = (team._read_base(ident) or {}).get("facts") or team._empty()
-    facts = team.load(folder, base)
+    folder = teamstate.state_path(ident, "wiki")
+    base = (teamstate.read_base(ident) or {}).get("facts") or teamfacts.empty()
+    facts = teamfacts.load(folder, base)
     ours = set((rel, prov.norm(l)) for rel, lines in rows.items() for l in lines) | set((rel, rel[6:]) for rel in rows)
-    tags = set(tags) | set(tag_of(rel, ls[0]) for rel, ls in rows.items() if rel != "memory.md" and ls[0] == team._when(rel[6:]))
+    tags = set(tags) | set(tag_of(rel, ls[0]) for rel, ls in rows.items() if rel != "memory.md" and ls[0] == wiki.default_when(rel[6:]))
     for rel, lines in rows.items():
         add(facts, rel, lines, records)
-    bad = [(rel, l, why) for rel, l, why in refused(facts, base, team._approved(ident) | tags, env)
+    bad = [(rel, l, why) for rel, l, why in refused(facts, base, teamstate.approved_tags(ident) | tags, env)
            if (rel, prov.norm(l)) in ours or (rel, l) in ours]
     if bad:
         raise Refused(bad)
     approve(ident, tags)
-    team._write_wiki(folder, facts)
+    teamstate.write_wiki(folder, facts)
 
 
 def unsent(ident):
     """({file: lines} of the team's wiki here that were never sent, as far as is known, how many lines were taken out here
     and not there)."""
-    folder = team._state(ident, "wiki")
+    folder = teamstate.state_path(ident, "wiki")
     if not os.path.isdir(folder):
         return {}, 0
-    base = team._read_base(ident) or {"facts": team._empty()}
-    now = team.load(folder, base["facts"])
+    base = teamstate.read_base(ident) or {"facts": teamfacts.empty()}
+    now = teamfacts.load(folder, base["facts"])
     came = base.get("incoming")
-    old = team._level(base["facts"], now, came["facts"]) if came else base["facts"]
-    was, out = team._rows(old), {}
-    for rel, rows in team._rows(now).items():
-        new = team._lines(team._beyond(team._pieces(rel, rows), team._pieces(rel, was.get(rel, []))))
+    old = teamfacts.level(base["facts"], now, came["facts"]) if came else base["facts"]
+    was, out = teamfacts.rows_of(old), {}
+    for rel, rows in teamfacts.rows_of(now).items():
+        new = teamfacts.lines_of(team.beyond(teamfacts.pieces_of(rel, rows), teamfacts.pieces_of(rel, was.get(rel, []))))
         if new:
             out[rel] = new
-    return out, len(team._changes(old, now)[1])
+    return out, len(team.changes_between(old, now)[1])
 
 
 def to_own(name, rows, facts):
@@ -246,7 +250,7 @@ def to_own(name, rows, facts):
     own = core.identity_wiki_path(name)
     for rel, lines in sorted(rows.items()):
         page = facts["pages"].get(rel[6:], "").split("\n")[0]
-        team._to_own(own, rel, lines, page if is_when(page) and len(page) <= wiki.WHEN_CHARS else None, facts["lines"])
+        teamstate.to_own(own, rel, lines, page if is_when(page) and len(page) <= wiki.WHEN_CHARS else None, facts["lines"])
     have = set(prov.norm(l) for text in prov.texts(own).values() for l in text.splitlines())
     return [(rel, l) for rel, lines in rows.items() for l in lines if l.strip() and prov.norm(l) not in have
             and not (rel != "memory.md" and is_when(l))]
@@ -255,8 +259,8 @@ def to_own(name, rows, facts):
 def team_record(ident, key, link):
     """The record that the team's history here has of a forgotten line, by its key, or None. Runs git."""
     try:
-        return team.Remote(team._state(ident, "repo"), link["url"], None).record_of(key)
-    except team.TeamError:
+        return teamgit.Remote(teamstate.state_path(ident, "repo"), link["url"], None).record_of(key)
+    except teamgit.TeamError:
         return None
 
 

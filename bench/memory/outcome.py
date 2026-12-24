@@ -779,7 +779,7 @@ def context(P, task, home, warm, seeded=False, big=False, show_all=False):
     with claudentity.locked():
         ids = claudentity.identities()
         name = task.identity if seeded and task.identity in ids else \
-            P.learn.create_identity(ids, {"name": task.identity, "about": task.about})
+            P.curator.create_identity(ids, {"name": task.identity, "about": task.about})
     if not name:
         raise RuntimeError("could not hire the identity for %s" % task.id)
     folder = claudentity.identity_wiki_path(name)
@@ -908,7 +908,7 @@ def run_arm(P, task, arm, root, model, ledger, max_turns, dry=False, rep=0):
     if room < 0.05:
         row["error"] = "budget"
         return row
-    lean = P.learn.learner_settings()
+    lean = P.learner.learner_settings()
     cmd = session_command(P, model, max_turns, min(RUN_CAP_USD, room), ctx, lean)
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     started = time.time()

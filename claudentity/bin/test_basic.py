@@ -63,9 +63,10 @@ class TestBasic(Base):
         self.assertEqual((rec["identity"], rec["offset"]), ("backend", 42))
 
     def learned_log(self):
-        import learn
-        os.makedirs(learn.learn_dir())
-        return io.open(learn.learned_path(), "a", encoding="utf-8")
+        import learnbase
+        import learnlog
+        os.makedirs(learnbase.learn_dir())
+        return io.open(learnlog.learned_path(), "a", encoding="utf-8")
 
     def test_rename_moves_the_wiki_and_bound_sessions_keep_the_identity(self):
         self.add_identity("backend", "the API")

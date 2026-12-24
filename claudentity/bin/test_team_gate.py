@@ -6,9 +6,13 @@ from unittest import mock
 
 from test_team_sync import GITHUB, PEM, TEAM_ID, TwoHomes, key, stamp
 import core
-import learn
+import curator
+import extractor
+import learnbase
+import learnlog
 import prov
 import team
+import teamgit
 import wiki
 
 
@@ -36,7 +40,7 @@ class TestSyncGate(TwoHomes):
         os.makedirs(os.path.join(self.wiki, "pages"))
         wiki._write(os.path.join(self.wiki, "memory.md"), "- The key is %s\n- Fine\n" % GITHUB)
         wiki._write(wiki.page_path(self.wiki, "keys.md"), "when: signing\n- Sign it\n" + "\n".join(PEM) + "\n- Then ship\n")
-        self.approve(learn.fact_tag("memory.md", "The key is " + GITHUB))
+        self.approve(prov.fact_tag("memory.md", "The key is " + GITHUB))
         self.sync(held=5)
         self.assertEqual(self.facts(), ["Fine"])
         self.assertEqual(self.page("keys.md"), "when: signing\n- Sign it\n- Then ship\n")
@@ -48,7 +52,7 @@ class TestSyncGate(TwoHomes):
     def test_a_secret_split_over_lines(self):
         os.makedirs(os.path.join(self.wiki, "pages"))
         wiki._write(wiki.page_path(self.wiki, "x.md"), "when: x\n- one\nclient_secret:\nhunter2hunter\n")
-        self.approve(learn.fact_tag("pages/x.md", "client_secret:"))
+        self.approve(prov.fact_tag("pages/x.md", "client_secret:"))
         self.sync()
         self.assertNotIn("hunter2", self.everything())
 
@@ -57,8 +61,8 @@ class TestSyncGate(TwoHomes):
         self.teach(line)
         step = "Ask the owners for a new webhook every month"
         self.teach("when: ship\n- " + step, page="deploy-token.md")
-        self.approve(learn.fact_tag("memory.md", line), learn.fact_tag("pages/deploy-token.md", step),
-                     learn.fact_tag("pages/deploy-token.md", "deploy-token.md"))  # the page's name has a tag of its own
+        self.approve(prov.fact_tag("memory.md", line), prov.fact_tag("pages/deploy-token.md", step),
+                     prov.fact_tag("pages/deploy-token.md", "deploy-token.md"))  # the page's name has a tag of its own
         self.sync(held=0, pushed=2)
         self.assertIn(line, self.there())
         self.assertIn(step, self.there("pages/deploy-token.md"))
@@ -68,7 +72,7 @@ class TestSyncGate(TwoHomes):
         other = "Rotate the webhook address"
         self.teach(when + "\n- " + step, page="release.md")
         self.teach("when: ship\n- " + other, page="deploy-token.md")
-        self.approve(learn.fact_tag("pages/release.md", step), learn.fact_tag("pages/deploy-token.md", other))
+        self.approve(prov.fact_tag("pages/release.md", step), prov.fact_tag("pages/deploy-token.md", other))
         self.sync(held=4, pushed=1)
         self.assertEqual(self.there("pages/release.md"), "when: notes on release\n- " + step)
         self.assertEqual(self.page("release.md"), "when: notes on release\n- %s\n" % step)
@@ -119,7 +123,7 @@ class TestSyncGate(TwoHomes):
         self.teach("Deploys run on box-a")
         self.sync()
         with core.locked():
-            learn.tracked(self.wiki, {"session": "s", "learned": stamp(2)}, lambda: wiki.memory_patch(
+            curator.tracked(self.wiki, {"session": "s", "learned": stamp(2)}, lambda: wiki.memory_patch(
                 self.wiki, "memory", "box-a", "Deploys need the login of box-b", "learn"))
         self.sync(held=1, pushed=0)
         self.assertEqual(self.facts(), ["Deploys run on box-a"])
@@ -153,13 +157,13 @@ class TestSyncGate(TwoHomes):
     def test_a_forgotten_text_that_fails_goes_as_its_tag(self):
         line = "The staging PIN is 4821"
         self.teach("Fine")
-        learn.set_forgotten([(learn.team_owner(self.id("shop")), {
-            "text": line, "tag": learn.fact_tag("memory.md", line), "rel": "memory.md", "by": "Kim"}, True)])
+        learnlog.set_forgotten([(learnbase.team_owner(self.id("shop")), {
+            "text": line, "tag": prov.fact_tag("memory.md", line), "rel": "memory.md", "by": "Kim"}, True)])
         self.sync()
         self.assertEqual([(e["tag"], e["text"], e["by"]) for e in json.loads(self.there("forgotten.json"))],
-                         [(learn.fact_tag("memory.md", line), None, "Kim")])
+                         [(prov.fact_tag("memory.md", line), None, "Kim")])
         self.assertNotIn("4821", self.everything())
-        learn.build_prompt({"identity": self.id("shop")}, "user: hi")  # an entry without a text breaks no prompt
+        extractor.build_prompt({"identity": self.id("shop")}, "user: hi")  # an entry without a text breaks no prompt
 
 
 class TestSyncDefaultBranch(TwoHomes):
@@ -194,14 +198,14 @@ class TestSyncDefaultBranch(TwoHomes):
         self.assertEqual((core.team_link("shop")["team"], core.team_link("shop")["url"]), (TEAM_ID, self.url))
         basic.bind_session("s-person", self.id("shop"))
         basic.person_context("s-person")
-        self.assertIn("public", learn.take_notice("s-person"))
+        self.assertIn("public", learnbase.take_notice("s-person"))
         basic.person_context("s-person")
-        self.assertEqual(learn.take_notice("s-person"), "")
+        self.assertEqual(learnbase.take_notice("s-person"), "")
         self.push_main({".claudentity/team.json": self.pointer(public=False)})
         self.sync()
         self.assertFalse(core.team_link("shop")["auto"])  # never turned on by itself
         basic.person_context("s-person")
-        self.assertEqual(learn.take_notice("s-person"), "")
+        self.assertEqual(learnbase.take_notice("s-person"), "")
 
     def test_no_claudentity_folder_there_yet(self):
         self.push_main({".claudentity/rules.md": None})
@@ -265,7 +269,7 @@ class TestIdle(TwoHomes):
         self.assertEqual(self.gits(), ["config", "ls-remote"])
 
     def test_nothing_new_is_ever_skipped(self):
-        owner = learn.team_owner(self.id("shop"))
+        owner = learnbase.team_owner(self.id("shop"))
         self.teach("Fact one")
         self.teach("when: x\n- one", page="x.md")
         self.busy()
@@ -273,7 +277,7 @@ class TestIdle(TwoHomes):
         self.busy(pushed=1)
         self.teach("- two", page="x.md")
         self.busy(pushed=1)
-        learn.set_forgotten([(owner, {"text": "Gone", "tag": "0" * 8, "rel": "memory.md"}, True)])
+        learnlog.set_forgotten([(owner, {"text": "Gone", "tag": "0" * 8, "rel": "memory.md"}, True)])
         self.busy()
         self.assertIn("Gone", self.there("forgotten.json"))
         self.push_files({"memory.md": b"- Fact one\n- Fact two\n- Lee's fact\n"})
@@ -288,7 +292,7 @@ class TestIdle(TwoHomes):
     def test_after_an_error_or_an_unfinished_sync_it_does_all(self):
         self.teach("Fact one")
         self.busy()
-        with mock.patch.object(team.Remote, "fetch", side_effect=team.TeamError("no connection")):
+        with mock.patch.object(teamgit.Remote, "fetch", side_effect=teamgit.TeamError("no connection")):
             self.teach("Fact two")
             self.sync(error="no connection")
         self.drop("Fact two")  # the files are as they were, the last sync was not

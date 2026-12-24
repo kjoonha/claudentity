@@ -14,7 +14,17 @@ from testutil import Base, HERE
 import basic
 import core
 import files
-import learn
+import bundles
+import curator
+import extractor
+import journals
+import learnbase
+import learner
+import learnlog
+import lookup
+import transcripts
+import undolog
+import prov
 
 
 def line(kind, content, **extra):
@@ -25,7 +35,7 @@ class LearnBase(Base):
     def setUp(self):
         Base.setUp(self)
         # the tests' transcripts are a few lines: no size floor, one growth step (TestCosts tests them)
-        patch = mock.patch.dict(learn.LEARN_DEFAULTS, {"min_chars": 0, "first_kb": 0})
+        patch = mock.patch.dict(learnbase.LEARN_DEFAULTS, {"min_chars": 0, "first_kb": 0})
         patch.start()
         self.addCleanup(patch.stop)
         # no test starts a detached process: `spawned` gets what would sync
@@ -33,7 +43,7 @@ class LearnBase(Base):
         patch = mock.patch.object(basic, "spawn_sync", lambda name, cwd, now=False: self.spawned.append((name, cwd, now)))
         patch.start()
         self.addCleanup(patch.stop)
-        patch = mock.patch.multiple(learn, CLAUDE_WAIT=0, CLAUDE_POLL=0.01, create=True)  # a claude that is not there: no wait
+        patch = mock.patch.multiple(learner, CLAUDE_WAIT=0, CLAUDE_POLL=0.01)  # a claude that is not there: no wait
         patch.start()
         self.addCleanup(patch.stop)
         os.environ.pop("CLAUDENTITY_LEARNER", None)
@@ -104,7 +114,7 @@ class TestJournalCut(LearnBase):
         self.append(line("user", "hi"))
         self.bind(identity="shop")
         self.assertEqual(self.extract(), 0, self.err)
-        self.assertNotIn(token[:10], "".join(core.read_text(p) for p in learn.journal_files(self.id("shop"))))
+        self.assertNotIn(token[:10], "".join(core.read_text(p) for p in journals.journal_files(self.id("shop"))))
 
 
 class TestExtract(LearnBase):
@@ -131,7 +141,7 @@ class TestExtract(LearnBase):
         def model(prompt, session=None):
             prompts.append((session, prompt))
             if session == "s1":
-                t = threading.Thread(target=lambda: second.append(learn.extract_locked("s2")))
+                t = threading.Thread(target=lambda: second.append(extractor.extract_locked("s2")))
                 t.start()
                 t.join(0.5)
                 self.assertTrue(t.is_alive())  # s2 waits for s1's turn, its model not yet called
@@ -141,8 +151,8 @@ class TestExtract(LearnBase):
                         "journal": []}
             return {"identity": None, "items": [], "journal": []}
 
-        with mock.patch.object(learn, "run_model", model):
-            self.assertEqual(learn.extract_locked("s1"), 0)
+        with mock.patch.object(learner, "run_model", model):
+            self.assertEqual(extractor.extract_locked("s1"), 0)
             second[0].join(10)
         self.assertEqual([s for s, _ in prompts], ["s1", "s2"])
         self.assertIn("SHOP_ENV=test pytest -q", prompts[1][1])  # s2's extractor saw s1's line
@@ -152,12 +162,12 @@ class TestExtract(LearnBase):
         self.add_identity("shop", "the shop code")
         self.story()
         self.bind("s1", identity="shop")
-        self.assertTrue(core.try_lock(learn.identity_lock_name(self.id("shop"))))
+        self.assertTrue(core.try_lock(extractor.identity_lock_name(self.id("shop"))))
         try:
-            with mock.patch.object(learn, "run_model", side_effect=AssertionError("no model call")):
-                self.assertNotEqual(learn.extract_locked("s1", identity_wait=0.2), 0)
+            with mock.patch.object(learner, "run_model", side_effect=AssertionError("no model call")):
+                self.assertNotEqual(extractor.extract_locked("s1", identity_wait=0.2), 0)
         finally:
-            core.unlock(learn.identity_lock_name(self.id("shop")))
+            core.unlock(extractor.identity_lock_name(self.id("shop")))
         self.assertEqual(self.offset("s1"), 0)
 
     def test_extract_applies_what_the_model_found_and_moves_the_offset(self):
@@ -284,9 +294,9 @@ class TestExtract(LearnBase):
         self.assertNotIn("DEPLOY-LINE-UNOPENED", stdin)
 
     def small_budget(self):  # over EXTRACT_WIKI_CHARS: no page whole, only opened pages and neighbour lines
-        old = learn.EXTRACT_WIKI_CHARS
-        learn.EXTRACT_WIKI_CHARS = 0
-        self.addCleanup(setattr, learn, "EXTRACT_WIKI_CHARS", old)
+        old = extractor.EXTRACT_WIKI_CHARS
+        extractor.EXTRACT_WIKI_CHARS = 0
+        self.addCleanup(setattr, extractor, "EXTRACT_WIKI_CHARS", old)
 
     def test_the_prompt_passes_every_page_whole_under_the_budget(self):
         self.add_identity("backend", "the API")
@@ -322,9 +332,9 @@ class TestExtract(LearnBase):
 
     def test_neighbours_are_capped(self):
         self.small_budget()
-        old = learn.NEIGHBOUR_LINES
-        learn.NEIGHBOUR_LINES = 2
-        self.addCleanup(setattr, learn, "NEIGHBOUR_LINES", old)
+        old = extractor.NEIGHBOUR_LINES
+        extractor.NEIGHBOUR_LINES = 2
+        self.addCleanup(setattr, extractor, "NEIGHBOUR_LINES", old)
         self.add_identity("backend", "the API")
         self.write_page(core.identity_wiki_path("backend"), "t.md", u"when: tests\n" + u"".join(
             u"- pytest rule number %d about running the shop tests\n" % i for i in range(6)))
@@ -353,8 +363,8 @@ class TestExtract(LearnBase):
         self.page_session(("Read", {"file_path": os.path.join(w, "pages", "big.md")}),
                           ("Read", {"file_path": os.path.join(w, "pages", "other.md")}))
         with io.open(self.transcript, encoding="utf-8") as f:
-            text = "\n".join(learn.condense(f.read().splitlines()))
-        out = learn.opened_pages("backend", text, cap=100)
+            text = "\n".join(transcripts.condense(f.read().splitlines()))
+        out = extractor.opened_pages("backend", text, cap=100)
         self.assertIn("### big.md", out)
         self.assertIn("(cut at 100 characters)", out)
         self.assertNotIn("OTHER-LINE", out)
@@ -365,7 +375,7 @@ class TestExtract(LearnBase):
         self.write_page(core.identity_wiki_path("backend"), "tests.md", u"when: before the tests\n- OWN-LINE\n")
         for cmd, shown in (("claudentity wiki read tests.md", True), ("claudentity wiki read tests.md --wiki backend", True),
                            ("claudentity wiki read tests.md --wiki shared", False), ("claudentity wiki read tests.md --wiki design", False)):
-            out = learn.opened_pages("backend", "tool: Bash " + cmd)
+            out = extractor.opened_pages("backend", "tool: Bash " + cmd)
             self.assertEqual("OWN-LINE" in out, shown, cmd)
 
     def test_a_held_lock_leaves_quietly(self):
@@ -391,7 +401,7 @@ class TestExtract(LearnBase):
         prompt = self.calls()[0]["stdin"]
         self.assertIn("the-newest-words", prompt)
         self.assertNotIn("old-0000", prompt)
-        self.assertLess(len(prompt), learn.CAP_CHARS + 20000)
+        self.assertLess(len(prompt), transcripts.CAP_CHARS + 20000)
         self.assertEqual(self.offset(), os.path.getsize(self.transcript))
 
     def test_the_second_extraction_reads_only_what_is_new(self):
@@ -443,7 +453,7 @@ class TestExtract(LearnBase):
             lines.append(line("assistant", [{"type": "tool_use", "id": tid, "name": "Bash", "input": {"command": cmd}}]))
             lines.append(line("user", [{"type": "tool_result", "tool_use_id": tid, "is_error": True,
                                         "content": "1 failed" if tid == "t4" else "removed: Use uv for venvs"}]))
-        text = "\n".join(learn.condense(lines))
+        text = "\n".join(transcripts.condense(lines))
         self.assertNotIn("claudentity", text)
         self.assertNotIn("removed: Use uv", text)
         self.assertIn("tool: Bash pytest -q -> error: 1 failed", text)
@@ -451,8 +461,8 @@ class TestExtract(LearnBase):
 
     def test_only_the_claudentity_parts_of_a_compound_command_are_left_out(self):
         def condensed(cmd):
-            return "\n".join(learn.condense([line("assistant", [{"type": "tool_use", "id": "t1", "name": "Bash",
-                                                                 "input": {"command": cmd}}])]))
+            return "\n".join(transcripts.condense([line("assistant", [{"type": "tool_use", "id": "t1", "name": "Bash",
+                                                                       "input": {"command": cmd}}])]))
         self.assertEqual(condensed('pytest -q && sh "/p/bin/claudentity" recall x'), "tool: Bash pytest -q")
         self.assertEqual(condensed("cd /p/bin && ./claudentity forget 'Use uv'"), "tool: Bash cd /p/bin")
         self.assertEqual(condensed('claudentity forget "Use uv"; make test'), "tool: Bash make test")
@@ -608,7 +618,7 @@ class TestCurator(LearnBase):
         self.assertEqual(len(rows), 2)  # the log keeps both
         self.assertEqual(rows[1]["replaces"], [rows[0]["key"]])
         new = "Tests run with SHOP_ENV=test pytest -q in api/"
-        self.assertEqual(learn.newest_learned(3)[self.id("backend")], [new])
+        self.assertEqual(learnlog.newest_learned(3)[self.id("backend")], [new])
         self.assertEqual(self.cli("learned", "--identity", "backend", "--json"), 0, self.err)
         out = json.loads(self.out)
         self.assertEqual(([r["text"] for r in out["lines"]], out["today"]), ([new], 1))
@@ -737,18 +747,18 @@ class TestCurator(LearnBase):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
         self.queue_up("s1", None, {"target": "memory", "text": "First: make one"})
-        real = learn.apply_files
+        real = curator.apply_files
         calls = []
 
         def late(skipped):
             real(skipped)
             if not calls:  # another extraction queues a file while this curator still holds the lock
                 self.assertFalse(core.try_lock("learn-apply"))
-                os.makedirs(learn.queue_dir(), exist_ok=True)
-                with io.open(os.path.join(learn.queue_dir(), "99990101T000000-s1.json"), "w", encoding="utf-8") as f:
+                os.makedirs(learnbase.queue_dir(), exist_ok=True)
+                with io.open(os.path.join(learnbase.queue_dir(), "99990101T000000-s1.json"), "w", encoding="utf-8") as f:
                     json.dump({"session": "s1", "identity": None, "items": [{"target": "memory", "text": "Second: make two"}]}, f)
             calls.append(1)
-        with mock.patch.object(learn, "apply_files", late):
+        with mock.patch.object(curator, "apply_files", late):
             self.apply()
         self.assertIn("make two", self.memory("backend"))
         self.assertEqual(self.queue(), [])
@@ -760,7 +770,7 @@ class TestCurator(LearnBase):
         hung.timed_out = True
         with mock.patch.object(core, "run_timed", return_value=hung):
             with self.assertRaises(RuntimeError) as got:
-                learn.run_model("hi")
+                learner.run_model("hi")
         self.assertIn("took more than 300 s", str(got.exception))
         self.assertIn("model sonnet", str(got.exception))
         self.assertIn("it printed: Waiting for login...", str(got.exception))
@@ -768,14 +778,14 @@ class TestCurator(LearnBase):
         silent.timed_out = True
         with mock.patch.object(core, "run_timed", return_value=silent):
             with self.assertRaises(RuntimeError) as got:
-                learn.run_model("hi")
+                learner.run_model("hi")
         self.assertIn("printing nothing", str(got.exception))
         # claude's own exit 124 is a failure of its own, not claudentity's time limit
         own = subprocess.CompletedProcess([], core.TIMED_OUT, b"", b"bad flag\n")
         own.timed_out = False
         with mock.patch.object(core, "run_timed", return_value=own):
             with self.assertRaises(Exception) as got:
-                learn.run_model("hi")
+                learner.run_model("hi")
         self.assertNotIn("took more than", str(got.exception))
 
     def test_the_learner_has_no_session_env_and_no_hooks(self):
@@ -783,7 +793,7 @@ class TestCurator(LearnBase):
         with mock.patch.dict(os.environ, {"CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "cli",
                                           "CLAUDE_CODE_PLUGIN_DIRS": "/p", "ANTHROPIC_API_KEY": "k"}):
             with mock.patch.object(core, "run_timed", wraps=core.run_timed) as rt:
-                learn.run_model("hi")
+                learner.run_model("hi")
         env = rt.call_args[1]["env"]
         for k in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_PLUGIN_DIRS"):
             self.assertNotIn(k, env)
@@ -800,7 +810,7 @@ class TestCurator(LearnBase):
             "awsCredentialExport": "/bin/aws-creds.sh", "forceLoginMethod": "console",
             "hooks": {"Stop": []}, "enabledPlugins": {"x@y": True}, "statusLine": {"type": "command"}}))
         with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": folder}):
-            with io.open(learn.learner_settings(), encoding="utf-8") as f:
+            with io.open(learner.learner_settings(), encoding="utf-8") as f:
                 got = json.load(f)
         self.assertEqual(sorted(got), ["apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "claudeMdExcludes", "env", "forceLoginMethod"])
         self.assertEqual((got["apiKeyHelper"], got["env"]["HTTPS_PROXY"]), ("/bin/key.sh", "http://p"))
@@ -811,33 +821,33 @@ class TestCurator(LearnBase):
                  stdout=json.dumps({"type": "result", "is_error": True, "api_error": "no_credential",
                                     "result": "Not logged in · Please run /login"}))
         with self.assertRaises(RuntimeError) as got:
-            learn.run_model("hi")
+            learner.run_model("hi")
         self.assertIn("Not logged in", str(got.exception))
         self.assertNotIn("unrecognized_model", str(got.exception))
         # with no answer on stdout, stderr is still what it says
         self.say(exit=2, stderr="bad flag --x\n", stdout="")
         with self.assertRaises(RuntimeError) as got:
-            learn.run_model("hi")
+            learner.run_model("hi")
         self.assertIn("bad flag", str(got.exception))
 
     def test_the_learner_reads_no_instruction_file(self):
         # a CLAUDE.md or rule of the user or of a folder above learn/ came with every extraction (its home is in ~)
-        with io.open(learn.learner_settings(), encoding="utf-8") as f:
+        with io.open(learner.learner_settings(), encoding="utf-8") as f:
             self.assertEqual(json.load(f).get("claudeMdExcludes"), ["**"])
 
     def test_the_systems_error_text_is_read_in_its_own_code_page(self):
         korean = u"\uc9c0\uc815\ub41c \ud30c\uc77c\uc744 \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4"  # cmd.exe's, code page 949
-        with mock.patch.object(learn, "system_encoding", lambda: "cp949", create=True):
+        with mock.patch.object(learner, "system_encoding", lambda: "cp949", create=True):
             for raw in (korean.encode("utf-8"), korean.encode("cp949"), b"caf\xc3\xa9: " + korean.encode("utf-8") + b"\n" + korean.encode("cp949")):
                 done = subprocess.CompletedProcess([], 1, b"", raw)
                 with mock.patch.object(core, "run_timed", lambda *a, **kw: done):
                     with self.assertRaises(RuntimeError) as e:
-                        learn.run_model("hello")
+                        learner.run_model("hello")
                 self.assertIn(korean, str(e.exception))
 
     @unittest.skipIf(os.name == "nt", "file modes are POSIX")
     def test_the_learner_settings_are_owner_only(self):
-        path = learn.learner_settings()
+        path = learner.learner_settings()
         self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
         self.assertEqual(os.listdir(os.path.dirname(path)), ["learner-settings.json"])
 
@@ -864,7 +874,7 @@ class TestCurator(LearnBase):
     def test_one_bad_item_or_file_does_not_stop_the_rest(self):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
-        real = learn.apply_item
+        real = curator.apply_item
 
         def boom(identity, item, out, info, folder):
             if "bad" in item["text"]:
@@ -872,7 +882,7 @@ class TestCurator(LearnBase):
             return real(identity, item, out, info, folder)
         self.queue_up("s1", None, {"target": "memory", "text": "a bad one"},
                       {"target": "memory", "text": "Build with make all"})
-        with mock.patch.object(learn, "apply_item", boom):
+        with mock.patch.object(curator, "apply_item", boom):
             self.apply()
         self.assertIn("make all", self.memory("backend"))
         self.assertEqual(self.queue(), [])
@@ -881,7 +891,7 @@ class TestCurator(LearnBase):
         # a file that cannot be applied at all is set aside
         self.queue_up("s1", None, {"target": "memory", "text": "later fact"})
         name = self.queue()[0]
-        with mock.patch.object(learn, "apply_entry", side_effect=KeyError("x")):
+        with mock.patch.object(curator, "apply_entry", side_effect=KeyError("x")):
             self.apply()
         self.assertEqual(self.queue(), ["bad"])
         self.assertEqual(os.listdir(os.path.join(self.home, "learn", "queue", "bad")), [name])
@@ -996,7 +1006,7 @@ class TestTrust(LearnBase):
         return [(r["text"], r.get("action")) for r in out["lines"]], out["today"]
 
     def journal_text(self, identity):
-        folder = learn.journal_dir(core.identities().get(identity, identity))  # an identity's name: its id
+        folder = journals.journal_dir(core.identities().get(identity, identity))  # an identity's name: its id
         return "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder)))
 
     def test_a_curator_removal_takes_the_fact_out_of_the_learned_lists(self):
@@ -1020,7 +1030,7 @@ class TestTrust(LearnBase):
         self.assertIn("Deploys go through staging", self.memory("backend"))
         lines, today = self.learned_now()
         self.assertEqual(([t for t, a in lines if a is None], today), (["Deploys go through staging", "Kept fact"], 2))
-        self.assertEqual(learn.newest_learned(3)[self.id("backend")], ["Deploys go through staging", "Kept fact"])
+        self.assertEqual(learnlog.newest_learned(3)[self.id("backend")], ["Deploys go through staging", "Kept fact"])
 
     def test_an_undone_replacement_restores_only_its_own_line(self):
         # the undone row's restored pair was left over and cancelled an older replacement of the same text
@@ -1046,7 +1056,7 @@ class TestTrust(LearnBase):
         self.apply()
         self.queue_up("s1", None, {"target": "memory", "text": "Newest fact"})
         self.apply()
-        folder = learn.undo_dir()
+        folder = undolog.undo_dir()
         newest = sorted(n for n in os.listdir(folder) if n.endswith(".json"))[-1]
         with io.open(os.path.join(folder, newest), "w", encoding="utf-8") as f:
             f.write("{torn")
@@ -1107,30 +1117,30 @@ class TestTrust(LearnBase):
         return json.loads(self.out)["cost"]
 
     def test_the_cost_log_is_bounded_and_read_from_its_end(self):
-        os.makedirs(learn.learn_dir(), exist_ok=True)
-        path = os.path.join(learn.learn_dir(), "cost.log")
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
+        path = os.path.join(learnbase.learn_dir(), "cost.log")
         old = json.dumps({"time": "2020-01-01T00:00:00Z", "session": "x", "cost": 0.01}) + "\n"
         with io.open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(old * (learn.COST_LOG_MAX // len(old) + 10))
-        learn.add_cost("s1", 0.25)
-        self.assertLessEqual(os.path.getsize(path), learn.COST_LOG_MAX)
-        self.assertAlmostEqual(learn.cost_today(), 0.25)
-        with mock.patch.object(learn, "COST_LOG_MAX", 4 * len(old)):  # what is read: today's end of it
+            f.write(old * (learnbase.COST_LOG_MAX // len(old) + 10))
+        learnbase.add_cost("s1", 0.25)
+        self.assertLessEqual(os.path.getsize(path), learnbase.COST_LOG_MAX)
+        self.assertAlmostEqual(learnbase.cost_today(), 0.25)
+        with mock.patch.object(learnbase, "COST_LOG_MAX", 4 * len(old)):  # what is read: today's end of it
             with io.open(path, "rb") as f:
                 head = f.read(len(old))
             with io.open(path, "wb") as f:
                 f.write(b"{torn" + head * 50 + json.dumps({"time": core.wiki.stamp(), "cost": 0.5}).encode() + b"\n")
-            self.assertAlmostEqual(learn.cost_today(), 0.5)
+            self.assertAlmostEqual(learnbase.cost_today(), 0.5)
 
     def test_a_sessions_cost_is_its_own_whatever_the_day(self):
         self.add_identity("backend", "the API")
         self.bind(identity="backend")
         self.bind("s2", identity="backend")
-        os.makedirs(learn.learn_dir(), exist_ok=True)
-        with io.open(learn.cost_path(), "w", encoding="utf-8", newline="\n") as f:  # s1 began on an earlier day
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
+        with io.open(learnbase.cost_path(), "w", encoding="utf-8", newline="\n") as f:  # s1 began on an earlier day
             f.write(json.dumps({"time": "2020-01-01T00:00:00Z", "session": "s1", "cost": 0.5}) + u"\n{torn\n")
-        learn.add_cost("s1", 0.25)
-        learn.add_cost("s2", 0.04)
+        learnbase.add_cost("s1", 0.25)
+        learnbase.add_cost("s2", 0.04)
         for sid, cost in (("s1", 0.75), ("s2", 0.04)):
             self.assertEqual(self.cli("learned", "--session", sid, "--json"), 0, self.err)
             out = json.loads(self.out)
@@ -1184,7 +1194,7 @@ class TestTrust(LearnBase):
         self.queue_up("s1", None, {"target": "memory", "text": "Only fact"})
         self.apply()
         self.cli("learned", "--session", "s1", "--json")
-        os.remove(learn.notice_path("s1", "noticed"))
+        os.remove(learnbase.notice_path("s1", "noticed"))
         self.queue_up("s1", None, {"remove": "Only fact", "target": "memory"})
         self.apply()
         self.cli("learned", "--session", "s1", "--json")
@@ -1199,16 +1209,16 @@ class TestForgetLinks(LearnBase):
     journal_text = TestTrust.journal_text
 
     def learn(self, journal, *items, **kw):
-        os.makedirs(learn.queue_dir(), exist_ok=True)
+        os.makedirs(learnbase.queue_dir(), exist_ok=True)
         name = "%s-%s.json" % (time.strftime("%Y%m%dT%H%M%S"), kw.get("sid", "s1"))
-        while os.path.exists(os.path.join(learn.queue_dir(), name)):
+        while os.path.exists(os.path.join(learnbase.queue_dir(), name)):
             name = "0" + name
-        with io.open(os.path.join(learn.queue_dir(), name), "w", encoding="utf-8") as f:
+        with io.open(os.path.join(learnbase.queue_dir(), name), "w", encoding="utf-8") as f:
             json.dump({"session": kw.get("sid", "s1"), "identity": None, "items": list(items), "journal": journal}, f)
         self.apply()
 
     def tag(self, text, rel="memory.md"):
-        return learn.fact_tag(rel, text)
+        return prov.fact_tag(rel, text)
 
     def recall_texts(self, *words):
         self.assertEqual(self.cli("recall", *(list(words) + ["--json"])), 0, self.err)
@@ -1226,14 +1236,14 @@ class TestForgetLinks(LearnBase):
         self.learn(["User gave the deploy host, box-quartz-x17 [f:n1]", "Fixed the importer"],
                    {"target": "memory", "text": host, "tag": "n1"})
         self.assertIn("box-quartz-x17 [f:%s]" % self.tag(host), self.journal_text("backend"))
-        learn.write_journal(None, {"session": "s6", "journal": ["Pinged box-quartz-x17 [f:%s]" % self.tag(host)]})
-        learn.write_journal(learn.SHARED, {"session": "s5", "journal": ["Read about box-quartz-x17 [f:%s]" % self.tag(host)]})
+        journals.write_journal(None, {"session": "s6", "journal": ["Pinged box-quartz-x17 [f:%s]" % self.tag(host)]})
+        journals.write_journal(learnbase.SHARED, {"session": "s5", "journal": ["Read about box-quartz-x17 [f:%s]" % self.tag(host)]})
         got = self.forget("box-quartz-x17")
         self.assertEqual(got["journal_removed"], 3)
         text = self.journal_text("backend")
         self.assertNotIn("box-quartz-x17", text)
         self.assertIn("- Fixed the importer", text)
-        self.assertNotIn("box-quartz", self.journal_text(None) + self.journal_text(learn.SHARED))
+        self.assertNotIn("box-quartz", self.journal_text(None) + self.journal_text(learnbase.SHARED))
         self.assertEqual(self.recall_texts("box-quartz-x17"), [])
 
     def test_a_journal_line_may_rest_on_a_fact_already_known(self):
@@ -1263,7 +1273,7 @@ class TestForgetLinks(LearnBase):
         self.soul_page()
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
         for sid in ("s0", "s9"):
-            learn.write_journal(self.id("backend"), {"session": sid, "journal": ["Tried MANGO-42 on checkout"]})
+            journals.write_journal(self.id("backend"), {"session": sid, "journal": ["Tried MANGO-42 on checkout"]})
         got = self.forget("MANGO-42")
         refs = [c["ref"] for c in got["candidates"] if "MANGO" in c["text"]]
         self.assertEqual(len(set(refs)), 2)
@@ -1275,8 +1285,8 @@ class TestForgetLinks(LearnBase):
         self.add_identity("design", "the web UI")
         self.learn([], {"target": "user", "text": "The user's dog is called Biscuit"})
         tag = self.tag("The user's dog is called Biscuit", "user.md")
-        learn.write_journal(self.id("design"), {"session": "s4", "journal": ["Named the demo dog Biscuit [f:%s]" % tag]})
-        learn.write_journal(self.id("design"), {"session": "s4", "journal": ["Biscuit the dog appears in the demo"]})
+        journals.write_journal(self.id("design"), {"session": "s4", "journal": ["Named the demo dog Biscuit [f:%s]" % tag]})
+        journals.write_journal(self.id("design"), {"session": "s4", "journal": ["Biscuit the dog appears in the demo"]})
         got = self.forget("Biscuit", "--identity", "backend")
         self.assertEqual(got["journal_removed"], 1)
         self.assertNotIn("Named the demo dog", self.journal_text("design"))
@@ -1287,14 +1297,14 @@ class TestForgetLinks(LearnBase):
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
         self.forget("MANGO-42")
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})  # the user said it again
-        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(learnlog.forgotten(self.id("backend")), [])
         self.forget("MANGO-42")
         self.assertEqual(self.cli("wiki", "memory", "add", "--text", "The staging coupon is MANGO-42", "--target", "memory", "--wiki", "backend"), 0, self.err)
-        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(learnlog.forgotten(self.id("backend")), [])
         self.assertEqual(self.cli("rules", "add", "Never push on Friday", "--identity", "backend"), 0, self.err)
         self.assertEqual(self.cli("rules", "remove", "push on Friday", "--identity", "backend"), 0, self.err)
         self.forget("--identity", "backend", "MANGO-42")
-        self.assertEqual([f["text"] for f in learn.forgotten(self.id("backend"))],
+        self.assertEqual([f["text"] for f in learnlog.forgotten(self.id("backend"))],
                          ["Never push on Friday", "The staging coupon is MANGO-42"])
 
     def test_undo_puts_a_line_back_into_its_own_entry_when_two_share_a_heading_and_second(self):
@@ -1302,8 +1312,8 @@ class TestForgetLinks(LearnBase):
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
         tag = self.tag("The staging coupon is MANGO-42")
         now = time.time()
-        learn.write_journal(self.id("backend"), {"session": "s1", "journal": ["First entry"]}, now=now)
-        learn.write_journal(self.id("backend"), {"session": "s1", "journal": ["Second entry", "Used MANGO-42 [f:%s]" % tag]}, now=now)
+        journals.write_journal(self.id("backend"), {"session": "s1", "journal": ["First entry"]}, now=now)
+        journals.write_journal(self.id("backend"), {"session": "s1", "journal": ["Second entry", "Used MANGO-42 [f:%s]" % tag]}, now=now)
         before = self.journal_text("backend")
         self.forget("MANGO-42")
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
@@ -1329,33 +1339,33 @@ class TestForgetLinks(LearnBase):
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
         old = self.tag("The staging coupon is MANGO-42")
         self.forget("MANGO-42")
-        prompt = learn.build_prompt(basic.read_session("s1"), "user: hi")
+        prompt = extractor.build_prompt(basic.read_session("s1"), "user: hi")
         self.assertIn("- The staging coupon is MANGO-42 [f:%s]" % old, prompt.rsplit("\n## Forgotten\n", 1)[1])
         self.learn([], {"target": "memory", "text": "Staging checkout takes coupon MANGO-42", "unforgets": [old, "0badc0de", 7]})
-        self.assertEqual(learn.forgotten(self.id("backend")), [])
-        self.assertNotIn("\n## Forgotten\n", learn.build_prompt(basic.read_session("s1"), "user: hi"))
+        self.assertEqual(learnlog.forgotten(self.id("backend")), [])
+        self.assertNotIn("\n## Forgotten\n", extractor.build_prompt(basic.read_session("s1"), "user: hi"))
 
     def test_undo_of_an_extraction_that_unforgot_puts_the_forgotten_entries_back(self):
         self.soul_page()
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
         old = self.tag("The staging coupon is MANGO-42")
         self.forget("MANGO-42")
-        listed = learn.forgotten(self.id("backend"))
+        listed = learnlog.forgotten(self.id("backend"))
         self.learn([], {"target": "memory", "text": "Checkout takes coupon MANGO-42", "unforgets": [old]})
-        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(learnlog.forgotten(self.id("backend")), [])
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
-        self.assertEqual(learn.forgotten(self.id("backend")), listed)  # whole: its text, tag and time
+        self.assertEqual(learnlog.forgotten(self.id("backend")), listed)  # whole: its text, tag and time
         self.assertNotIn("Checkout takes", self.memory("backend"))
 
     def test_undo_of_an_extraction_that_wrote_a_forgotten_line_again_puts_it_back_on_the_list(self):
         self.soul_page()
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
         self.forget("MANGO-42")
-        listed = learn.forgotten(self.id("backend"))
+        listed = learnlog.forgotten(self.id("backend"))
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
-        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(learnlog.forgotten(self.id("backend")), [])
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
-        self.assertEqual(learn.forgotten(self.id("backend")), listed)
+        self.assertEqual(learnlog.forgotten(self.id("backend")), listed)
 
     def test_a_subagents_extraction_unforgets_nothing(self):
         self.soul_page()
@@ -1364,18 +1374,18 @@ class TestForgetLinks(LearnBase):
         self.forget("MANGO-42")
         basic.touch_session("s1-agent-a1", identity=self.id("backend"), agent=True, transcript=self.transcript)
         self.learn([], {"target": "memory", "text": "Checkout takes coupon MANGO-42", "unforgets": [old]}, sid="s1-agent-a1")
-        self.assertEqual(len(learn.forgotten(self.id("backend"))), 1)
+        self.assertEqual(len(learnlog.forgotten(self.id("backend"))), 1)
 
     def test_an_item_naming_a_tag_not_on_the_list_changes_nothing(self):
         self.soul_page()
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
         self.forget("MANGO-42")
         self.learn([], {"target": "memory", "text": "Port is 6612", "unforgets": ["0badc0de"]})
-        self.assertEqual([f["text"] for f in learn.forgotten(self.id("backend"))], ["The staging coupon is MANGO-42"])
+        self.assertEqual([f["text"] for f in learnlog.forgotten(self.id("backend"))], ["The staging coupon is MANGO-42"])
         self.assertIn("Port is 6612", self.memory("backend"))
 
     def test_the_parser_keeps_only_tags_in_unforgets(self):
-        got = learn.parse_answer(json.dumps({"identity": None, "items": [
+        got = learner.parse_answer(json.dumps({"identity": None, "items": [
             {"target": "memory", "text": "x", "unforgets": ["1a2b3c4d", "nope", 5, "[f:1a2b3c4e]"]},
             {"target": "memory", "text": "y", "unforgets": "1a2b3c4d"}]}))
         self.assertEqual(got["items"][0]["unforgets"], ["1a2b3c4d", "1a2b3c4e"])
@@ -1385,13 +1395,13 @@ class TestForgetLinks(LearnBase):
         self.soul_page()
         data = {self.id("backend"): [{"text": "own %d" % i, "tag": "%08x" % i, "time": "2026-01-01T00:00:%02dZ" % i}
                                      for i in range(10)],
-                learn.SHARED: [{"text": "shared %d" % i, "tag": "%08x" % (100 + i), "time": "2026-06-01T00:00:%02dZ" % i}
-                               for i in range(60)]}
-        os.makedirs(learn.learn_dir(), exist_ok=True)
-        core.write_json_atomic(learn.forgotten_path(), data)
-        shown = learn.build_prompt(basic.read_session("s1"), "user: hi").rsplit("\n## Forgotten\n", 1)[1]
+                learnbase.SHARED: [{"text": "shared %d" % i, "tag": "%08x" % (100 + i), "time": "2026-06-01T00:00:%02dZ" % i}
+                                   for i in range(60)]}
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
+        core.write_json_atomic(learnlog.forgotten_path(), data)
+        shown = extractor.build_prompt(basic.read_session("s1"), "user: hi").rsplit("\n## Forgotten\n", 1)[1]
         lines = [l[2:] for l in shown.splitlines() if l.startswith("- ")]
-        self.assertEqual(len(lines), learn.FORGOTTEN_SHOWN)
+        self.assertEqual(len(lines), learnlog.FORGOTTEN_SHOWN)
         self.assertEqual(len([l for l in lines if l.startswith("own")]), 10)
         self.assertEqual(lines[0], "shared 59 [f:%08x]" % 159)  # newest first, with its tag
 
@@ -1406,11 +1416,11 @@ class TestForgetLinks(LearnBase):
         self.learn(["Staging coupon is MANGO-42 [f:n1]"], {"target": "memory", "text": "The staging coupon is MANGO-42", "tag": "n1"})
         self.learn([], {"target": "memory", "remove": "MANGO-42"})
         self.assertNotIn("MANGO-42", self.journal_text("backend"))
-        self.assertEqual([f["text"] for f in learn.forgotten(self.id("backend"))], ["The staging coupon is MANGO-42"])
+        self.assertEqual([f["text"] for f in learnlog.forgotten(self.id("backend"))], ["The staging coupon is MANGO-42"])
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)  # the extraction's record holds both
         self.assertIn("MANGO-42", self.memory("backend"))
         self.assertIn("Staging coupon is MANGO-42 [f:", self.journal_text("backend"))
-        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(learnlog.forgotten(self.id("backend")), [])
 
     def test_undo_of_a_forget_puts_the_line_and_its_journal_lines_back(self):
         self.soul_page()
@@ -1418,17 +1428,17 @@ class TestForgetLinks(LearnBase):
                    {"target": "memory", "text": "The staging coupon is MANGO-42", "tag": "n1"})
         before = self.journal_text("backend")
         self.forget("MANGO-42")
-        self.assertEqual(len(learn.forgotten(self.id("backend"))), 1)
+        self.assertEqual(len(learnlog.forgotten(self.id("backend"))), 1)
         self.learn(["Later work"])  # the journal grew since: undo still puts the line back in its entry
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
         self.assertIn("MANGO-42", self.memory("backend"))
         self.assertTrue(self.journal_text("backend").startswith(before))
-        self.assertEqual(learn.forgotten(self.id("backend")), [])
+        self.assertEqual(learnlog.forgotten(self.id("backend")), [])
 
     def test_forget_offers_untagged_journal_lines_and_removes_the_ones_named(self):
         self.soul_page()
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"})
-        learn.write_journal(self.id("backend"), {"session": "s0", "journal": [
+        journals.write_journal(self.id("backend"), {"session": "s0", "journal": [
             "User gave the coupon MANGO-42 and port 6612", "Fixed the clock"]})
         got = self.forget("MANGO-42")
         texts = [c["text"] for c in got["candidates"]]
@@ -1449,7 +1459,7 @@ class TestForgetLinks(LearnBase):
         self.learn([], {"target": "memory", "text": "The staging coupon is MANGO-42"}, {"target": "memory", "text": "Kept fact"},
                    {"target": "user", "text": "Answers short"})
         self.forget("MANGO-42")
-        prompt = learn.build_prompt(basic.read_session("s1"), "user: hi")
+        prompt = extractor.build_prompt(basic.read_session("s1"), "user: hi")
         self.assertIn("- Kept fact [f:%s]" % self.tag("Kept fact"), prompt)
         self.assertIn("- Answers short [f:%s]" % self.tag("Answers short", "user.md"), prompt)
         self.assertIn("never write them, or the same fact in other words", prompt)
@@ -1461,7 +1471,7 @@ class TestForgetLinks(LearnBase):
         gone = self.tag("The staging coupon is MANGO-42")
         self.forget("MANGO-42")
         # another machine's journal, or one written before: it still names the forgotten fact
-        learn.write_journal(self.id("backend"), {"session": "s4", "journal": ["Applied MANGO-42 [f:%s]" % gone, "Checked out MANGO"]})
+        journals.write_journal(self.id("backend"), {"session": "s4", "journal": ["Applied MANGO-42 [f:%s]" % gone, "Checked out MANGO"]})
         self.assertEqual(self.recall_texts("MANGO"), ["- Checked out MANGO"])
 
 
@@ -1489,7 +1499,7 @@ class TestTrustFixes(TestTrust):
         # the first extraction after `setup embeddings` encodes every line: forget, undo and rules waited 30 s for it
         self.soul_page()
         held = []
-        with mock.patch.object(learn, "warm_vectors", lambda identity: held.append(core.holds("records"))):
+        with mock.patch.object(lookup, "warm_vectors", lambda identity: held.append(core.holds("records"))):
             self.queue_up("s1", None, {"target": "memory", "text": "Deploys go through staging"})
             self.apply()
         self.assertEqual(held, [False])
@@ -1566,20 +1576,20 @@ class TestTrustFixes(TestTrust):
 
     def test_only_the_newest_undo_records_of_a_identity_are_kept(self):
         self.soul_page()
-        for i in range(learn.UNDO_KEEP + 3):
+        for i in range(undolog.UNDO_KEEP + 3):
             self.queue_up("s1", None, {"target": "memory", "text": "Fact number %d" % i})
             self.apply()
-        self.assertEqual(len(os.listdir(learn.undo_dir())), learn.UNDO_KEEP)
+        self.assertEqual(len(os.listdir(undolog.undo_dir())), undolog.UNDO_KEEP)
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
 
     def test_two_extractions_in_one_millisecond_keep_both_records(self):
         self.soul_page()
-        with mock.patch.object(learn.time, "time", return_value=1700000000.5):
+        with mock.patch.object(time, "time", return_value=1700000000.5):
             self.queue_up("s1", None, {"target": "memory", "text": "First"})
             self.apply()
             self.queue_up("s1", None, {"target": "memory", "text": "Second"})
             self.apply()
-        self.assertEqual(len(os.listdir(learn.undo_dir())), 2)
+        self.assertEqual(len(os.listdir(undolog.undo_dir())), 2)
         self.assertEqual(self.cli("undo", "--identity", "backend"), 0, self.err)
         self.assertIn("First", self.memory("backend"))
         self.assertNotIn("Second", self.memory("backend"))
@@ -1591,7 +1601,7 @@ class TestTrustFixes(TestTrust):
         self.apply()
         self.assertEqual(self.cli("forget", "Only fact"), 0, self.err)
         self.assertEqual(self.learned_now(), ([("Kept fact", None), ("removed: Only fact", "remove")], 1))
-        self.assertEqual(learn.newest_learned(3)[self.id("backend")], ["Kept fact"])
+        self.assertEqual(learnlog.newest_learned(3)[self.id("backend")], ["Kept fact"])
         self.queue_up("s1", None, {"target": "memory", "text": "Only fact"})  # learned again: it shows again
         self.apply()
         self.assertEqual(self.learned_now()[1], 2)
@@ -1609,7 +1619,7 @@ class TestTrustFixes(TestTrust):
         lines, today = self.learned_now()
         self.assertEqual((lines[0], today), (("Tests run with pytest -q in api/", None), 1))
         self.assertEqual([a for _, a in lines[1:]], ["remove"])
-        self.assertNotIn("shared", learn.newest_learned(3))  # the shared wiki's fact went with it
+        self.assertNotIn("shared", learnlog.newest_learned(3))  # the shared wiki's fact went with it
 
     def test_a_billed_call_with_an_unreadable_answer_is_still_costed(self):
         self.add_identity("backend", "the API")
@@ -1649,33 +1659,33 @@ class TestHooks(LearnBase):
     def test_an_agents_transcript_gives_no_user_facts(self):
         self.add_identity("backend", "the API")
         self.bind("a1", identity="backend", agent=True)
-        self.assertIn("Give no `user` items", learn.build_prompt(basic.read_session("a1"), "x"))
-        learn.apply_entry({"session": "a1", "identity": None, "items": [
+        self.assertIn("Give no `user` items", extractor.build_prompt(basic.read_session("a1"), "x"))
+        curator.apply_entry({"session": "a1", "identity": None, "items": [
             {"target": "user", "text": "Answer in one line"}, {"target": "memory", "text": "Lint with ruff"}]})
         self.assertEqual([r["target"] for r in self.learned()], ["memory"])
 
     def test_a_removal_takes_out_one_entry_and_logs_it(self):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
-        learn.apply_entry({"session": "s1", "identity": None, "items": [
+        curator.apply_entry({"session": "s1", "identity": None, "items": [
             {"target": "memory", "text": "Run the tests with make test"},
             {"target": "memory", "text": "Lint with ruff before a commit"}]})
-        learn.apply_entry({"session": "s1", "identity": None, "items": [
+        curator.apply_entry({"session": "s1", "identity": None, "items": [
             {"target": "memory", "remove": "make test"}, {"target": "memory", "remove": "no such line"}]})
         mem = core.wiki._read(os.path.join(core.identity_wiki_path("backend"), "memory.md"))
         self.assertNotIn("make test", mem)
         self.assertIn("ruff", mem)
         last = self.learned()[-1]
         self.assertEqual((last["action"], last["text"]), ("remove", "removed: Run the tests with make test"))
-        self.assertEqual(learn.newest_learned(3)[self.id("backend")], ["Lint with ruff before a commit"])  # the removed one is gone
+        self.assertEqual(learnlog.newest_learned(3)[self.id("backend")], ["Lint with ruff before a commit"])  # the removed one is gone
 
     def test_removals_are_capped_and_a_page_without_lines_is_archived(self):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
-        learn.apply_entry({"session": "s1", "identity": None, "items": [
+        curator.apply_entry({"session": "s1", "identity": None, "items": [
             {"target": "memory", "text": t} for t in FACTS] + [
             {"target": "page", "page": "db.md", "text": "when: before a migration\n- migrate with alembic upgrade head"}]})
-        learn.apply_entry({"session": "s1", "identity": None, "items": [
+        curator.apply_entry({"session": "s1", "identity": None, "items": [
             {"target": "page", "page": "db.md", "remove": "alembic"}] + [
             {"target": "memory", "remove": t.split()[0]} for t in FACTS[:4]]})
         wiki = core.identity_wiki_path("backend")
@@ -1686,7 +1696,7 @@ class TestHooks(LearnBase):
     def test_a_session_whose_identity_is_gone_drops_its_items(self):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="ghost")
-        learn.apply_entry({"session": "s1", "identity": {"new": {"name": "ghost2", "about": "x y z"}},
+        curator.apply_entry({"session": "s1", "identity": {"new": {"name": "ghost2", "about": "x y z"}},
                                 "items": [{"target": "memory", "text": "Something"}]})
         self.assertEqual(sorted(core.identities()), ["backend"])
         self.assertEqual(self.learned(), [])
@@ -1835,7 +1845,7 @@ class TestSharedLearning(LearnBase):
         self.log(dict(self.fact("design", "same text"), key="memory.md#k1"),
                  dict(self.fact("backend", "same text"), key="memory.md#k1"),
                  dict(self.fact("backend", "newer text"), key="memory.md#k2", replaces=["memory.md#k1"]))
-        got = learn.newest_learned(3)
+        got = learnlog.newest_learned(3)
         self.assertEqual((got[self.id("design")], got[self.id("backend")]), (["same text"], ["newer text"]))
 
     def prompt(self, sid="s1"):
@@ -1854,7 +1864,7 @@ class TestSharedLearning(LearnBase):
     def test_the_curator_writes_the_session_into_the_log(self):
         self.add_identity("backend", "the API")
         entry = {"session": "s7", "identity": "backend", "items": [{"target": "memory", "text": "Use SHOP_ENV=test"}]}
-        learn.apply_entry(entry)
+        curator.apply_entry(entry)
         self.assertEqual([(r["identity"], r["session"]) for r in self.learned()], [(self.id("backend"), "s7")])
 
     def test_prompt_starts_at_the_end_then_shows_only_other_sessions_facts(self):
@@ -1863,7 +1873,7 @@ class TestSharedLearning(LearnBase):
         self.log(self.fact("backend", "old fact"))
         self.bind(identity="backend")
         self.assertIsNone(self.prompt())  # first prompt: the history is not injected
-        self.assertEqual(basic.read_seen("s1"), learn.learned_size())
+        self.assertEqual(basic.read_seen("s1"), learnlog.learned_size())
         self.log(self.fact("backend", "from other"), self.fact("backend", "mine", session="s1"),
                  self.fact("design", "not my identity"))
         text = self.prompt()
@@ -1872,7 +1882,7 @@ class TestSharedLearning(LearnBase):
         self.assertNotIn("mine", text)
         self.assertNotIn("not my identity", text)
         self.assertNotIn("old fact", text)
-        self.assertEqual(basic.read_seen("s1"), learn.learned_size())
+        self.assertEqual(basic.read_seen("s1"), learnlog.learned_size())
         self.assertIsNone(self.prompt())  # seen moved: nothing twice
 
     def test_what_others_learned_between_binding_and_the_first_prompt_is_shown(self):
@@ -1883,7 +1893,7 @@ class TestSharedLearning(LearnBase):
         self.assertIn("- learned meanwhile", self.prompt())
         # the curator binding a session to the identity it made starts it there too
         self.bind("s3")
-        learn.apply_entry({"session": "s3", "identity": "backend", "items": [{"target": "memory", "text": "Use SHOP_ENV=test"}]})
+        curator.apply_entry({"session": "s3", "identity": "backend", "items": [{"target": "memory", "text": "Use SHOP_ENV=test"}]})
         self.log(self.fact("backend", "learned after s3 was bound"))
         text = self.prompt("s3")
         self.assertIn("- learned after s3 was bound", text)
@@ -1921,7 +1931,7 @@ class TestSharedLearning(LearnBase):
         self.assertNotIn("from my subagent", text)
         basic.write_seen("s1", 10 ** 6)  # past the end: the log was cut
         self.assertIsNone(self.prompt())
-        self.assertEqual(basic.read_seen("s1"), learn.learned_size())
+        self.assertEqual(basic.read_seen("s1"), learnlog.learned_size())
         self.log(self.fact("backend", "after the cut", session="s2"))
         self.assertIn("after the cut", self.prompt())
 
@@ -2021,7 +2031,7 @@ class TestProvenance(LearnBase):
                line("assistant", [{"type": "tool_use", "id": "1", "name": "Edit", "input": {"file_path": "/a/x.py"}},
                                   {"type": "tool_use", "id": "2", "name": "Read", "input": {"file_path": "/a/x.py"}}], cwd="/b", gitBranch="two"),
                "not json"]
-        self.assertEqual(learn.transcript_meta(raw), {"cwd": "/b", "branch": "two", "paths": ["/a/x.py"]})
+        self.assertEqual(transcripts.transcript_meta(raw), {"cwd": "/b", "branch": "two", "paths": ["/a/x.py"]})
 
     def test_bad_item_fields_are_dropped_and_the_item_is_kept(self):
         self.queue_up({"target": "memory", "text": "Prices are cents in tests/conftest.py", "evidence": "inferred",
@@ -2054,18 +2064,18 @@ class TestProvenance(LearnBase):
         self.assertEqual(len(self.lines()), 3)  # the extraction's records stand
 
     def test_a_sidecar_failure_in_tracked_is_logged_and_never_replaces_the_result(self):
-        with mock.patch.object(learn.prov, "sync_all", side_effect=OSError("disk says no")):
-            self.assertEqual(learn.tracked(self.folder, None, lambda: 5), 5)
+        with mock.patch.object(prov, "sync_all", side_effect=OSError("disk says no")):
+            self.assertEqual(curator.tracked(self.folder, None, lambda: 5), 5)
             with self.assertRaises(KeyError):  # the markdown step's own error still comes out
-                learn.tracked(self.folder, None, lambda: {}["x"])
-        log = core.wiki._read(os.path.join(learn.learn_dir(), "curator.log"))
+                curator.tracked(self.folder, None, lambda: {}["x"])
+        log = core.wiki._read(os.path.join(learnbase.learn_dir(), "curator.log"))
         self.assertIn("disk says no", log)
 
     def test_the_undo_record_is_saved_though_the_sidecar_cannot_be_updated(self):
-        with mock.patch.object(learn.prov, "sync_all", side_effect=OSError("disk says no")):
+        with mock.patch.object(prov, "sync_all", side_effect=OSError("disk says no")):
             self.queue_up({"target": "memory", "text": "A fact the sidecar never hears of"}, cwd=self.repo)
         self.assertIn("A fact the sidecar never hears of", core.wiki._read(os.path.join(self.folder, "memory.md")))
-        self.assertTrue(os.listdir(learn.undo_dir()))
+        self.assertTrue(os.listdir(undolog.undo_dir()))
 
     def test_undo_puts_a_removed_records_back(self):
         self.queue_up({"target": "memory", "text": "Use make test for the tests"}, cwd=self.repo)
@@ -2144,7 +2154,7 @@ class TestProvenance(LearnBase):
 
     def test_a_bundle_row_names_a_page_never_a_file_beside_pages(self):
         rows = [{"target": "page", "page": p, "text": "a line"} for p in ("release", "memory.md", "soul", "Bad.md")]
-        self.assertEqual([rel for rel, _, _ in learn.bundle_provenance_items({"provenance": rows})],
+        self.assertEqual([rel for rel, _, _ in bundles.bundle_provenance_items({"provenance": rows})],
                          ["pages/release.md"])
 
     def test_a_seed_records_its_source_and_whether_the_user_wrote_it(self):
@@ -2200,9 +2210,9 @@ class TestControls(LearnBase):
         self.assertEqual(len(self.calls()), 1)  # over it now: no second call
         offset = self.offset()
         self.assertLess(offset, os.path.getsize(self.transcript))
-        self.assertIn("learn.daily_usd", learn.take_notice("s1"))
+        self.assertIn("learn.daily_usd", learnbase.take_notice("s1"))
         self.assertEqual(self.extract(), 0, self.err)
-        self.assertEqual(learn.take_notice("s1"), "")  # once a day
+        self.assertEqual(learnbase.take_notice("s1"), "")  # once a day
         self.config(daily_usd=0)  # 0: no cap
         self.assertEqual(self.extract(), 0, self.err)
         self.assertEqual(len(self.calls()), 2)
@@ -2211,7 +2221,7 @@ class TestControls(LearnBase):
         self.add_identity("backend", "the API")
         self.short_story()
         self.bind(identity="backend")
-        learn.add_cost("other", 500)
+        learnbase.add_cost("other", 500)
         self.answer(None, {"target": "memory", "text": "Run tests with SHOP_ENV=test"})
         self.assertEqual(self.extract(), 0, self.err)
         self.assertEqual(len(self.calls()), 1)
@@ -2256,10 +2266,10 @@ class TestControls(LearnBase):
     def test_an_exclude_written_by_hand_as_one_path_is_kept_by_the_next_exclude(self):
         one, two = self.path("client-a"), self.path("client-b")
         self.config(exclude=one)  # a string, not a list
-        self.assertEqual(learn.excluded(os.path.join(one, "sub")), one)
+        self.assertEqual(learnbase.excluded(os.path.join(one, "sub")), one)
         self.assertEqual(self.cli("learn", "exclude", two), 0, self.err)
         self.assertEqual(json.loads(self.out)["exclude"], [one, two.replace("\\", "/")])
-        self.assertEqual(learn.excluded(os.path.join(one, "sub")), one)
+        self.assertEqual(learnbase.excluded(os.path.join(one, "sub")), one)
 
     def test_an_excluded_folders_hooks_start_no_extractor(self):
         folder = self.path("client-a")
@@ -2313,14 +2323,14 @@ class TestClaudeMissing(LearnBase):
         return mock.patch.object(core, "run_timed", run)
 
     def test_a_claude_that_comes_back_is_waited_for(self):
-        with self.gone(2), mock.patch.object(learn, "CLAUDE_WAIT", 20):
+        with self.gone(2), mock.patch.object(learner, "CLAUDE_WAIT", 20):
             self.assertEqual(self.extract(), 0, self.err)
         self.assertIn("make check", self.memory("backend"))
         self.assertEqual(self.notice(), "")
 
     def test_the_wait_is_bounded_and_the_part_stays_unread(self):
         start = time.time()
-        with self.gone(10 ** 6), mock.patch.object(learn, "CLAUDE_WAIT", 0.3):
+        with self.gone(10 ** 6), mock.patch.object(learner, "CLAUDE_WAIT", 0.3):
             self.assertNotEqual(self.extract(), 0)
         self.assertLess(time.time() - start, 10)
         rec = basic.read_session("s1")
@@ -2329,7 +2339,7 @@ class TestClaudeMissing(LearnBase):
     def test_be_does_not_wait_for_it(self):
         self.add_identity("other", "another thing")
         start = time.time()
-        with self.gone(10 ** 6), mock.patch.object(learn, "CLAUDE_WAIT", 8):
+        with self.gone(10 ** 6), mock.patch.object(learner, "CLAUDE_WAIT", 8):
             self.assertEqual(self.cli("be", "other", "--session", "s1"), 0, self.err)
         self.assertLess(time.time() - start, 6)  # the user waits for this command
 
@@ -2341,7 +2351,7 @@ class TestClaudeMissing(LearnBase):
         os.environ["CLAUDENTITY_CLAUDE"] = shim
         self.assertNotEqual(self.extract(), 0)
         self.assertIsNone(basic.read_session("s1").get("failed_at"))
-        self.assertIn("cannot run claude", learn.last_failure()["error"])
+        self.assertIn("cannot run claude", learnbase.last_failure()["error"])
         exe, polls = os.path.join(self.tmp, "npm", "pkg", "bin", "claude.exe"), []
 
         def sleep(seconds):
@@ -2349,9 +2359,9 @@ class TestClaudeMissing(LearnBase):
             if len(polls) == 2:
                 self.write("npm/pkg/bin/claude.exe", "")
         done = subprocess.CompletedProcess([], 0, json.dumps({"result": '{"items": []}'}).encode("utf-8"), b"")
-        with mock.patch.object(learn, "CLAUDE_WAIT", 20), mock.patch.object(learn.time, "sleep", sleep), \
+        with mock.patch.object(learner, "CLAUDE_WAIT", 20), mock.patch.object(time, "sleep", sleep), \
                 mock.patch.object(core, "run_timed", return_value=done) as run:
-            self.assertEqual(learn.run_model("hi")["items"], [])
+            self.assertEqual(learner.run_model("hi")["items"], [])
         self.assertEqual([os.path.normcase(c[0][0][0]) for c in run.call_args_list], [os.path.normcase(exe)])
 
     def test_one_missing_claude_is_not_told_one_that_goes_on_is(self):
@@ -2361,15 +2371,15 @@ class TestClaudeMissing(LearnBase):
             self.assertEqual(self.notice(), "")
             self.assertNotEqual(self.extract(), 0)  # another one within the same update
             self.assertEqual(self.notice(), "")
-            with mock.patch.object(learn.time, "time", lambda: now + learn.STUCK_AFTER + 60):
+            with mock.patch.object(time, "time", lambda: now + learnbase.STUCK_AFTER + 60):
                 self.assertNotEqual(self.extract(), 0)
         self.assertIn("cannot run claude", self.notice())
 
     def test_a_missing_claude_is_not_told_once_an_extraction_worked(self):
         with self.gone(10 ** 6):
-            learn.set_failed("cannot run claude: x", time.time(), missing=True)
-            rec = core.user_json(learn.failed_path())
-            core.write_json_atomic(learn.failed_path(), dict(rec, since=time.time() - 9999))
+            learnbase.set_failed("cannot run claude: x", time.time(), missing=True)
+            rec = core.user_json(learnbase.failed_path())
+            core.write_json_atomic(learnbase.failed_path(), dict(rec, since=time.time() - 9999))
         self.assertEqual(self.extract(), 0, self.err)
         with self.gone(10 ** 6):
             self.assertNotEqual(self.cli("learn", "extract", "--session", "none"), 0)
@@ -2377,11 +2387,11 @@ class TestClaudeMissing(LearnBase):
 
     def test_a_failure_of_a_call_older_than_one_that_worked_is_not_kept(self):
         began = time.time() - 60
-        learn.set_failed(None)
-        learn.set_failed("claude -p took more than 300 s", began)
-        self.assertIsNone(learn.last_failure())
-        learn.set_failed("claude -p took more than 300 s", time.time() + 1)
-        self.assertIsNotNone(learn.last_failure())
+        learnbase.set_failed(None)
+        learnbase.set_failed("claude -p took more than 300 s", began)
+        self.assertIsNone(learnbase.last_failure())
+        learnbase.set_failed("claude -p took more than 300 s", time.time() + 1)
+        self.assertIsNotNone(learnbase.last_failure())
 
 
 if __name__ == "__main__":
@@ -2436,7 +2446,7 @@ class TestRecallJournalConfirm(LearnBase):
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
 
     def journal_text(self, identity):
-        folder = learn.journal_dir(core.identities().get(identity, identity))  # an identity's name: its id
+        folder = journals.journal_dir(core.identities().get(identity, identity))  # an identity's name: its id
         return "".join(core.wiki._read(os.path.join(folder, n)) or "" for n in sorted(os.listdir(folder))) \
             if os.path.isdir(folder) else ""
 
@@ -2458,8 +2468,8 @@ class TestRecallJournalConfirm(LearnBase):
     def test_a_journal_with_a_secret_is_dropped_and_old_months_go(self):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
-        os.makedirs(learn.journal_dir(self.id("backend")))
-        old = os.path.join(learn.journal_dir(self.id("backend")), "2001-01.md")
+        os.makedirs(journals.journal_dir(self.id("backend")))
+        old = os.path.join(journals.journal_dir(self.id("backend")), "2001-01.md")
         io.open(old, "w").close()
         self.queue_up("s1", None, [], ["the token is ghp_" + "a" * 30])
         self.apply()
@@ -2473,7 +2483,7 @@ class TestRecallJournalConfirm(LearnBase):
     def test_no_journal_when_journal_days_is_zero(self):
         self.add_identity("backend", "the API")
         self.bind("s1", identity="backend")
-        with mock.patch.dict(learn.LEARN_DEFAULTS, {"journal_days": 0}):
+        with mock.patch.dict(learnbase.LEARN_DEFAULTS, {"journal_days": 0}):
             self.queue_up("s1", None, [], ["Moved the deploy to Fridays"])
             self.apply()
         self.assertEqual(self.journal_text("backend"), "")
@@ -2501,8 +2511,8 @@ class TestRecallJournalConfirm(LearnBase):
         self.assertEqual(self.cli("recall", "deploy", "--identity", "nobody"), 1)
         self.assertEqual(self.cli("recall", "zzzqqq"), 0, self.err)
         self.assertIn("nothing claudentity keeps matches", self.out)
-        learn.write_journal(learn.SHARED, {"session": "s9", "journal": ["Decided the importer moves to v2; left: the migration script"]})
-        learn.write_journal(None, {"session": "free1", "journal": ["Tried the importer v2 dry run in a scratch folder"]})
+        journals.write_journal(learnbase.SHARED, {"session": "s9", "journal": ["Decided the importer moves to v2; left: the migration script"]})
+        journals.write_journal(None, {"session": "free1", "journal": ["Tried the importer v2 dry run in a scratch folder"]})
         self.assertEqual(self.cli("recall", "importer", "v2"), 0, self.err)
         self.assertIn("shared journal", self.out)
         self.assertIn("unbound journal", self.out)  # a session bound to no identity
@@ -2587,34 +2597,34 @@ class TestRecallJournalConfirm(LearnBase):
         self.add_identity("backend", "the API")
         later = {"session": "s2", "identity": "backend", "meta": {"said": "2026-07-10T12:00:00Z"},
                  "items": [{"target": "memory", "text": "The favorite frontend framework is Svelte", "evidence": "user"}]}
-        learn.apply_entry(later)
-        rec = [r for r in learn.prov.lines(core.identity_wiki_path("backend")).values() if "Svelte" in r.get("text", "")][0]
+        curator.apply_entry(later)
+        rec = [r for r in prov.lines(core.identity_wiki_path("backend")).values() if "Svelte" in r.get("text", "")][0]
         self.assertEqual(rec["said"], "2026-07-10T12:00:00Z")
         older = {"session": "s1", "identity": "backend", "meta": {"said": "2026-07-05T12:00:00Z"},
                  "items": [{"target": "memory", "text": "The favorite frontend framework is React", "evidence": "user",
                             "replaces": "The favorite frontend framework is Svelte"}]}
-        learn.apply_entry(older)  # read after s2 though said before it
+        curator.apply_entry(older)  # read after s2 though said before it
         self.assertIn("Svelte", self.memory("backend"))
         self.assertNotIn("React", self.memory("backend"))
-        learn.apply_entry({"session": "s1", "identity": "backend", "meta": {"said": "2026-07-05T12:00:00Z"},
-                           "items": [{"target": "memory", "remove": "favorite frontend framework is Svelte"}]})
+        curator.apply_entry({"session": "s1", "identity": "backend", "meta": {"said": "2026-07-05T12:00:00Z"},
+                             "items": [{"target": "memory", "remove": "favorite frontend framework is Svelte"}]})
         self.assertIn("Svelte", self.memory("backend"))
         newer = dict(older, session="s3", meta={"said": "2026-07-20T12:00:00Z"})
-        learn.apply_entry(newer)  # said after it: replaces as before
+        curator.apply_entry(newer)  # said after it: replaces as before
         self.assertIn("React", self.memory("backend"))
         self.assertNotIn("Svelte", self.memory("backend"))
         # a page named without .md (put_page adds it) is guarded the same way
-        learn.apply_entry({"session": "s2", "identity": "backend", "meta": {"said": "2026-07-10T12:00:00Z"},
-                           "items": [{"target": "page", "page": "tests",
-                                      "text": "when: before running the tests\n- tests need SHOP_ENV=ci"}]})
-        learn.apply_entry({"session": "s1", "identity": "backend", "meta": {"said": "2026-07-05T12:00:00Z"},
-                           "items": [{"target": "page", "page": "tests", "replaces": "tests need SHOP_ENV=ci",
-                                      "text": "- tests need SHOP_ENV=test"}]})
+        curator.apply_entry({"session": "s2", "identity": "backend", "meta": {"said": "2026-07-10T12:00:00Z"},
+                             "items": [{"target": "page", "page": "tests",
+                                        "text": "when: before running the tests\n- tests need SHOP_ENV=ci"}]})
+        curator.apply_entry({"session": "s1", "identity": "backend", "meta": {"said": "2026-07-05T12:00:00Z"},
+                             "items": [{"target": "page", "page": "tests", "replaces": "tests need SHOP_ENV=ci",
+                                        "text": "- tests need SHOP_ENV=test"}]})
         page = core.wiki._read(os.path.join(core.identity_wiki_path("backend"), "pages", "tests.md"))
         self.assertIn("SHOP_ENV=ci", page)
         self.assertNotIn("SHOP_ENV=test", page)
-        self.assertEqual(learn.transcript_meta(['{"timestamp": "2026-07-05T09:00:00.123Z"}',
-                                                '{"timestamp": "2026-07-05T10:30:00.000Z"}', 'x'])["said"],
+        self.assertEqual(transcripts.transcript_meta(['{"timestamp": "2026-07-05T09:00:00.123Z"}',
+                                                      '{"timestamp": "2026-07-05T10:30:00.000Z"}', 'x'])["said"],
                          "2026-07-05T10:30:00Z")
 
     def test_the_snapshot_shows_the_repositorys_facts_first_then_the_newest_within_its_budget(self):
@@ -2657,8 +2667,8 @@ class TestRecallJournalConfirm(LearnBase):
         self.apply()
         self.assertNotIn("ruff check before committing", core.wiki._read(os.path.join(core.identity_wiki_path("backend"), "rules.md")))
         self.assertIn("ruff check before committing", self.memory("backend"))
-        self.assertIn("rules.md of backend is full", learn.take_notice("s2"))
-        self.assertEqual(learn.memory_use("backend")["cap"], core.wiki.RULES_CHARS)
+        self.assertIn("rules.md of backend is full", learnbase.take_notice("s2"))
+        self.assertEqual(learnlog.memory_use("backend")["cap"], core.wiki.RULES_CHARS)
 
     def test_the_first_prompt_brings_the_wiki_lines_that_fit_it_once(self):
         self.add_identity("backend", "the API")
@@ -2687,11 +2697,11 @@ class TestRecallJournalConfirm(LearnBase):
         lines.append("- The orders table is partitioned by month; a migration must touch every partition")
         with io.open(os.path.join(folder, "memory.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
-        text = learn.memory_for_prompt(folder, "user: add a column to the orders table partition")
+        text = extractor.memory_for_prompt(folder, "user: add a column to the orders table partition")
         self.assertIn("orders table is partitioned", text)
-        self.assertLessEqual(len(text), learn.EXTRACT_MEMORY_CHARS + 200)
+        self.assertLessEqual(len(text), extractor.EXTRACT_MEMORY_CHARS + 200)
         self.assertIn("more entries that do not seem to bear on this session are left out", text)
-        note = learn.tool_line({"name": "Write", "input": {"file_path": "C:/u/.claude/projects/p/memory/MEMORY.md",
+        note = transcripts.tool_line({"name": "Write", "input": {"file_path": "C:/u/.claude/projects/p/memory/MEMORY.md",
                                                           "content": "- tests need APP_ENV=test"}})
         self.assertEqual(note, "tool: Write C:/u/.claude/projects/p/memory/MEMORY.md -> - tests need APP_ENV=test")
 
@@ -2779,18 +2789,18 @@ class TestRecallJournalConfirm(LearnBase):
 
     def test_a_journal_entry_keeps_its_time(self):
         self.add_identity("backend", "the API")
-        folder = learn.journal_dir(self.id("backend"))
+        folder = journals.journal_dir(self.id("backend"))
         os.makedirs(folder)
         with io.open(os.path.join(folder, "2026-11.md"), "w", encoding="utf-8") as f:
             f.write(u"## heading a person rewrote\n<!-- at: 2026-11-03T10:00:00Z -->\n- With the stamp\n\n")
-        got = learn.journal_entries(self.id("backend"))
-        self.assertEqual([t for _, _, t in got], [learn.parse_stamp("2026-11-03T10:00:00Z")])
+        got = journals.journal_entries(self.id("backend"))
+        self.assertEqual([t for _, _, t in got], [learnbase.parse_stamp("2026-11-03T10:00:00Z")])
         self.assertEqual(got[0][1], "- With the stamp")
 
     def test_until_a_date_ends_at_the_next_local_midnight(self):
         for day, nxt in (("2026-03-08", "2026-03-09"), ("2026-12-31", "2027-01-01"), ("2028-02-28", "2028-02-29")):
-            self.assertEqual(learn.parse_when(day, end=True), time.mktime(time.strptime(nxt, "%Y-%m-%d")))
-            self.assertEqual(learn.parse_when(day), time.mktime(time.strptime(day, "%Y-%m-%d")))
+            self.assertEqual(lookup.parse_when(day, end=True), time.mktime(time.strptime(nxt, "%Y-%m-%d")))
+            self.assertEqual(lookup.parse_when(day), time.mktime(time.strptime(day, "%Y-%m-%d")))
 
     def test_export_as_agents_md(self):
         self.add_identity("backend", "the API and its database")

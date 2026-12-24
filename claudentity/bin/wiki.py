@@ -477,15 +477,16 @@ def when_of(text):
     return " ".join(m.group(1).split())
 
 
+def default_when(page):
+    """The `when:` line of page `page` when its own is not known, or may not go to the team."""
+    return "when: notes on %s" % page[:-3].replace("-", " ")
+
+
 def rebuild_index(wiki):
     """index.md: one line per page, its name and its `when:` text. Only claudentity writes it."""
     lines = []
     for page in pages(wiki):
-        try:
-            when = when_of(_read(page_path(wiki, page)))
-        except WikiError:
-            when = "(no when: line)"
-        lines.append("- %s: %s\n" % (page, when))
+        lines.append("- %s: %s\n" % (page, _when_or(_read(page_path(wiki, page)))))
     _write(os.path.join(wiki, "index.md"), "".join(lines))
 
 
@@ -632,7 +633,7 @@ def entry_holding(wiki, target, old):
     return rows[_unique(rows, old, target)][1]
 
 
-def _save_memory(wiki, target, old_lines, lines, label, note, now):
+def _save_memory(wiki, target, old_lines, lines, label, note):
     """Write `lines`. Over the cap it is refused, unless it shrinks a file a person filled past it."""
     text = "".join(l + "\n" for l in lines)
     before = len("".join(l + "\n" for l in old_lines))
@@ -640,11 +641,11 @@ def _save_memory(wiki, target, old_lines, lines, label, note, now):
     if cap and len(text) > cap and len(text) >= before:
         raise over_memory(target, len(text), [e for _, e in _rows(old_lines)])
     _write(memory_path(wiki, target), text)
-    log(wiki, label, "%s.md: %s" % (target, note), now)
+    log(wiki, label, "%s.md: %s" % (target, note))
     return {"target": target + ".md", "entries": len(_rows(lines)), "chars": len(text), "cap": cap}
 
 
-def memory_add(wiki, target, text, label, dup_ok=False, now=None):
+def memory_add(wiki, target, text, label, dup_ok=False):
     lines = _lines(wiki, target)
     entries = [e for _, e in _rows(lines)]
     entry = _entry(text)
@@ -656,10 +657,10 @@ def memory_add(wiki, target, text, label, dup_ok=False, now=None):
         dups = near([entry], [(target + ".md", e) for e in entries if len(e) >= DUP_MIN] + known_lines(wiki, skip_target=target))
         if dups:
             raise dup_error(dups)
-    return _save_memory(wiki, target, lines, lines + ["- " + entry], label, "added: " + entry, now)
+    return _save_memory(wiki, target, lines, lines + ["- " + entry], label, "added: " + entry)
 
 
-def memory_patch(wiki, target, old, text, label, dup_ok=False, now=None):
+def memory_patch(wiki, target, old, text, label, dup_ok=False):
     lines = _lines(wiki, target)
     rows = _rows(lines)
     k = _unique(rows, old, target)
@@ -672,14 +673,14 @@ def memory_patch(wiki, target, old, text, label, dup_ok=False, now=None):
             raise dup_error(dups)
     new = list(lines)
     new[rows[k][0]] = "- " + entry
-    return _save_memory(wiki, target, lines, new, label, "changed to: " + entry, now)
+    return _save_memory(wiki, target, lines, new, label, "changed to: " + entry)
 
 
-def memory_remove(wiki, target, old, label, now=None):
+def memory_remove(wiki, target, old, label):
     lines = _lines(wiki, target)
     rows = _rows(lines)
     i, gone = rows[_unique(rows, old, target)]
-    return _save_memory(wiki, target, lines, lines[:i] + lines[i + 1:], label, "removed: " + gone, now)
+    return _save_memory(wiki, target, lines, lines[:i] + lines[i + 1:], label, "removed: " + gone)
 
 
 # ---------------------------------------------------------------- soul.md
@@ -935,18 +936,17 @@ def identity_wikis_block(identities, limit):
     """A view of other identities' wikis: per identity its soul line and its page index, so a session knows
     which identity knows what and opens a page only when it needs it. `identities`: (name, wiki folder) pairs, with the
     team's wiki third when the identity has one; `limit`: the index lines shown per wiki."""
-    slash = lambda p: p.replace("\\", "/")  # noqa: E731
 
     def index(folder):
         lines = (_read(os.path.join(folder, "index.md")) or "").strip().splitlines()
         return "\n".join(lines[:limit] + (
-            ["... %d more: read %s/index.md" % (len(lines) - limit, slash(folder))]
+            ["... %d more: read %s/index.md" % (len(lines) - limit, slash_path(folder))]
             if len(lines) > limit else [])) or "no pages"
     out = []
     for name, folder, *team in identities:
         out.append("\n".join(["identity %s: %s (pages in %s/pages/)\n%s" % (
-            name, soul_about(folder) or "no soul.md", slash(folder), index(folder))] + [
-            "team %s (pages in %s/pages/)\n%s" % (name, slash(t), index(t)) for t in team]))
+            name, soul_about(folder) or "no soul.md", slash_path(folder), index(folder))] + [
+            "team %s (pages in %s/pages/)\n%s" % (name, slash_path(t), index(t)) for t in team]))
     return _block("The identities' wikis (each identity's soul line and page index)", "\n\n".join(out) or "no identities yet")
 
 
@@ -1029,7 +1029,6 @@ def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, ru
     carries `[verify first: ...]`; with no provenance the text is what it always was. `rules` False leaves the
     rules out (a session's start text puts them last, as `rules_block` writes them). `team`: the wiki of the team the
     identity is linked to, shown before the identity's own, which then holds the user's notes for this machine."""
-    slash = lambda p: p.replace("\\", "/")  # noqa: E731
     marks, flagged_pages = _flags([identity_wiki, team, shared])
     # an empty file is left out, not shown as "none": a fresh identity's snapshot was mostly empty blocks
     blocks = []
@@ -1054,7 +1053,7 @@ def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, ru
         blocks.append(("memory.md of %s%s" % (whose, about), _marked(folder, "memory.md", "\n".join(lines), marks)))
         hidden += left
         index = _read(os.path.join(folder, "index.md"))
-        blocks.append(("index.md of %s (pages in `%s/pages/`)" % (whose, slash(folder)), index))
+        blocks.append(("index.md of %s (pages in `%s/pages/`)" % (whose, slash_path(folder)), index))
         if (index or "").strip():
             pages.append(folder)
     head = "claudentity wrote this from the wikis when this session started; it stays as it is for this session."
