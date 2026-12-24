@@ -17,6 +17,8 @@ jobs:
           - {os: ubuntu-22.04, python: "3.12"}
           - {os: macos-latest, python: "3.12"}
           - {os: windows-latest, python: "3.12"}
+          # the lookup of programs on Windows (core.find_program) differs from the older Pythons' own
+          - {os: windows-latest, python: "3.8"}
     defaults:
       run:
         shell: bash  # Git Bash on Windows: the hooks run in it there too

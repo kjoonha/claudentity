@@ -62,8 +62,10 @@ def say(text):
 
 
 def run(cmd, **kw):
+    """`cmd`, whose paths are full ones, in the embeddings' own folder: `python -m` takes modules of the current one first."""
     say("$ " + " ".join(cmd))
-    p = subprocess.run(cmd, **kw)
+    os.makedirs(embed.home(), exist_ok=True)
+    p = subprocess.run(cmd, cwd=embed.home(), **kw)
     if p.returncode != 0:
         raise RuntimeError("failed (exit %d): %s" % (p.returncode, " ".join(cmd)))
     return p

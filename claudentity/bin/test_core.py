@@ -115,7 +115,9 @@ class TestNoWindow(Base):
         with mock.patch.object(subprocess, "Popen", Popen):
             p = core.run_timed([sys.executable, "-c", "import time; time.sleep(60)"], 1)
         self.assertTrue(core.timed_out(p))
-        self.assertEqual(started, [(sys.executable, subprocess.CREATE_NO_WINDOW), ("taskkill", subprocess.CREATE_NO_WINDOW)])
+        taskkill = os.path.join(os.environ["SystemRoot"], "System32", "taskkill.exe")  # Windows' own, by its full path
+        self.assertEqual([(os.path.normcase(program), flag) for program, flag in started],
+                         [(os.path.normcase(program), subprocess.CREATE_NO_WINDOW) for program in (sys.executable, taskkill)])
 
 
 class TestIsolation(Base):

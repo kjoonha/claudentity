@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { ICONS, lastJson, ownCommand, ownPowerShell, statusBits, statusRow, withRow } from './register'
 
-type Run = { argv: readonly string[], init?: { env?: Record<string, string>, stdin?: string } }
+type Run = { argv: readonly string[], init?: { env?: Record<string, string>, stdin?: string, cwd?: string } }
 
 let learnedOut: any = { identity: null, today: 0, lines: [] }  // claudentity learned --session <id> --json
 let learnedGate: Promise<void> | null = null  // while set, a claudentity learned answers (as it was asked) only once it resolves
@@ -30,8 +30,8 @@ function sessionFile(on: any) {
 function engine(on: any, runs: Run[]) {
   on('process.run', (_: any, e: Run) => {
     runs.push({ argv: e.argv, init: e.init })
-    if (e.argv[1] === '-I') return { value: { exitCode: 0, stdout: pythons[e.argv[0]!] ?? '', stderr: '' } }
     if (noPython3 && e.argv[0] === 'python3') return { value: { exitCode: 9009, stdout: '', stderr: 'Python was not found' } }
+    if (e.argv[1] === '-I') return { value: { exitCode: 0, stdout: pythons[e.argv[0]!] ?? '', stderr: '' } }
     if (e.argv[2] === 'learned' && learnedOut === 'fail') return { value: { exitCode: 2, stdout: '', stderr: 'boom' } }
     if (e.argv[2] === 'learned' && learnedGate) {
       const stdout = JSON.stringify(learnedOut)
@@ -619,6 +619,34 @@ for (const on_ of [true, false]) {
   })
 }
 
+// [what python3 says its path is, the program claudentity.py runs with, whether it runs in the plugin's own folder]
+for (const [says, want, inBin] of [
+    [{ python3: '/opt/a python/bin/python3\n' }, '/opt/a python/bin/python3', false],
+    // no full path to start: by its name still, but never from the folder the session works in
+    [{ python3: 'tools/python' }, 'python3', true], [{}, 'python3', true]] as [Record<string, string>, string, boolean][])
+  test(`claudentity.py runs with ${want} when python3 says it is ${says.python3?.trim() ?? 'nothing'}, asked in the plugin's own folder`, async ($, on) => {
+    mock.clock(on)
+    mock.env(on, { USERPROFILE: 'C:/Users/u' })
+    reset()
+    const runs: Run[] = []
+    engine(on, runs)
+    sessionFile(on)
+    pythons = says
+    sessionRecord = JSON.stringify({ identity: TOY_ID })
+    learnedOut = LEARNED
+    try {
+      await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+      const asked = runs.filter(r => r.argv[1] === '-I'), own = runs.filter(r => String(r.argv[1]).endsWith('claudentity.py'))
+      expect(runs.length).toBe(asked.length + own.length)
+      expect(asked.every(r => /\/bin$/.test(String(r.init?.cwd)))).toBe(true)
+      expect(own.length > 0).toBe(true)
+      expect(own.map(r => [r.argv[0], /\/bin$/.test(String(r.init?.cwd))])).toEqual(own.map(() => [want, inBin]))
+    } finally {
+      pythons = {}
+      reset()
+    }
+  })
+
 test('a bound session runs claudentity.py with python where python3 does not run', async ($, on) => {
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })
@@ -806,9 +834,27 @@ test('every argument is one its command has, whole and once, with a value of its
 })
 
 test('no word of a Bash command can become the names of files', () => {
-  for (const args of ['rules --identity *', 'rules --identity ?', 'rules --identity [a-z]', 'rules --identity sho*', 'rules --identity "*"', 'recall *', 'recall a*', 'recall ~', 'recall ~/x', 'recall "a?"', 'why [a]', 'recall "~"', 'team held *', 'be * --session s1', 'be shop --session *',
+  for (const args of ['rules --identity *', 'rules --identity ?', 'rules --identity [a-z]', 'rules --identity sho*', 'rules --identity "*"', 'recall *', 'recall a*', 'recall ~', 'recall ~/x', 'recall a?', 'recall x "a"?', 'why [a]', 'why a?', 'team held *', 'be * --session s1', 'be shop --session *',
     'recall a\\ b', 'recall "a\\" b "c"', "recall a'b'", 'recall "a"b', 'recall "a', "recall 'a", 'recall x #y', 'recall =x', '*', 'recall a\u00a0b\u3000*', 'recall x\x00', 'recall x\ry'])
     expect([args, ownCommand(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, false])
+  // in quotes they are search words of `recall` and `why`, and of nothing else, for Bash alone. One that a program could still
+  // take for a pattern (a Windows Python that expands its own arguments) must not name a folder, a drive or a host
+  for (const sign of ['*', '?', '[', '[a-z]', '~', '**'])
+    for (const quote of ['"', "'"]) {
+      const word = `${quote}how do I ${sign} deploy${quote}`, short = `${quote}a${sign}${quote}`
+      for (const args of [`recall ${word}`, `recall ${short}`, `why ${word}`, `why ${short} --identity shop`, `recall ${word} b ${short} --limit 5`])
+        expect([args, ...both(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, true, false])
+      for (const args of [`rules ${short}`, `be ${short}`, `team held ${short}`, `recall x --identity ${short}`, `recall x --since ${short}`, `recall x --limit ${short}`, `why x --identity ${short}`,
+        `learned --session ${short}`, `wiki read ${short} --wiki shop`, `wiki read build.md --wiki ${short}`, `forget ${short}`, `recall ${short}${sign}`, `recall x${short}`, `why ${short} ${short}`])
+        expect([args, ...both(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, false, false])
+    }
+  for (const args of ['recall "how do I deploy?"', "recall 'who said: why?' b", 'recall "~/notes"', 'recall "note: b?"'])
+    expect([args, ownCommand(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, true])
+  for (const args of ['recall "//host/share/*"', 'recall "/*"', 'recall "a/b?"', 'recall "C:*"', "why 'c:x?'", 'recall "-*"', 'recall "--*"'])
+    expect([args, ownCommand(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, false])
+  for (const sign of ['$', '`', '\\', '!', '$x', '\\*'])
+    for (const word of [`"a${sign}b"`, `'a${sign}b'`, `a${sign}b`, `"a ${sign} b?"`, `'${sign}'`])
+      expect([word, ...both(`python "${PS_SCRIPT}" recall ${word}`, PS_SCRIPT, [])]).toEqual([word, false, false])
   expect(ownCommand(`python "${PS_SCRIPT}" recall "it's the user's, isn't it" 'say "hi"' a_b/c.py:12`, PS_SCRIPT, [])).toBe(true)
 })
 

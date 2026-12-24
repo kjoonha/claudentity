@@ -5,7 +5,6 @@ import io
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import tempfile
@@ -68,14 +67,26 @@ _looked_twice = set()  # the config.json paths this process waited for: one that
 
 def read_config():
     """(config.json's values, None), or ({}, what is wrong with it): "is not valid JSON (...: line 4 column 5)", which
-    follows the file's name and never quotes the file. A file that is not there, or blank, is no mistake."""
+    follows the file's name and never quotes the file. A file that is not there is no mistake, nor one blank for BLANK_FOR
+    seconds; one blank since a moment is being saved, and what it will say is not known: BLANK."""
     path = config_path()
     user, problem = _read_config(path)
     if (problem or user is None) and path not in _looked_twice:
         _looked_twice.add(path)
         time.sleep(SAVING)
         user, problem = _read_config(path)
-    return user or {}, problem
+    if user is None:
+        try:
+            age = time.time() - os.stat(path).st_mtime
+        except OSError:  # taken away this moment
+            age = 0
+        # a file's time may be ahead of this clock (a home on another machine); one days ahead says nothing
+        return {}, BLANK if -86400 < age < BLANK_FOR else None
+    return user, problem
+
+
+BLANK = "is blank, as while it is being saved"  # the problem of read_config that is told to nobody: the next look settles it
+BLANK_FOR = 60  # seconds without a change after which a blank config.json is meant so
 
 
 def _read_config(path):
@@ -519,14 +530,59 @@ GIT_TIMEOUT = 300  # seconds for one git command claudentity runs itself
 TIMED_OUT = 124  # the exit code claudentity gives a command it stopped at its time limit
 
 
+EXE = (".exe",)  # for find_program: what Windows itself starts by a bare name, no .cmd, whose arguments cmd.exe reads again
+
+
+def find_program(name, endings=None):
+    """The full path of the program `name`, or None: the first there is in the full folders of PATH, on Windows with `endings`
+    (PATHEXT's). Never one of the current folder, which is the project's (so not shutil.which), nor through an entry of
+    PATH that is empty or relative. A `name` with a folder has to be a full path."""
+    windows, found = os.name == "nt", os.environ.get("PATH", os.defpath).split(os.pathsep)
+    if os.path.dirname(name) or os.path.splitdrive(name)[0]:
+        folders, tries = [""], [name]
+        if not _full(name):
+            return None
+    else:
+        folders, tries = [f for f in (f.strip('"') if windows else f for f in found) if _full(f)], [] if windows else [name]
+    if windows:
+        if endings is None:
+            endings = [e for e in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        if not tries and name.lower().endswith(tuple(e.lower() for e in endings)):
+            tries = [name]
+        else:
+            tries += [name + e for e in endings]
+    for folder in folders:
+        for t in tries:
+            path = os.path.join(folder, t)
+            if os.path.isfile(path) and (windows or os.access(path, os.X_OK)):
+                return path
+    return None
+
+
+def _full(path):
+    """Whether `path` says where it is whatever the current folder and drive are."""
+    if os.name != "nt":
+        return path.startswith("/")
+    drive, rest = os.path.splitdrive(path)
+    return drive[:2] in ("\\\\", "//") or bool(drive) and rest[:1] in ("\\", "/")
+
+
+def program(name, endings=None):
+    """find_program's path, to start; FileNotFoundError when there is none."""
+    found = find_program(name, endings)
+    if not found:
+        raise FileNotFoundError(errno.ENOENT, "no such program" if os.path.dirname(name) else "not in a folder of PATH", name)
+    return found
+
+
 def find_claude(name="claude"):
-    """The program to start for `name`: a full path, or `name` when not found. An npm
+    """The full path of the program to start for `name`; FileNotFoundError when there is none. An npm
     install on Windows is only claude.cmd, which Popen finds by full path only and runs
     through cmd.exe (which re-parses & % ^ | in arguments and survives a kill): start the
     claude.exe the shim names instead."""
-    found = shutil.which(name)
+    found = program(name)
     exe = shim_exe(found)
-    return exe if exe and os.path.isfile(exe) else found or name
+    return exe if exe and os.path.isfile(exe) else found
 
 
 def shim_exe(program):
@@ -547,7 +603,8 @@ def claude_argv():
     `claude`, found by find_claude."""
     value = os.environ.get("CLAUDENTITY_CLAUDE") or "claude"
     if value.lstrip().startswith("["):
-        return [str(x) for x in json.loads(value)]
+        first, *rest = [str(x) for x in json.loads(value)]
+        return [program(first)] + rest
     return [find_claude(value)]
 
 
@@ -621,7 +678,8 @@ def kill_tree(p):
     """Stop a process and everything it started."""
     try:
         if os.name == "nt":
-            call_timed(["taskkill", "/F", "/T", "/PID", str(p.pid)], 60, stdout=subprocess.DEVNULL,
+            taskkill = os.path.join(os.environ.get("SystemRoot") or "C:\\Windows", "System32", "taskkill.exe")
+            call_timed([program(taskkill), "/F", "/T", "/PID", str(p.pid)], 60, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, **NO_WINDOW)
         else:
             os.killpg(p.pid, signal.SIGKILL)
