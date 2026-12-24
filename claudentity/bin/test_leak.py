@@ -103,11 +103,11 @@ class Gates(object):
         self.watch(curator, "route", self.route)
         self.watch(share, "check", self.check)
         self.watch(share, "check_name", self.check)
-        self.watch(teamgate, "_screen", self.screen)
+        self.watch(teamgate, "screen", self.screen)
         self.watch(teamfacts, "_forgotten", self.too_long)
         self.watch(teamgit, "slug", self.origin)
         self.watch(prov, "team_record", lambda out, rec, *a: self.gone("no such field", rec, out))
-        self.watch(teamfacts, "_clean_record", lambda out, rec, *a: self.gone("cap", rec, out))
+        self.watch(teamfacts, "clean_record", lambda out, rec, *a: self.gone("cap", rec, out))
         self.watch(teamgate, "_screen_record", lambda out, rec, *a: self.gone("record", rec, out))
 
     def watch(self, module, name, seen):

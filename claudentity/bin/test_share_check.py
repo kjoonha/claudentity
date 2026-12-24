@@ -586,7 +586,7 @@ class TestRecords(unittest.TestCase):
             self.assertEqual(len(branch) > 80, True)
             rec = prov.team_record({"source": "extract", "repo": {"name": branch, "branch": branch, "commit": "a1" * 20}}, "Kim" * 40,
                                    "example.com/" + "a" * 160 + "/" + token)
-            got = teamfacts._clean_record(rec, "x")
+            got = teamfacts.clean_record(rec, "x")
             self.assertEqual(got, {"source": "extract", "by": ("Kim" * 40)[:80], "repo": {"commit": "a1" * 20}})
         e = {"tag": "a1b2c3d4", "text": "a " * 985 + token, "rel": "memory.md", "time": "2026-12-01T00:00:00Z", "by": "Kim"}
         self.assertEqual(teamfacts._forgotten([e]), [dict(e, text=None)])

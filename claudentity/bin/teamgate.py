@@ -10,7 +10,7 @@ import teamgit
 import wiki
 
 
-def _readable(text):
+def readable(text):
     """Whether a session may be shown `text` somebody else wrote."""
     try:
         wiki.scan(text)
@@ -19,23 +19,23 @@ def _readable(text):
         return False
 
 
-def _visible(facts):
-    """(`facts` as they may be shown here, {file: the numbers of its hidden _pieces}). What wiki.scan refuses is hidden, a
-    code block with such a line whole: it is not written here, and a push leaves it there (_with_hidden)."""
-    out, hidden = teamfacts._empty(), {}
-    for rel, rows in teamfacts._rows(facts).items():
-        pieces = teamfacts._pieces(rel, rows)
-        bad = set(i for i, p in enumerate(pieces) if not all(_readable(l) for l in p))
-        left = teamfacts._lines(p for i, p in enumerate(pieces) if i not in bad)
+def visible(facts):
+    """(`facts` as they may be shown here, {file: the numbers of its hidden pieces_of}). What wiki.scan refuses is hidden, a
+    code block with such a line whole: it is not written here, and a push leaves it there (with_hidden)."""
+    out, hidden = teamfacts.empty(), {}
+    for rel, rows in teamfacts.rows_of(facts).items():
+        pieces = teamfacts.pieces_of(rel, rows)
+        bad = set(i for i, p in enumerate(pieces) if not all(readable(l) for l in p))
+        left = teamfacts.lines_of(p for i, p in enumerate(pieces) if i not in bad)
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in left]
-        elif _readable("\n".join(left)):
-            teamfacts._set_page(out, rel[6:], left)
+        elif readable("\n".join(left)):
+            teamfacts.set_page(out, rel[6:], left)
         if rel != "memory.md" and rel[6:] not in out["pages"]:  # refused as a whole, or nothing else in it
             bad = set(range(len(pieces)))
         hidden[rel] = bad
-    out["lines"] = dict((k, facts["lines"][k]) for k in teamfacts._keys(out) if k in facts["lines"] and
-                        _readable("\n".join(_strings(facts["lines"][k]))))
+    out["lines"] = dict((k, facts["lines"][k]) for k in teamfacts.keys_of(out) if k in facts["lines"] and
+                        readable("\n".join(_strings(facts["lines"][k]))))
     out["forgotten"] = [_shown_entry(e) for e in facts["forgotten"]]
     return out, hidden
 
@@ -50,21 +50,22 @@ def _strings(value):
 
 
 def _shown_entry(e):
-    return dict(e, text=e["text"] if _readable(e["text"]) else None, by=e["by"] if _readable(e["by"]) else None)
+    return dict(e, text=e["text"] if readable(e["text"]) else None, by=e["by"] if readable(e["by"]) else None)
 
 
-def _with_hidden(facts, theirs, hidden):
-    """What to push for `facts`: with what _visible hid of `theirs`."""
-    out, rows, there = dict(facts, pages=dict(facts["pages"])), teamfacts._rows(facts), teamfacts._rows(theirs)
+def with_hidden(facts, theirs, hidden):
+    """What to push for `facts`: with what visible hid of `theirs`."""
+    out, rows, there = dict(facts, pages=dict(facts["pages"])), teamfacts.rows_of(facts), teamfacts.rows_of(theirs)
     for rel, bad in hidden.items():
         if not bad:
             continue
-        full = teamfacts._lines(teamfacts._put_back(teamfacts._pieces(rel, rows.get(rel, [])), teamfacts._pieces(rel, there[rel]), bad))
+        full = teamfacts.lines_of(teamfacts.put_back(
+            teamfacts.pieces_of(rel, rows.get(rel, [])), teamfacts.pieces_of(rel, there[rel]), bad))
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in full]
         else:
             out["pages"][rel[6:]] = "\n".join(full) + "\n"
-    out["lines"] = dict((k, facts["lines"].get(k) or theirs["lines"][k]) for k in teamfacts._keys(out)
+    out["lines"] = dict((k, facts["lines"].get(k) or theirs["lines"][k]) for k in teamfacts.keys_of(out)
                         if k in facts["lines"] or k in theirs["lines"])
     full = dict((e["tag"], e) for e in theirs["forgotten"])
     out["forgotten"] = [full[e["tag"]] if e["tag"] in full and _shown_entry(full[e["tag"]]) == e else e
@@ -72,13 +73,13 @@ def _with_hidden(facts, theirs, hidden):
     return out
 
 
-def _fetch_facts(remote, base):
+def fetch_facts(remote, base):
     """(the facts branch's facts, its pages that are not read: too large, too many, a name Windows cannot have). What is
     not read or broken there counts as unchanged: it is as in `base`, the facts of the last sync."""
     commit = remote.facts_commit()
     there = remote.listing(commit) if commit else {}
     listed = sorted(p for p in there if p.startswith("pages/") and p.count("/") == 1)
-    names = [p[6:] for p in listed if teamfacts._page_name(p[6:]) and there[p][1] <= teamfacts.MAX_FILE][:teamfacts.MAX_PAGES]
+    names = [p[6:] for p in listed if teamfacts.page_name(p[6:]) and there[p][1] <= teamfacts.MAX_FILE][:teamfacts.MAX_PAGES]
     if "memory.md" in there and there["memory.md"][1] > teamfacts.MAX_FILE:
         raise teamgit.TeamError("the memory.md on the branch %s is over %d bytes: nothing was received or sent. Shorten it there"
                                 % (teamgit.BRANCH, teamfacts.MAX_FILE))
@@ -90,15 +91,15 @@ def _fetch_facts(remote, base):
         if rel in texts:
             text = texts[rel].decode("utf-8", "replace")
             return wiki.CONTROL.sub("", text[text.startswith(u"\ufeff"):].replace("\r\n", "\n").replace("\r", "\n"))
-    facts = teamfacts._facts_in(read, names)
-    lines = teamfacts._keys(facts)
-    records = dict((k, teamfacts._clean_record(r, prov.norm(lines[k]))) for k, r in facts["lines"].items())
+    facts = teamfacts.facts_in(read, names)
+    lines = teamfacts.keys_of(facts)
+    records = dict((k, teamfacts.clean_record(r, prov.norm(lines[k]))) for k, r in facts["lines"].items())
     now = wiki.stamp()  # nobody said, learned or forgot anything later: such a time would win for ever
     facts["lines"] = dict((k, dict((f, v) for f, v in r.items() if f not in ("said", "learned") or v <= now))
                           for k, r in records.items() if r is not None)
     unread = set(p[6:] for p in listed) - set(names)
     facts["pages"].update((n, base["pages"][n]) for n in unread if n in base["pages"])
-    facts["lines"].update((k, r) for k, r in base["lines"].items() if teamfacts._rel(k)[6:] in unread)
+    facts["lines"].update((k, r) for k, r in base["lines"].items() if teamfacts.rel_of(k)[6:] in unread)
     if facts["forgotten"] is None:
         facts["forgotten"] = base["forgotten"]
     first = dict((e["tag"], e["time"]) for e in base["forgotten"])  # the time it came: the same at every later sync
@@ -106,7 +107,7 @@ def _fetch_facts(remote, base):
     return facts, unread
 
 
-def _fetch_default(remote, link, cache):
+def fetch_default(remote, link, cache):
     """{"soul": the description, "rules": [entry]} of the default branch's .claudentity/, only what is there: no soul or
     rules come from anywhere else. TeamError when its team.json says this claudentity must leave the team's data alone.
     `cache`: the file that keeps the texts of the commit read last, as each takes a git or two to read."""
@@ -119,7 +120,7 @@ def _fetch_default(remote, link, cache):
         texts = dict((rel.split("/")[1], wiki.CONTROL.sub("", data.decode("utf-8-sig", "replace")))
                      for rel, data in got.items() if len(data) <= teamfacts.MAX_FILE)
         core.write_json_atomic(cache, dict(texts, commit=commit))
-    data, out = teamfacts._json(texts.get("team.json")), {}
+    data, out = teamfacts.parse_json(texts.get("team.json")), {}
     ours = isinstance(data, dict) and data.get("format") == teamgit.FORMAT and type(data.get("version")) is int
     if ours and data["version"] > teamfacts.VERSION:
         raise teamgit.TeamError("the team's data has a newer format (%d) than this claudentity knows: update claudentity. "
@@ -132,9 +133,9 @@ def _fetch_default(remote, link, cache):
         out["soul"] = " ".join(" ".join(l for l in texts["soul.md"].splitlines() if not l.startswith("#")).split())
     if "rules.md" in texts or ours:  # a team without a rules.md has no rules; without a team.json nothing is known
         out["rules"], size = [], 0
-        for e in teamfacts._entries(texts.get("rules.md")):
+        for e in teamfacts.entries(texts.get("rules.md")):
             size += len(e) + 3
-            if size <= wiki.RULES_CHARS and _readable(e):
+            if size <= wiki.RULES_CHARS and readable(e):
                 out["rules"].append(e)
             else:
                 core.log_feedback("team", "a rule of the team is left out here: refused by the check, or over the %d "
@@ -144,26 +145,26 @@ def _fetch_default(remote, link, cache):
 
 # ---------------------------------------------------------------- what goes out
 
-def _screen(facts, theirs, shown, approved, env):
+def screen(facts, theirs, shown, approved, env):
     """(`facts` without what may not leave this machine, [(file, line, why)] of the lines taken out, [(file, why)] of the
     pages whose name may not go: all their lines stay). Checked is all that `theirs` (the remote's facts; `shown`: those
     visible here) does not hold, and each line and name passes or is `approved` by itself; a code block with a line that
     does not is taken out whole. What had replaced something of the team's leaves that in its place (_Replaced)."""
     out, held, names = dict(facts, pages=dict(facts["pages"])), [], []
-    there, seen = teamfacts._rows(theirs), teamfacts._rows(shown)
+    there, seen = teamfacts.rows_of(theirs), teamfacts.rows_of(shown)
 
     def refused(rel, line, text=None):
         """Why `line` (a page's name: `text` is what it says) may not go, or None."""
         got = share.check(line, env) if text is None else share.check_name(text, env)
         return got[0] if got and (got[0] == "secret" or prov.fact_tag(rel, line) not in approved) else None
 
-    for rel, rows in teamfacts._rows(facts).items():
+    for rel, rows in teamfacts.rows_of(facts).items():
         old = there.get(rel, [])
         known = set(prov.norm(l) for l in old)
         added = [i for i, l in enumerate(rows) if l.strip() and prov.norm(l) not in known]
         why = dict((i, refused(rel, rows[i])) for i in added)
         if rel != "memory.md" and added:
-            why = _screen_page(rows, added, why)
+            why = screen_page(rows, added, why)
             for first, last in share.logins("\n".join(rows)):  # a command over lines, of which none tells it alone
                 why.update((i, "word") for i in range(first, last + 1) if i in why and not why[i] and first < last
                            and prov.fact_tag(rel, rows[i]) not in approved)
@@ -173,9 +174,9 @@ def _screen(facts, theirs, shown, approved, env):
                 why = dict((i, why[i] or name) for i in added)
         if not any(why.values()):
             continue
-        why = _whole(rel, rows, why)
+        why = with_whole_blocks(rel, rows, why)
         left, i, replaced = [], 0, _Replaced(rel, seen.get(rel, []), rows)
-        for piece in teamfacts._pieces(rel, rows):
+        for piece in teamfacts.pieces_of(rel, rows):
             l, at, i = piece[0], i, i + len(piece)
             if not why.get(at):
                 left += piece
@@ -189,9 +190,9 @@ def _screen(facts, theirs, shown, approved, env):
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in left]
         else:
-            teamfacts._set_page(out, rel[6:], left)
+            teamfacts.set_page(out, rel[6:], left)
     out["lines"] = {}
-    for k in teamfacts._keys(out):
+    for k in teamfacts.keys_of(out):
         rec = facts["lines"].get(k) or shown["lines"].get(k)
         if rec:
             out["lines"][k] = rec if rec == shown["lines"].get(k) else _screen_record(rec, env)
@@ -209,11 +210,11 @@ def _screen(facts, theirs, shown, approved, env):
     return out, held, names
 
 
-def _whole(rel, rows, why):
+def with_whole_blocks(rel, rows, why):
     """`why` ({number of a line of `rows`: why it stays, or None}) with all lines of a code block that holds a refused one:
     "secret" when one is, as the block is not kept without it."""
     out, at = dict(why), 0
-    for piece in teamfacts._pieces(rel, rows):
+    for piece in teamfacts.pieces_of(rel, rows):
         there = range(at, at + len(piece))
         at += len(piece)
         got = [why[i] for i in there if why.get(i)]
@@ -226,11 +227,11 @@ class _Replaced(object):
     """What of the team's lines `seen` of file `rel` is not in mine, `rows`, as something of mine took its place."""
 
     def __init__(self, rel, seen, rows):
-        self.pieces, self.have = teamfacts._pieces(rel, seen), set(teamfacts._pieces(rel, rows))
+        self.pieces, self.have = teamfacts.pieces_of(rel, seen), set(teamfacts.pieces_of(rel, rows))
         self.of_key, self.of_line = {}, {}  # {a line's key: its piece's number}, {a line of code blocks: their numbers}
         for i, piece in enumerate(self.pieces):
             self.of_key.update((prov.key(rel, l), i) for l in piece if prov.eligible(rel, l))
-            for l in set(teamfacts._content(piece)) if len(piece) > 1 else ():
+            for l in set(teamfacts.content(piece)) if len(piece) > 1 else ():
                 self.of_line.setdefault(l, []).append(i)
 
     def by(self, piece, was):
@@ -239,17 +240,17 @@ class _Replaced(object):
         hits = list(dict.fromkeys(self.of_key[k] for k in was if k in self.of_key))
         if not hits and len(piece) > 1:
             shared = {}
-            for l in set(teamfacts._content(piece)):
+            for l in set(teamfacts.content(piece)):
                 for i in self.of_line.get(l, ()):
                     if self.pieces[i] not in self.have:
                         shared[i] = shared.get(i, 0) + 1
             hits = [max(sorted(shared), key=shared.get)] if shared else []
         hits = [self.pieces[i] for i in hits if self.pieces[i] not in self.have]
         self.have.update(hits)
-        return teamfacts._lines(hits)
+        return teamfacts.lines_of(hits)
 
 
-def _screen_page(rows, added, why):
+def screen_page(rows, added, why):
     """`why` ({number of an added line: why it stays, or None}) with the secrets only a page's lines together show."""
     import transcripts
     starts, text = [], ""
@@ -271,7 +272,7 @@ _SHAPES = {"source": re.compile("|".join(prov.SOURCES)), "evidence": re.compile(
            "learned": teamfacts.STAMP, "said": teamfacts.STAMP, "was": teamfacts.LINE_KEY}  # what these fields of a record may say
 
 
-def _slug_passes(slug):
+def slug_passes(slug):
     """Whether a repository's slug may stand in a record: one may be called `acme/token-service`, so words are no reason."""
     return len(slug) <= prov.TEAM_REPO["slug"] and not wiki.secret_problem(slug) and not share.KEY_NAME.search(slug)
 
@@ -285,7 +286,7 @@ def _screen_record(record, env):
     if "repo" in out:
         out["repo"] = dict((k, v) for k, v in out["repo"].items() if (
             _HASH.fullmatch(v) if k == "commit" else
-            k == "slug" and _slug_passes(v) or ok(v)))
+            k == "slug" and slug_passes(v) or ok(v)))
     if "files" in out:
         out["files"] = [dict(((k, v) for k, v in x.items() if k != "sha1" or _HASH.fullmatch(v)),
                              symbols=[s for s in x.get("symbols") or [] if ok(s)]) for x in out["files"]
@@ -293,11 +294,11 @@ def _screen_record(record, env):
     return out
 
 
-def _blobs(facts):
+def blobs(facts):
     """{path: content} of the files of the facts branch."""
     def js(value):
         return json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
     out = dict(("pages/" + n, text) for n, text in facts["pages"].items())
-    out.update({"memory.md": "".join(teamfacts._bullet(e) + "\n" for e in facts["memory"]), "forgotten.json": js(facts["forgotten"]),
+    out.update({"memory.md": "".join(teamfacts.bullet(e) + "\n" for e in facts["memory"]), "forgotten.json": js(facts["forgotten"]),
                 ".meta.json": js({"version": teamfacts.VERSION, "lines": facts["lines"]})})
     return dict((p, text.encode("utf-8", "replace")) for p, text in out.items())

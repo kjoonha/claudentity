@@ -44,10 +44,10 @@ def eligible(link, cwd):
 
 # ---------------------------------------------------------------- syncing
 
-def _changes(before, after):
+def changes_between(before, after):
     """([key of a line only `after` has], [one only `before` has that none of those replaced], {new key: the keys it
     replaced}) of two facts."""
-    old, now = teamfacts._keys(before), teamfacts._keys(after)
+    old, now = teamfacts.keys_of(before), teamfacts.keys_of(after)
     new, gone, replaced = [k for k in now if k not in old], dict.fromkeys(k for k in old if k not in now), {}
     for k in new:
         was = (after["lines"].get(k) or {}).get("was")
@@ -64,18 +64,18 @@ def _log_received(ident, mine, merged, changes, since):
     import learnbase
     import learnlog
     new, gone, replaced = changes
-    now = teamfacts._keys(merged)
-    lines = dict(teamfacts._keys(mine), **now)
+    now = teamfacts.keys_of(merged)
+    lines = dict(teamfacts.keys_of(mine), **now)
     forgot = dict((e["tag"], e["by"]) for e in merged["forgotten"])
     groups = {}  # (file, or the key of a memory line; added?): keys
     for keys, added in ((new, True), (gone, False)):
         for k in keys:
-            groups.setdefault((k if teamfacts._rel(k) == "memory.md" else teamfacts._rel(k), added), []).append(k)
+            groups.setdefault((k if teamfacts.rel_of(k) == "memory.md" else teamfacts.rel_of(k), added), []).append(k)
     rows = []
     for (what, added), keys in groups.items():
         if not added and (what, True) in groups:
             continue  # a page's row of new lines tells what they replaced
-        rel, text = teamfacts._rel(what), prov.norm(lines[keys[0]])
+        rel, text = teamfacts.rel_of(what), prov.norm(lines[keys[0]])
         row = {"time": wiki.stamp(), "identity": ident, "wiki": learnbase.TEAM, "session": None,
                "target": "memory" if rel == "memory.md" else "page"}
         if row["target"] == "page":
@@ -114,7 +114,7 @@ def _apply_default(name, own, folder, default):
             core.log_feedback("team", "the soul.md of the team of %s is not used: refused by the check, or over %d "
                               "characters" % (name, wiki.SOUL_CHARS))
     if "rules" in default:
-        text = "".join(teamfacts._bullet(e) + "\n" for e in default["rules"])
+        text = "".join(teamfacts.bullet(e) + "\n" for e in default["rules"])
         if (wiki.read_text(os.path.join(folder, "rules.md")) or "") != text:
             wiki._write(os.path.join(folder, "rules.md"), text)
     if "rules" in default or "soul" in default:
@@ -124,7 +124,7 @@ def _apply_default(name, own, folder, default):
 
 def _receive(name, ident, link, base, unsure, author, roots, came, default, done):
     """The part of a sync under the records lock: merge what came into the team's wiki, and move what may not leave this
-    machine to the own notes (`unsure`: see _settled). Returns (what the facts branch should show, the _print of what is
+    machine to the own notes (`unsure`: see settled). Returns (what the facts branch should show, the _print of what is
     here, None when some of it is not sent). In an order in which a stop anywhere loses nothing and takes nothing for this
     machine's that is not: what is taken out of the team's wiki is first written where it goes, base.json says what comes
     before the first of it is written, and that the wiki is level with it after the last."""
@@ -133,27 +133,27 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     now = core.team_link(name) or {}
     if core.identities().get(name) != ident or (now.get("team"), now.get("url")) != (link["team"], link["url"]):
         raise teamgit.TeamError("identity %s was renamed, removed or unlinked during the sync" % name)
-    own, folder = core.identity_wiki_path(name), teamstate._state(ident, "wiki")
+    own, folder = core.identity_wiki_path(name), teamstate.state_path(ident, "wiki")
     commit, theirs, shown, unread = came
     facts = base["facts"]
     raw = teamfacts.load(folder, facts) if os.path.isdir(folder) else facts
-    mine = teamstate._outgoing(raw, facts, author, roots)
+    mine = teamstate.outgoing(raw, facts, author, roots)
     merged, lost = teamfacts.merge(facts, mine, shown)
-    now, overlap = teamfacts._keys(merged), []
+    now, overlap = teamfacts.keys_of(merged), []
     forgot = set(e["tag"] for e in merged["forgotten"])
 
     def keep(rel, rows, default):
         why = dict((i, "secret" if wiki.secret_problem(l) else None) for i, l in enumerate(rows))
         if rel != "memory.md":  # together: a key block's inner lines have no form of their own
-            why = teamgate._screen_page(rows, sorted(why), why)
-        why = teamgate._whole(rel, rows, dict((i, why[i] or default) for i in why))
+            why = teamgate.screen_page(rows, sorted(why), why)
+        why = teamgate.with_whole_blocks(rel, rows, dict((i, why[i] or default) for i in why))
         overlap.extend((rel, l, why[i]) for i, l in enumerate(rows))
     for page, rows in lost:
         keep("pages/" + page, rows, "conflict")
-    for rel, rows in teamfacts._rows(mine).items() if unsure else ():
-        left_out = set(teamfacts._pieces(rel, [l for r, l, _ in overlap if r == rel]))
+    for rel, rows in teamfacts.rows_of(mine).items() if unsure else ():
+        left_out = set(teamfacts.pieces_of(rel, [l for r, l, _ in overlap if r == rel]))
         open_lines = []
-        for piece in dict.fromkeys(teamfacts._pieces(rel, rows)):
+        for piece in dict.fromkeys(teamfacts.pieces_of(rel, rows)):
             keys = [prov.key(rel, l) for l in piece if prov.eligible(rel, l)]
             some = tuple(l for l in piece if l.strip())
             if some not in left_out and any(k in unsure and k not in now and (len(piece) > 1 or prov.key_tag(k) not in
@@ -162,7 +162,7 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
         keep(rel, open_lines, "review")
 
     gone_home = set(prov.key(rel, l) for rel, l, _ in overlap)
-    new, gone, replaced = _changes(mine, merged)
+    new, gone, replaced = changes_between(mine, merged)
     gone = [k for k in gone if k not in gone_home]
     done["pulled"] += len(new) + len(gone)
     _log_received(ident, mine, merged, (new, gone, replaced), base.get("log") or 0)
@@ -171,37 +171,38 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     if tags:
         learnlog.forget_links(ident, learnbase.team_owner(ident), None, None, tags=tags)
 
-    kept, held, names = teamgate._screen(merged, theirs, shown, teamstate._approved(ident), share.machine())
+    kept, held, names = teamgate.screen(merged, theirs, shown, teamstate.approved_tags(ident), share.machine())
     # before base.json says that it came; not written, the sync stops here and the next one looks again: without the note
     # an undo would take the teammate's fact out for everybody
-    teamstate._note_both(ident, facts, mine, shown, kept)
+    teamstate.note_both(ident, facts, mine, shown, kept)
     held = overlap + held
     done["held"] += len(held) + len(names)
     for rel in sorted(set(rel for rel, _, why in held if why != "secret")):
         text = mine["pages"].get(rel[6:], "")
         page = text.split("\n")[0]
         rows = [l for r, l, why in held if r == rel and why != "secret"]
-        teamstate._to_own(own, rel, rows if rel == "memory.md" else teamstate._with_blanks(rows, text),
-                          page if wiki.WHEN.match(page) and len(page) <= wiki.WHEN_CHARS and teamgate._readable(page) else None, raw["lines"])
+        teamstate.to_own(own, rel, rows if rel == "memory.md" else teamstate.with_blanks(rows, text),
+                          page if wiki.WHEN.match(page) and len(page) <= wiki.WHEN_CHARS and teamgate.readable(page) else None,
+                           raw["lines"])
     for rel, l, why in held + [(rel, rel[6:], why) for rel, why in names]:
         teamstate.hold(ident, rel, l, why)
     path = os.path.join(folder, prov.ROOTS_FILE)
-    roots = dict((s, root) for s, root in roots.items() if teamgate._slug_passes(s))  # no record names another one
+    roots = dict((s, root) for s, root in roots.items() if teamgate.slug_passes(s))  # no record names another one
     if roots and dict(core.user_json(path), **roots) != core.user_json(path):  # before the records that said so go
         os.makedirs(folder, exist_ok=True)
         core.write_json_atomic(path, dict(core.user_json(path), **roots))
     if shown != facts or base.get("incoming") or base.get("pending"):
-        teamstate._write_base(ident, base.get("commit"), facts, log=base.get("log") or 0,
+        teamstate.write_base(ident, base.get("commit"), facts, log=base.get("log") or 0,
                               incoming={"commit": commit, "facts": shown})
-    teamstate._write_wiki(folder, kept)
-    teamstate._write_base(ident, commit, shown)
+    teamstate.write_wiki(folder, kept)
+    teamstate.write_base(ident, commit, shown)
     _apply_default(name, own, folder, default)
     here = None if any(kept["pages"].get(n) != shown["pages"].get(n) for n in unread) else _print(own, folder)
     for n in unread:  # what is there of it is not known here: it stays as it is
         kept["pages"].pop(n, None)
         if n in shown["pages"]:
             kept["pages"][n] = shown["pages"][n]
-    kept["lines"] = dict((k, kept["lines"].get(k) or shown["lines"][k]) for k in teamfacts._keys(kept)
+    kept["lines"] = dict((k, kept["lines"].get(k) or shown["lines"][k]) for k in teamfacts.keys_of(kept)
                          if k in kept["lines"] or k in shown["lines"])
     return kept, here
 
@@ -223,7 +224,7 @@ def _print(own, folder):
 
 
 def _where_from(cwd, link):
-    """`cwd` when it is in a checkout whose pointer names the team (_checkout has something to find), else None."""
+    """`cwd` when it is in a checkout whose pointer names the team (checkout_of has something to find), else None."""
     there = teamgit.pointer(cwd) if cwd else None
     return prov.fwd(str(cwd)) if teamgit.names_team(there, link) else None
 
@@ -231,9 +232,9 @@ def _where_from(cwd, link):
 def _write_level(ident, link, remote, facts_commit, here, cwd):
     """level.json, what _idle compares: the remote's two commits and the hash of what is here after a sync that left
     nothing open."""
-    old = core.user_json(teamstate._state(ident, "level.json")).get("seen")
+    old = core.user_json(teamstate.state_path(ident, "level.json")).get("seen")
     seen = [c for c in old if c != cwd] if isinstance(old, list) else []
-    core.write_json_atomic(teamstate._state(ident, "level.json"), {
+    core.write_json_atomic(teamstate.state_path(ident, "level.json"), {
         "version": teamfacts.VERSION, "team": link["team"], "url": link["url"], "facts": facts_commit,
         "default": remote.default_commit(), "here": here, "seen": (seen + [cwd] if cwd else seen)[-50:]})
 
@@ -241,7 +242,7 @@ def _write_level(ident, link, remote, facts_commit, here, cwd):
 def _idle(name, ident, link, cwd, remote):
     """Whether there is nothing to do: the last sync ended well and left nothing open, and neither what is here nor the
     remote has changed since. Asks the remote only when the rest says so."""
-    level, base, status = (core.user_json(teamstate._state(ident, n + ".json")) for n in ("level", "base", "status"))
+    level, base, status = (core.user_json(teamstate.state_path(ident, n + ".json")) for n in ("level", "base", "status"))
     if not status.get("synced") or status.get("error") or base.get("pending") or base.get("incoming"):
         return False
     now = [teamfacts.VERSION, link["team"], link["url"], base.get("commit")]
@@ -249,39 +250,39 @@ def _idle(name, ident, link, cwd, remote):
         return False
     if cwd and cwd not in (level.get("seen") or []):
         return False
-    if level.get("here") != _print(core.identity_wiki_path(name), teamstate._state(ident, "wiki")):
+    if level.get("here") != _print(core.identity_wiki_path(name), teamstate.state_path(ident, "wiki")):
         return False
     return remote.heads() == (level["facts"], level.get("default"))
 
 
 def _sync(name, ident, link, cwd, done):
     """sync's work, under the team's lock; `done` gets the counts."""
-    remote, checkout = teamgit.Remote(teamstate._state(ident, "repo"), link["url"], None), _where_from(cwd, link)
+    remote, checkout = teamgit.Remote(teamstate.state_path(ident, "repo"), link["url"], None), _where_from(cwd, link)
     if _idle(name, ident, link, checkout, remote):
         return
     remote.author = teamgit.user_name(cwd or core.claudentity_home())
     for _ in range(teamstate.TRIES):
         remote.fetch()
-        base, commit = teamstate._read_base(ident), remote.facts_commit()
+        base, commit = teamstate.read_base(ident), remote.facts_commit()
         last = base and (base.get("commit") or (base.get("incoming") or {}).get("commit"))
         if last and not commit:
             raise teamgit.TeamError("the branch %s, which held the team's facts, is gone from the repository. Nothing was sent, and "
                                     "the facts stay here. To bring it back: git --git-dir \"%s\" push %s %s:refs/heads/%s . If the "
                                     "team has ended: claudentity team leave %s"
                                     % (teamgit.BRANCH, prov.fwd(remote.path), remote.url, last, teamgit.BRANCH, name))
-        if not os.path.isdir(teamstate._state(ident, "wiki")):  # the copy here is gone, not the team's facts: it is made anew
+        if not os.path.isdir(teamstate.state_path(ident, "wiki")):  # the copy here is gone, not the team's facts: it is made anew
             base = None
-        base, unsure = teamstate._settled(ident, remote, base) if base else ({"facts": teamfacts._empty()}, set())
-        default = teamgate._fetch_default(remote, link, teamstate._state(ident, "default.json"))
+        base, unsure = teamstate.settled(ident, remote, base) if base else ({"facts": teamfacts.empty()}, set())
+        default = teamgate.fetch_default(remote, link, teamstate.state_path(ident, "default.json"))
         if default.get("public") is True and link.get("auto") is True:
             _went_public(name, ident, link)
-        theirs, unread = teamgate._fetch_facts(remote, base["facts"])
-        shown, hidden = teamgate._visible(theirs)
-        roots = teamstate._checkout(cwd, link)
+        theirs, unread = teamgate.fetch_facts(remote, base["facts"])
+        shown, hidden = teamgate.visible(theirs)
+        roots = teamstate.checkout_of(cwd, link)
         with core.locked(timeout=teamstate.RECORDS_WAIT):
             kept, here = _receive(name, ident, link, base, unsure, remote.author, roots, (commit, theirs, shown, unread),
                                   default, done)
-        before, after = teamgate._blobs(theirs), teamgate._blobs(teamgate._with_hidden(kept, theirs, hidden))
+        before, after = teamgate.blobs(theirs), teamgate.blobs(teamgate.with_hidden(kept, theirs, hidden))
         change = dict((p, after.get(p)) for p in set(before) | set(after) if before.get(p) != after.get(p) or not commit)
         if commit and not change:
             _write_level(ident, link, remote, commit, here, checkout)
@@ -290,21 +291,22 @@ def _sync(name, ident, link, cwd, done):
             if b is not None and len(b) > teamfacts.MAX_FILE:
                 raise teamgit.TeamError("%s would be over %d bytes for the team: nothing was sent" % (p, teamfacts.MAX_FILE))
         sent = remote.commit(change, commit, commit is not None, teamstate.MESSAGE)
-        teamstate._write_base(ident, commit, shown, pending={"commit": sent, "facts": kept})
+        teamstate.write_base(ident, commit, shown, pending={"commit": sent, "facts": kept})
         try:
             remote.push(sent, teamgit.BRANCH)
         except teamgit.TeamError as e:
             if e.unsent:  # an answer: nothing is left open
-                teamstate._write_base(ident, commit, shown)
+                teamstate.write_base(ident, commit, shown)
             if isinstance(e, teamgit.Rejected):
                 continue
             raise
-        teamstate._write_base(ident, sent, kept)
+        teamstate.write_base(ident, sent, kept)
         _write_level(ident, link, remote, sent, here, checkout)
-        new, gone, _ = _changes(shown, kept)
+        new, gone, _ = changes_between(shown, kept)
         done["pushed"] += len(new) + len(gone)
         return
-    raise teamgit.TeamError("others pushed at the same time, %d times in a row: what was learned here goes with the next sync" % teamstate.TRIES)
+    raise teamgit.TeamError("others pushed at the same time, %d times in a row: what was learned here goes with the next sync"
+                            % teamstate.TRIES)
 
 
 def _went_public(name, ident, link):
@@ -315,7 +317,7 @@ def _went_public(name, ident, link):
         if not now or (now.get("team"), now.get("url")) != (link["team"], link["url"]) or now.get("auto") is not True:
             return
         core.write_json_atomic(os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), dict(now, auto=False))
-        path = teamstate._state(ident, "status.json")
+        path = teamstate.state_path(ident, "status.json")
         core.write_json_atomic(path, dict(core.user_json(path), public=wiki.stamp(), public_told=False))
     link["auto"] = False
 
@@ -324,7 +326,7 @@ def _write_status(ident, error):
     """status.json: {"synced": when the last sync without an error was, "tried": when the last one ended, "error": the last
     one's, "told": whether the user was told of that error, "public": when a sync found the repository public and stopped
     sharing by itself, "public_told": whether the user was told of that}."""
-    path = teamstate._state(ident, "status.json")
+    path = teamstate.state_path(ident, "status.json")
     old = core.user_json(path)
     core.write_json_atomic(path, dict(
         dict((k, old[k]) for k in ("public", "public_told") if k in old),
@@ -355,20 +357,20 @@ def sync(name, cwd=None):
                 done["error"] = "cannot read or write the team's files here: %s" % e
             except Exception as e:  # noqa: BLE001 - its text may hold a fact: only its kind is told
                 done["error"] = "the sync failed: %s" % type(e).__name__
-                core.log_feedback("team", "sync of %s: %s in %s" % (name, type(e).__name__, _where(e)))
+                core.log_feedback("team", "sync of %s: %s in %s" % (name, type(e).__name__, crash_site(e)))
             _write_status(ident, done["error"])
     except (core.StateError, OSError) as e:
         done["error"] = str(e)
     return done
 
 
-def _where(e):
+def crash_site(e):
     """The function and line an exception came from."""
     last = traceback.extract_tb(e.__traceback__)[-1]
     return "%s:%d" % (last.name, last.lineno)
 
 
-def _beyond(some, others):
+def beyond(some, others):
     """The pieces of `some` that `others` has not, or has fewer of; blank lines aside."""
     left, out = Counter(others), []
     for p in some:
@@ -390,23 +392,23 @@ def change(before, after, old, new, forgot=()):
             continue
         was, now = teamfacts.pieces(rel, before.get(rel)), teamfacts.pieces(rel, after.get(rel))
         out["before"][rel] = before.get(rel)
-        for p in _beyond(now, was):
+        for p in beyond(now, was):
             out["added"].append([rel, "\n".join(p)])
-            for k in teamfacts._key_set(rel, p):
+            for k in teamfacts.key_set(rel, p):
                 was_key = new[k].get("supersedes") if isinstance(new.get(k), dict) else None
                 if was_key:
                     out["was"][k] = [was_key]
-        for p in _beyond(was, now):
-            records = dict((k, old[k]) for k in teamfacts._key_set(rel, p) if k in old)
+        for p in beyond(was, now):
+            records = dict((k, old[k]) for k in teamfacts.key_set(rel, p) if k in old)
             out["removed"].append([rel, "\n".join(p), records if len(p) > 1 else next(iter(records.values()), None)])
         # what no record names (one line replaced by two, or twice in one go): by where they stood
         told = set(k for keys in out["was"].values() for k in keys)
         for what, i, j, x, y in SequenceMatcher(None, was, now, False).get_opcodes():
             if what != "replace":
                 continue
-            gone = set(k for p in was[i:j] for k in teamfacts._key_set(rel, p)) - told
+            gone = set(k for p in was[i:j] for k in teamfacts.key_set(rel, p)) - told
             gone = sorted(k for k in gone if prov.key_tag(k) not in forgot)
-            for k in set(k for p in now[x:y] for k in teamfacts._key_set(rel, p)) if gone else ():
+            for k in set(k for p in now[x:y] for k in teamfacts.key_set(rel, p)) if gone else ():
                 out["was"][k] = out["was"].get(k, []) + gone
     return out if out["added"] or out["removed"] else None
 
@@ -423,16 +425,16 @@ def undone(folder, done, also):
         now, was = teamfacts.pieces(rel, texts.get(rel)), teamfacts.pieces(rel, done["before"][rel])
         came = [tuple(x[1].split("\n")) for x in done["added"] if x[0] == rel]
         gone = [(tuple(x[1].split("\n")), x[2]) for x in done["removed"] if x[0] == rel]
-        news = set().union(*[teamfacts._key_set(rel, p) for p in came])
+        news = set().union(*[teamfacts.key_set(rel, p) for p in came])
         followed = set()  # the lines that somebody's line here has replaced
         for p in now:
-            for k in teamfacts._key_set(rel, p) - news:
+            for k in teamfacts.key_set(rel, p) - news:
                 rec = records.get(k) if isinstance(records.get(k), dict) else {}
                 followed.update(x for x in (rec.get("was"), rec.get("supersedes")) if isinstance(x, str))
         rows, stay, others = list(now), [], []
         heads = [p for p in came if wiki.WHEN.match(p[0].strip())]
         for p in reversed(came):
-            keys = teamfacts._key_set(rel, p)
+            keys = teamfacts.key_set(rel, p)
             if p in heads and not any(wiki.WHEN.match(q[0].strip()) for q, _ in gone):
                 continue  # a page's first line: it goes with the page
             if p in rows and not keys & also:
@@ -440,19 +442,19 @@ def undone(folder, done, also):
                 taken |= keys
             else:
                 stay.append(p)
-        replaced = set(x for p in stay for k in teamfacts._key_set(rel, p) for x in done["was"].get(k, []))
+        replaced = set(x for p in stay for k in teamfacts.key_set(rel, p) for x in done["was"].get(k, []))
         places = {}
         for i, p in enumerate(was):
             places.setdefault(p, []).append(i)
         numbers = set()
         for p, rec in gone:
-            keys = teamfacts._key_set(rel, p)
+            keys = teamfacts.key_set(rel, p)
             if keys & replaced or p in stay or p in rows or not places.get(p):
                 continue
             if keys & followed:
                 others.append(p)
                 continue
-            if len(p) > 1 and any(len(q) > 1 and set(teamfacts._content(p)) & set(teamfacts._content(q)) for q in stay):
+            if len(p) > 1 and any(len(q) > 1 and set(teamfacts.content(p)) & set(teamfacts.content(q)) for q in stay):
                 continue
             if wiki.WHEN.match(p[0].strip()) and rows and wiki.WHEN.match(rows[0][0].strip()):
                 continue  # somebody gave the page another one
@@ -461,7 +463,7 @@ def undone(folder, done, also):
             back.update((k, rec.get(k) if len(p) > 1 else rec or None) for k in keys)
         if not rows:  # the file as it was, its blank lines too
             numbers |= set(i for i, p in enumerate(was) if not any(l.strip() for l in p))
-        lines = teamfacts._lines(teamfacts._put_back(rows, was, numbers))
+        lines = teamfacts.lines_of(teamfacts.put_back(rows, was, numbers))
         taken -= set(prov.key(rel, l) for l in lines)
         left += ["\n".join(p) if len(p) > 1 else prov.norm(p[0]) for p in stay[::-1] + others]
         if rel == "memory.md":
@@ -476,6 +478,6 @@ def undone(folder, done, also):
 def unapproved(ident, keys):
     """The lines with `keys` of the team's wiki here that the next sync will hold back: the team did not have them at the
     last one, and the user of this machine has not approved what the check says of them."""
-    base, facts = (teamstate._read_base(ident) or {}).get("facts") or teamfacts._empty(), teamfacts.load(teamstate._state(ident, "wiki"))
-    _, held, _ = teamgate._screen(dict(facts, lines={}), base, base, teamstate._approved(ident), share.machine())
+    base, facts = (teamstate.read_base(ident) or {}).get("facts") or teamfacts.empty(), teamfacts.load(teamstate.state_path(ident, "wiki"))
+    _, held, _ = teamgate.screen(dict(facts, lines={}), base, base, teamstate.approved_tags(ident), share.machine())
     return [prov.norm(l) for rel, l, _ in held if prov.key(rel, l) in keys]

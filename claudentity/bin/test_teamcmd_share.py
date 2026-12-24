@@ -37,7 +37,7 @@ class TestShare(Commands):
         self.know(WORD)
         got = self.ask("share", "deploy", code=1)
         self.assertEqual([(c["tag"], c["why"]) for c in got["candidates"]], [(self.tag(WORD), "word")])
-        self.assertNotIn(self.tag(WORD), teamstate._approved(self.id("shop")))
+        self.assertNotIn(self.tag(WORD), teamstate.approved_tags(self.id("shop")))
         self.assertEqual((self.there(), self.own_facts()), ("- " + LINT, [WORD]))
         self.ask("share", "--tags", self.tag(WORD))
         self.assertIn(WORD, self.there())

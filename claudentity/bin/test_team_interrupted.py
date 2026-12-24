@@ -22,8 +22,8 @@ class TestInterrupted(TwoHomes):
     branch is at says what it has."""
 
     # every function of a sync that writes or pushes; wiki._write: the files of the team's wiki one by one
-    STEPS = [(teamgit.Remote, "fetch"), (team, "_log_received"), (learnlog, "forget_links"), (teamstate, "_to_own"), (teamstate, "hold"),
-             (wiki, "_write"), (teamstate, "_write_wiki"), (teamstate, "_write_base"), (team, "_apply_default"), (teamgit.Remote, "commit"),
+    STEPS = [(teamgit.Remote, "fetch"), (team, "_log_received"), (learnlog, "forget_links"), (teamstate, "to_own"), (teamstate, "hold"),
+             (wiki, "_write"), (teamstate, "write_wiki"), (teamstate, "write_base"), (team, "_apply_default"), (teamgit.Remote, "commit"),
              (teamgit.Remote, "push"), (team, "_write_level")]
 
     def test_a_stop_after_any_step(self):

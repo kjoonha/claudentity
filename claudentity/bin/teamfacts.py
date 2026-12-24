@@ -19,42 +19,42 @@ STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")  # wiki.stamp's
 LINE_KEY = re.compile(r"(?:memory\.md|pages/[a-z0-9-]+\.md)#[0-9a-f]{12}")
 
 
-def _empty():
+def empty():
     return {"memory": [], "pages": {}, "lines": {}, "forgotten": []}
 
 
-def _page_name(name):
+def page_name(name):
     return bool(wiki.PAGE.fullmatch(name)) and name not in wiki.TOP and not DEVICE.fullmatch(name)
 
 
-def _bullet(entry):
+def bullet(entry):
     return "- " + entry
 
 
-def _rows(facts):
+def rows_of(facts):
     """{file: its lines} of facts."""
-    out = {"memory.md": [_bullet(e) for e in facts["memory"]]}
+    out = {"memory.md": [bullet(e) for e in facts["memory"]]}
     out.update(("pages/" + n, facts["pages"][n].rstrip("\n").split("\n")) for n in sorted(facts["pages"]))
     return out
 
 
-def _keys(facts):
+def keys_of(facts):
     """{key: line} of the lines of facts that get a record."""
-    return dict((prov.key(rel, l), l) for rel, rows in _rows(facts).items() for l in rows if prov.eligible(rel, l))
+    return dict((prov.key(rel, l), l) for rel, rows in rows_of(facts).items() for l in rows if prov.eligible(rel, l))
 
 
-def _rel(key):
+def rel_of(key):
     return key.split("#", 1)[0]
 
 
-def _json(text):
+def parse_json(text):
     try:
         return json.loads(text or "")
     except (ValueError, RecursionError):
         return None
 
 
-def _entries(text):
+def entries(text):
     return list(dict.fromkeys(" ".join(e.split()) for e in wiki.entries_of(text)))
 
 
@@ -71,21 +71,21 @@ def _forgotten(data):
         rel = got.get("rel") or ""
         if re.fullmatch(r"[0-9a-f]{8}", got.get("tag") or "") and STAMP.fullmatch(got.get("time") or ""):
             out[got["tag"]] = {"tag": got["tag"], "text": got.get("text") or None,
-                               "rel": rel if rel == "memory.md" or rel.startswith("pages/") and _page_name(rel[6:]) else None,
+                               "rel": rel if rel == "memory.md" or rel.startswith("pages/") and page_name(rel[6:]) else None,
                                "time": got["time"], "by": got.get("by") or None}
     return list(out.values())
 
 
-def _facts_in(read, names):
+def facts_in(read, names):
     """The facts in the files `read(rel)` gives (a text, None: no such file), with the pages `names`. `lines` holds the
     records as they stand there; `forgotten` is None when its file is missing or broken."""
     pages = dict((n, (read("pages/" + n) or "").strip("\n")) for n in names)
-    facts = {"memory": _entries(read("memory.md")), "pages": dict((n, t + "\n") for n, t in pages.items() if t.strip()),
-             "forgotten": _forgotten(_json(read("forgotten.json")))}
-    meta = _json(read(".meta.json"))
+    facts = {"memory": entries(read("memory.md")), "pages": dict((n, t + "\n") for n, t in pages.items() if t.strip()),
+             "forgotten": _forgotten(parse_json(read("forgotten.json")))}
+    meta = parse_json(read(".meta.json"))
     records = meta.get("lines") if isinstance(meta, dict) else None
     records = records if isinstance(records, dict) else {}
-    facts["lines"] = dict((k, records[k]) for k in _keys(facts) if isinstance(records.get(k), dict))
+    facts["lines"] = dict((k, records[k]) for k in keys_of(facts) if isinstance(records.get(k), dict))
     return facts
 
 
@@ -96,15 +96,15 @@ def load(folder, base=None):
         path = os.path.join(folder, *rel.split("/"))
         return wiki.CONTROL.sub("", files.read_text(path, errors="replace")) if os.path.exists(path) else None
     there = os.path.join(folder, "pages")
-    facts = _facts_in(read, [n for n in sorted(os.listdir(there)) if _page_name(n)] if os.path.isdir(there) else [])
-    base = base or _empty()
+    facts = facts_in(read, [n for n in sorted(os.listdir(there)) if page_name(n)] if os.path.isdir(there) else [])
+    base = base or empty()
     if read("memory.md") is None:
         facts["memory"] = list(base["memory"])
     if not os.path.isdir(there):
         facts["pages"] = dict(base["pages"])
     if facts["forgotten"] is None:
         facts["forgotten"] = list(base["forgotten"])
-    for k in _keys(facts):
+    for k in keys_of(facts):
         if k not in facts["lines"] and k in base["lines"]:
             facts["lines"][k] = base["lines"][k]
     return facts
@@ -131,7 +131,7 @@ FENCE = re.compile(r"\s*(?:[-*+]\s+)?(`{3,}(?=[^`]*$)|~{3,})")
 FENCE_END = re.compile(r"\s*(?:[-*+]\s+)?(`{3,}|~{3,})\s*$")
 
 
-def _units(rows):
+def units_of(rows):
     """[(the blank lines before it, its lines)] of the units of a page's lines `rows`: a line, or a whole code block."""
     out, blank, block, mark = [], [], [], None
     for l in rows:
@@ -153,22 +153,22 @@ def _units(rows):
     return out + [(blank, tuple(block))] if mark else out
 
 
-def _pieces(rel, rows):
+def pieces_of(rel, rows):
     """The lines `rows` of file `rel` as [(line,)], with each code block of a page in one piece, its lines together."""
     if rel == "memory.md":
         return [(l,) for l in rows]
     out, n = [], 0
-    for blank, unit in _units(rows):
+    for blank, unit in units_of(rows):
         out += [(l,) for l in blank] + [unit]
         n += len(blank) + len(unit)
     return out + [(l,) for l in rows[n:]]  # blank lines at its end
 
 
-def _lines(pieces):
+def lines_of(pieces):
     return [l for piece in pieces for l in piece]
 
 
-def _content(unit):
+def content(unit):
     """The lines of a unit that say something: not a code block's blank lines, nor the marks around it."""
     return [l for l in unit[1:] if l.strip() and not FENCE_END.match(l)] if FENCE.match(unit[0]) else list(unit)
 
@@ -178,8 +178,8 @@ class _Side(object):
     stand there. The numbers tell copies of a unit apart: a copy that stands in `base` too has the same one there."""
 
     def __init__(self, rows, base=None):
-        units = _units(rows)
-        self.lines = set(l for _, unit in units for l in _content(unit))
+        units = units_of(rows)
+        self.lines = set(l for _, unit in units for l in content(unit))
         self.row = [unit for _, unit in units]
         numbers = _numbers(self.row, base.row if base else [])
         self.units = dict(((unit, n), blank) for (blank, unit), n in zip(units, numbers))
@@ -276,7 +276,7 @@ def _merge_rows(base, mine, theirs):
             near = i if (unit, n) in at else near
         elif unit in have:
             continue  # it says nothing new
-        elif i in both or unit in had or any(l in gone for l in _content(unit)):
+        elif i in both or unit in had or any(l in gone for l in content(unit)):
             lost += [l for l in unit if l.strip()]
         else:
             have.add(unit)
@@ -295,8 +295,8 @@ def _merge_page(base, mine, theirs):
         return mine, []
     (was, old), (head, rows), (their, there) = (_head(t) for t in (base, mine, theirs))
     if not theirs:  # they took the page out: what I changed in it is left out
-        known = set(unit for _, unit in _units(old))
-        new = [l for _, unit in _units(rows) if unit not in known for l in unit if l.strip()]
+        known = set(unit for _, unit in units_of(old))
+        new = [l for _, unit in units_of(rows) if unit not in known for l in unit if l.strip()]
         return None, ([head] if head and head != was else []) + new
     head = head if mine else was  # a page I took out: what they added since stays
     lost = [head] if head and head not in (was, their) and their != was else []
@@ -312,8 +312,8 @@ def _head(text):
 
 
 def _loose(facts):
-    """_keys of the lines that stand outside code blocks."""
-    return dict((prov.key(rel, p[0]), p[0]) for rel, rows in _rows(facts).items() for p in _pieces(rel, rows)
+    """keys_of of the lines that stand outside code blocks."""
+    return dict((prov.key(rel, p[0]), p[0]) for rel, rows in rows_of(facts).items() for p in pieces_of(rel, rows)
                 if len(p) == 1 and prov.eligible(rel, p[0]))
 
 
@@ -321,20 +321,20 @@ def _without(facts, rel, drop):
     """Take the lines of file `rel` whose key is in `drop` out of facts, none out of a code block; a page left without
     content goes."""
     if rel == "memory.md":
-        facts["memory"] = [e for e in facts["memory"] if prov.key(rel, _bullet(e)) not in drop]
+        facts["memory"] = [e for e in facts["memory"] if prov.key(rel, bullet(e)) not in drop]
     elif rel[6:] in facts["pages"]:
-        pieces = _pieces(rel, _rows(facts)[rel])
-        _set_page(facts, rel[6:], _lines(p for p in pieces if len(p) > 1 or prov.key(rel, p[0]) not in drop))
+        pieces = pieces_of(rel, rows_of(facts)[rel])
+        set_page(facts, rel[6:], lines_of(p for p in pieces if len(p) > 1 or prov.key(rel, p[0]) not in drop))
 
 
-def _set_page(facts, name, rows):
+def set_page(facts, name, rows):
     if [l for l in rows if l.strip() and not wiki.WHEN.match(l.strip())]:
         facts["pages"][name] = "\n".join(rows) + "\n"
     else:
         facts["pages"].pop(name, None)
 
 
-def _whose(facts, k):
+def whose(facts, k):
     """What tells one person's learning of the line with key `k` from another's."""
     rec = facts["lines"].get(k) or {}
     return rec.get("by"), rec.get("said"), rec.get("learned")
@@ -344,33 +344,33 @@ def _learned_there(base, mine, theirs):
     """`mine` with the lines taken out here (by an undo, say) that somebody else has learned too since `base`: their
     record took the place of the one that was there. Not one that a line here replaced; a forgotten one goes again in
     merge, unless it was said after that."""
-    old, now, replaced = _keys(base), _keys(mine), set(rec.get("was") for rec in mine["lines"].values())
-    back = set(k for k in _keys(theirs) if k in old and k not in now and k not in replaced
-               and theirs["lines"].get(k) and _whose(theirs, k) != _whose(base, k))
+    old, now, replaced = keys_of(base), keys_of(mine), set(rec.get("was") for rec in mine["lines"].values())
+    back = set(k for k in keys_of(theirs) if k in old and k not in now and k not in replaced
+               and theirs["lines"].get(k) and whose(theirs, k) != whose(base, k))
     if not back:
         return mine
-    out, have = dict(mine, pages=dict(mine["pages"])), _rows(mine)
-    for rel, rows in _rows(theirs).items():
-        there, here = _pieces(rel, rows), _pieces(rel, have.get(rel, []))
-        inside = set(l for p in here if len(p) > 1 for l in _content(p))
-        numbers = set(i for i, p in enumerate(there) if _key_set(rel, p) & back
-                      and not (len(p) > 1 and inside & set(_content(p))))  # a block that was changed here is not gone
+    out, have = dict(mine, pages=dict(mine["pages"])), rows_of(mine)
+    for rel, rows in rows_of(theirs).items():
+        there, here = pieces_of(rel, rows), pieces_of(rel, have.get(rel, []))
+        inside = set(l for p in here if len(p) > 1 for l in content(p))
+        numbers = set(i for i, p in enumerate(there) if key_set(rel, p) & back
+                      and not (len(p) > 1 and inside & set(content(p))))  # a block that was changed here is not gone
         if not numbers:
             continue
         if not here and wiki.WHEN.match(there[0][0].strip()):
             numbers.add(0)
-        rows = _lines(_put_back(here, there, numbers))
+        rows = lines_of(put_back(here, there, numbers))
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in rows]
         else:
-            _set_page(out, rel[6:], rows)
+            set_page(out, rel[6:], rows)
     return out
 
 
 def merge(base, mine, theirs):
     """(the facts both sides' changes since `base` make, [(page, [my changes of lines that they changed too])]). Pure: it
     reads and changes nothing but its arguments' copies."""
-    out, lost = _empty(), []
+    out, lost = empty(), []
     mine = _learned_there(base, mine, theirs)
     out["memory"] = _merge_list(base["memory"], mine["memory"], theirs["memory"])
     for name in sorted(set(mine["pages"]) | set(theirs["pages"])):
@@ -391,9 +391,9 @@ def merge(base, mine, theirs):
     for side, other in ((mine, theirs), (theirs, mine)):
         known = set(base["memory"]) | set(other["memory"])
         for e in side["memory"]:
-            was = (side["lines"].get(prov.key("memory.md", _bullet(e))) or {}).get("was")
+            was = (side["lines"].get(prov.key("memory.md", bullet(e))) or {}).get("was")
             if was and e not in known:
-                new.setdefault(was, {}).setdefault(side is mine, []).append(prov.key("memory.md", _bullet(e)))
+                new.setdefault(was, {}).setdefault(side is mine, []).append(prov.key("memory.md", bullet(e)))
     drop = set()
     for both in new.values():
         if len(both) == 2:
@@ -415,21 +415,21 @@ def merge(base, mine, theirs):
             if tag in when and _said(record(k)) > when[tag]:
                 again.add(tag)
             elif tag in when:
-                drop.setdefault(_rel(k), set()).add(k)
+                drop.setdefault(rel_of(k), set()).add(k)
         for rel, keys in drop.items():
             _without(out, rel, keys)
         out["forgotten"] = [e for e in out["forgotten"] if e["tag"] not in again]
         newest = sorted((e["time"] for e in out["forgotten"]), reverse=True)[:KEEP_FORGOTTEN]
         out["forgotten"] = [e for e in out["forgotten"] if e["time"] >= newest[-1]] if newest else []
-    out["lines"] = dict((k, record(k)) for k in _keys(out) if record(k))
+    out["lines"] = dict((k, record(k)) for k in keys_of(out) if record(k))
     return out, lost
 
 
-def _level(base, here, came):
+def level(base, here, came):
     """The facts the wiki `here` is level with when nobody knows how far `came` got: the team's facts that a sync was
     writing here when it stopped, or those of a push without an answer. `base`: what it was level with before. What two of
     the three hold: so nothing that came counts as added here, and nothing that was not written yet as taken out here."""
-    out, old, now, new = _empty(), _rows(base), _rows(here), _rows(came)
+    out, old, now, new = empty(), rows_of(base), rows_of(here), rows_of(came)
     for rel in sorted(set(old) | set(new)):
         was, have, there = (side.get(rel, []) for side in (old, now, new))
         in_was, in_have, in_there = set(was), set(have), set(there)
@@ -437,18 +437,18 @@ def _level(base, here, came):
         if news and not news & in_have:  # a file is written whole: this one was not yet
             rows = was
         else:
-            rows = _put_back([l for l in there if l in in_was or l in in_have], was,
+            rows = put_back([l for l in there if l in in_was or l in in_have], was,
                              set(i for i, l in enumerate(was) if l in in_have and l not in in_there))
         if rel == "memory.md":
             out["memory"] = [l[2:] for l in rows]
         else:
-            _set_page(out, rel[6:], rows)
+            set_page(out, rel[6:], rows)
 
     def pick(was, have, there):  # a record or an entry that all may have: came's once it is written
         return there if there and (not was or have == there) else was or there
-    for k, line in _keys(out).items():
+    for k, line in keys_of(out).items():
         rec = here["lines"].get(k)
-        rec = pick(base["lines"].get(k), rec and _clean_record(rec, prov.norm(line)), came["lines"].get(k))
+        rec = pick(base["lines"].get(k), rec and clean_record(rec, prov.norm(line)), came["lines"].get(k))
         if rec:
             out["lines"][k] = rec
     tags = [dict((e["tag"], e) for e in side["forgotten"]) for side in (base, here, came)]
@@ -460,15 +460,15 @@ def _level(base, here, came):
 KEEP_FORGOTTEN = 200  # forgotten facts a team keeps (more only when they were forgotten in one second)
 
 
-def _clean_record(record, text):
+def clean_record(record, text):
     got = prov._team_record(record, text)
     if got is not None:
         del got["text"]  # the line says it
     return got
 
 
-def _put_back(rows, theirs, numbers):
-    """`rows` (lines, or _pieces) with those of `theirs` numbered `numbers`, each after the one it follows there. In one
+def put_back(rows, theirs, numbers):
+    """`rows` (lines, or pieces_of) with those of `theirs` numbered `numbers`, each after the one it follows there. In one
     pass: others choose how long these are."""
     places, at, after = {}, 0, {}
     for i in range(len(rows) - 1, -1, -1):
@@ -491,9 +491,9 @@ def _put_back(rows, theirs, numbers):
 
 
 def pieces(rel, text):
-    """The _pieces of the text of file `rel` (None: no file)."""
-    return _pieces(rel, text.rstrip("\n").split("\n")) if text else []
+    """The pieces_of of the text of file `rel` (None: no file)."""
+    return pieces_of(rel, text.rstrip("\n").split("\n")) if text else []
 
 
-def _key_set(rel, piece):
+def key_set(rel, piece):
     return set(prov.key(rel, l) for l in piece if prov.eligible(rel, l))

@@ -208,8 +208,8 @@ class TestMerge(unittest.TestCase):
         for here, level in ((f("a", "old", "mine", pages=page("p", "old", "mine")), base),
                             (f("a", "new", "mine", pages=page("p", "new", "mine"), forgotten=came["forgotten"]), came),
                             (f("a", "new", "mine", pages=page("p", "old")), dict(base, memory=["a", "new"]))):
-            self.assertEqual(teamfacts._level(base, here, came), level)
-        self.assertEqual(teamfacts._level(base, f("new"), came), f("a", "new", pages=base["pages"]))  # what I took out stays my change
+            self.assertEqual(teamfacts.level(base, here, came), level)
+        self.assertEqual(teamfacts.level(base, f("new"), came), f("a", "new", pages=base["pages"]))  # what I took out stays my change
 
     def test_the_time_for_large_files_from_others_grows_with_their_size_only(self):
         def spent(n):
@@ -221,16 +221,16 @@ class TestMerge(unittest.TestCase):
             start = time.process_time()
             teamfacts._merge_rows(page, page[3:] + ["- mine"], page[:-5:] + page[::-1])
             got = teamfacts.merge(f(), mine, theirs)[0]
-            teamgate._with_hidden(dict(got, memory=rows[1:]), theirs, {"memory.md": {0}})
-            teamfacts._level(f(), mine, theirs)
-            team._changes(f(*rows), f(*[r + " new" for r in rows], lines=new))
+            teamgate.with_hidden(dict(got, memory=rows[1:]), theirs, {"memory.md": {0}})
+            teamfacts.level(f(), mine, theirs)
+            team.changes_between(f(*rows), f(*[r + " new" for r in rows], lines=new))
             return time.process_time() - start
         spent(100)
         self.assertLess(spent(16000), 9 * spent(4000))  # 4 times as much; 16 times when it grows with the square
 
     def test_hidden_lines_go_back_where_they_stood(self):
         for rows, left in (("abc", "axbyc"), ("ac", "axyc"), ("", "xy"), ("cab", "caxby"), ("axb", "axby"), ("abcn", "axbycn")):
-            self.assertEqual("".join(teamfacts._put_back(list(rows), list("axbyc"), {1, 3})), left)
+            self.assertEqual("".join(teamfacts.put_back(list(rows), list("axbyc"), {1, 3})), left)
 
     def test_a_forgotten_fact_stays_gone_until_it_is_said_again_later(self):
         for hour, memory, left in ((3, [], 1), (4, [], 1), (5, ["a"], 0)):

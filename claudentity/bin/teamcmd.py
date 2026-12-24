@@ -43,7 +43,7 @@ def command(work):
         except Exception as e:  # noqa: BLE001 - the text of an unknown one may hold a fact: only its kind is told
             import team
             import teamgit
-            message = str(e) if isinstance(e, teamgit.TeamError) else "it failed: %s in %s" % (type(e).__name__, team._where(e))
+            message = str(e) if isinstance(e, teamgit.TeamError) else "it failed: %s in %s" % (type(e).__name__, team.crash_site(e))
         core.fail(message)
         return say(dict({"error": message}, **more), 1)
     return run
@@ -92,7 +92,7 @@ def gh(url, *args):
     repo, found = teamgit.slug(url), shutil.which("gh")
     if not GH_REPO.fullmatch(repo) or not found or not os.path.isabs(found):  # not absolute: one that lies in this folder
         return None
-    env = dict(teamgit._env(), GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
+    env = dict(teamgit.git_env(), GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
     env.pop("GH_REPO", None)
     try:
         p = core.run_timed([found] + [repo if a == "REPO" else a for a in args], GH_LIMIT, stdin=subprocess.DEVNULL,
@@ -115,7 +115,7 @@ def link_in(said, url):
     """The first line of `said`, the words of a remote or of gh, that is a https URL on the host of the repository at `url`,
     or None."""
     import teamgit
-    host = teamgit._parse(url)[1]
+    host = teamgit.parse_url(url)[1]
     form = re.compile(r"https://%s(?::\d+)?/[!-~]{1,500}" % re.escape(host or "/"), re.I)
     return next((l.strip() for l in (said or "").splitlines() if form.fullmatch(l.strip()) and "@" not in l), None)
 
@@ -174,7 +174,7 @@ def at(ident, url, cwd):
     """The team's repository, through the copy here of the identity with id `ident`; the user of `cwd` signs."""
     import teamgit
     import teamstate
-    return teamgit.Remote(teamstate._state(ident, "repo"), url, teamgit.user_name(cwd or core.claudentity_home()))
+    return teamgit.Remote(teamstate.state_path(ident, "repo"), url, teamgit.user_name(cwd or core.claudentity_home()))
 
 
 def rules_in(data):
@@ -218,13 +218,13 @@ def with_soul(about, name):
 
 def proposals(ident):
     import teamstate
-    return [r for r in core.user_list(teamstate._state(ident, "proposals.json"), dict)
+    return [r for r in core.user_list(teamstate.state_path(ident, "proposals.json"), dict)
             if r.get("kind") in TITLES and isinstance(r.get("text"), str)]
 
 
 def keep(ident, rows):
     import teamstate
-    core.write_json_atomic(teamstate._state(ident, "proposals.json"), rows)
+    core.write_json_atomic(teamstate.state_path(ident, "proposals.json"), rows)
 
 
 def same(row, kind, text):
@@ -284,7 +284,7 @@ def send_row(name, ident, remote, row):
 
 
 def rules_came(name, default):
-    """The default branch's rules and soul came (`default`: teamgate._fetch_default's; one it has not is not known). A line
+    """The default branch's rules and soul came (`default`: teamgate.fetch_default's; one it has not is not known). A line
     of the user's own rules.md that is now a rule of the team and that this user proposed (an "add" row of proposals:
     from a session, `rules add --team` or `team create`) leaves their own rules.md, whether or not they had it before
     they proposed it; a line they never proposed stays theirs. What is merged leaves the list. For a caller that holds
@@ -465,7 +465,7 @@ def pointer_at(remote):
     data = remote.read(commit, teamgit.POINTER) if commit else None
     if data is None:
         return None
-    got = teamfacts._json(data.decode("utf-8-sig", "replace"))
+    got = teamfacts.parse_json(data.decode("utf-8-sig", "replace"))
     return got if isinstance(got, dict) else {}
 
 
@@ -473,7 +473,7 @@ def making(ident):
     """What an unfinished `team create` of the identity left: creating.json {"team", "url", "commits" (of the facts it pushed),
     "tags", "rules", "soul", "public", "branch" (of its pull request)}, or {}."""
     import teamstate
-    got = core.user_json(teamstate._state(ident, "creating.json"))
+    got = core.user_json(teamstate.state_path(ident, "creating.json"))
     ok = isinstance(got.get("team"), str) and core.ID.match(got["team"]) and isinstance(got.get("commits"), list)
     return got if ok else {}
 
@@ -538,7 +538,7 @@ def create(args):
         raise Stop("the link of identity %s in %s cannot be read: repair or delete it first" % (name, prov.fwd(path)))
     if link and state.get("team") != link["team"]:
         raise Stop("identity %s is linked to a team already (%s)" % (name, link["url"]))
-    said = teamgit._run(["-C", info["root"], "config", "--get", "remote.origin.url"], teamgit._env()).stdout if info else b""
+    said = teamgit.run_git(["-C", info["root"], "config", "--get", "remote.origin.url"], teamgit.git_env()).stdout if info else b""
     origin = said.decode("utf-8", "replace").strip()
     if not args.repo and not origin:
         raise Stop("the checkout has no remote `origin`: give --repo <git URL>" if info else
@@ -602,7 +602,7 @@ def chosen(args, name, env):
     if unknown:
         raise Stop("no line of identity %s has the tag %s: run it with --plan again. Nothing was shared" % (name, ", ".join(unknown)))
     # a page's `when:` line that is a secret is replaced: teamnotes.pick
-    whens = set(teamnotes.tag_of(rel, ls[0]) for rel, ls in teamfacts._rows(notes).items() if rel != "memory.md" and teamnotes.is_when(ls[0]))
+    whens = set(teamnotes.tag_of(rel, ls[0]) for rel, ls in teamfacts.rows_of(notes).items() if rel != "memory.md" and teamnotes.is_when(ls[0]))
     secret = [r for r in every if r["tag"] in tags - whens and r.get("why") == "secret"]
     if secret:
         raise Stop("a secret is never shared: %s. Nothing was shared" % secret[0]["what"], secret=secret)
@@ -618,12 +618,12 @@ def make(args, name, ident, url, public, author, info, state):
     import teamstate
     import teamnotes
     env = share.machine()
-    remote = teamgit.Remote(teamstate._state(ident, "repo"), url, author)
+    remote = teamgit.Remote(teamstate.state_path(ident, "repo"), url, author)
     remote.fetch()
     free(remote, state)
     tags, rules, soul = chosen(args, name, env)
     notes = teamnotes.facts_of(core.identity_wiki_path(name))
-    rows, also = teamnotes.pick(notes, tags, teamfacts._empty(), env, vague=True)
+    rows, also = teamnotes.pick(notes, tags, teamfacts.empty(), env, vague=True)
     if also:
         raise needs(also, env)
     facts, roots, bad = teamnotes.first_facts(notes, rows, tags, author, env)
@@ -634,7 +634,7 @@ def make(args, name, ident, url, public, author, info, state):
 
     def note(commit=None):
         state["commits"] += [commit] if commit else []
-        core.write_json_atomic(teamstate._state(ident, "creating.json"), state)
+        core.write_json_atomic(teamstate.state_path(ident, "creating.json"), state)
     note()
     if remote.default_commit() is None:
         if not remote.empty():
@@ -694,13 +694,13 @@ def finish(name, ident, link, state, cwd, origin):
     own, env = core.identity_wiki_path(name), share.machine()
     with core.locked():
         still(name, ident, link)
-        there = teamfacts.load(teamstate._state(ident, "wiki"))
-        rows, _ = teamnotes.pick(teamnotes.facts_of(own), set(state["tags"]), teamfacts._empty(), env, vague=True)
-        have = dict((rel, set(prov.norm(l) for l in lines)) for rel, lines in teamfacts._rows(there).items())
+        there = teamfacts.load(teamstate.state_path(ident, "wiki"))
+        rows, _ = teamnotes.pick(teamnotes.facts_of(own), set(state["tags"]), teamfacts.empty(), env, vague=True)
+        have = dict((rel, set(prov.norm(l) for l in lines)) for rel, lines in teamfacts.rows_of(there).items())
         teamnotes.take_out(own, dict((rel, [l for l in lines if not l.strip() or prov.norm(l) in have.get(rel, ())])
                                      for rel, lines in rows.items()))
         left = len([r for r in teamnotes.listed(teamnotes.facts_of(own), env) if not r.get("name")])
-    shared = len(teamfacts._keys(there))
+    shared = len(teamfacts.keys_of(there))
     out = {"identity": name, "team": link["team"], "url": link["url"], "public": state["public"], "auto": link["auto"],
            "shared": shared, "kept": left, "rules": len(state["rules"]), "soul": bool(state["soul"])}
     try:
@@ -713,12 +713,12 @@ def finish(name, ident, link, state, cwd, origin):
                 out["proposed"] = {"branch": state["branch"], "url": None}  # an earlier run's, which stopped behind its push
             else:
                 state["branch"] = PREFIX + os.urandom(4).hex()
-                core.write_json_atomic(teamstate._state(ident, "creating.json"), state)
+                core.write_json_atomic(teamstate.state_path(ident, "creating.json"), state)
                 out["proposed"] = send(remote, three_files(name, state), TITLES["create"], approved_files(name, state),
                                        state["branch"])  # None: they are on the default branch
             # None: the files went straight to the default branch of an empty repository; the next sync tidies then
             note_made(ident, state, out["proposed"] or {"branch": None, "url": None}, had_soul)
-            os.remove(teamstate._state(ident, "creating.json"))
+            os.remove(teamstate.state_path(ident, "creating.json"))
     except (teamgit.TeamError, core.StateError, Stop) as e:
         raise Stop("the team is made and %d facts are shared, but the files that let teammates join are not proposed yet: %s. "
                    "Run the same command again" % (shared, str(e).rstrip(".")), **out)
@@ -828,9 +828,9 @@ def join(args):
     got, folder = team.sync(name, cwd), core.team_wiki(name)
     here = folder and os.path.isdir(folder)
     out = {"identity": name, "made": not args.into, "team": there["id"], "url": there["url"], "auto": link["auto"],
-           "facts": len(teamfacts._keys(teamnotes.facts_of(folder))) if here else 0,
+           "facts": len(teamfacts.keys_of(teamnotes.facts_of(folder))) if here else 0,
            "rules": wiki.memory_entries(folder, "rules") if here else [],
-           "own": len(teamfacts._keys(teamnotes.facts_of(core.identity_wiki_path(name)))),
+           "own": len(teamfacts.keys_of(teamnotes.facts_of(core.identity_wiki_path(name)))),
            "notes": [NOTES["auto" if link["auto"] else "public" if there.get("public") else "unknown"], NOTES["history"],
                      "The team's rules hold in the sessions of this identity. Its own notes stay on this machine."] + [
                          NOTES["soul"]] * bool(args.into)}
@@ -847,7 +847,7 @@ def look(there, ident, cwd):
     remote = at(ident, there["url"], cwd)
     try:
         remote.fetch()
-        default = teamgate._fetch_default(remote, {"team": there["id"]}, teamstate._state(ident, "default.json"))
+        default = teamgate.fetch_default(remote, {"team": there["id"]}, teamstate.state_path(ident, "default.json"))
         if (pointer_at(remote) or {}).get("id") != there["id"]:
             raise Stop("the repository %s does not say yet that this team is its own: the pull request with .claudentity/team.json is "
                        "not merged there. Nothing was linked" % there["url"], url=there["url"])
@@ -907,19 +907,19 @@ def leave(args):
     with core.locked("team-" + ident, teamstate.LOCK_WAIT):
         with core.locked():
             still(name, ident, link)
-            folder = teamstate._state(ident, "wiki")
+            folder = teamstate.state_path(ident, "wiki")
             here = os.path.isdir(folder)
-            facts = teamfacts.load(folder) if here else teamfacts._empty()
+            facts = teamfacts.load(folder) if here else teamfacts.empty()
             rules = wiki.memory_entries(folder, "rules") if here else []
             try:
                 rows, taken = teamnotes.unsent(ident)
             except teamgit.TeamError:  # base.json is damaged: what was sent cannot be told
                 out["unsent_unknown"] = True
-                rows, taken = teamfacts._rows(facts), 0
+                rows, taken = teamfacts.rows_of(facts), 0
             out.update(unsent=count(rows), removals_not_sent=taken)
             if args.keep:
-                rows = teamfacts._rows(facts)
-                out.update(kept=len(teamfacts._keys(facts)), rules_kept=keep_rules(own, rules))
+                rows = teamfacts.rows_of(facts)
+                out.update(kept=len(teamfacts.keys_of(facts)), rules_kept=keep_rules(own, rules))
             else:
                 out["rules_gone"] = rules
             lost = teamnotes.to_own(name, rows, facts)
@@ -929,7 +929,7 @@ def leave(args):
             out["soul_restored"] = own_soul_back(name, own, link)
             os.remove(os.path.join(own, core.TEAM_FILE))
         out["copy_deleted"] = teamnotes.drop_folder(core.team_dir(ident))
-    out.update(own=len(teamfacts._keys(teamnotes.facts_of(own))), declined=link["team"])
+    out.update(own=len(teamfacts.keys_of(teamnotes.facts_of(own))), declined=link["team"])
     out["note"] = ("The identity is the user's alone again: nothing is shared or received. What was shared stays with the team. "
                    "The `unsent` lines were never sent; they are in the own notes now. The team is not offered again when the "
                    "project is opened: `claudentity team join` in a checkout of it joins it again.") + (
@@ -995,7 +995,7 @@ def status(args):
         import teamstate
         import teamnotes
         link, ident = core.team_link(name), ids[name]
-        last = core.user_json(teamstate._state(ident, "status.json"))
+        last = core.user_json(teamstate.state_path(ident, "status.json"))
         out[name] = {"team": link["team"], "url": link["url"], "auto": link.get("auto") is True, "synced": last.get("synced"),
                      "error": last.get("error"), "held": len(held_of(name, ident)["held"]), "unfinished": bool(making(ident)),
                      "proposals": [dict((k, r.get(k)) for k in ("kind", "text", "state", "branch", "url", "error"))
@@ -1016,7 +1016,7 @@ def held_of(name, ident):
     import teamstate
     import teamnotes
     env, own = share.machine(), core.identity_wiki_path(name)
-    rows = teamfacts._rows(teamnotes.facts_of(own))
+    rows = teamfacts.rows_of(teamnotes.facts_of(own))
     rows["rules.md"] = ["- " + e for e in wiki.memory_entries(own, "rules")]
     by_text = {}
     for rel, lines in rows.items():
@@ -1024,7 +1024,7 @@ def held_of(name, ident):
             if l.strip():
                 by_text.setdefault(prov.norm(l), []).append((rel, l))
     found, secret = {}, 0
-    for h in core.user_list(teamstate._state(ident, "held.json"), dict):
+    for h in core.user_list(teamstate.state_path(ident, "held.json"), dict):
         rel, text, why = str(h.get("rel")), h.get("text"), h.get("why")
         if why == "secret" or not isinstance(text, str):
             secret += 1
@@ -1094,7 +1094,7 @@ def named(args, notes, rules, env):
     import recall
     import teamfacts
     import teamnotes
-    lines = [(rel, l) for rel, rows in teamfacts._rows(notes).items() for l in rows if l.strip()]
+    lines = [(rel, l) for rel, rows in teamfacts.rows_of(notes).items() for l in rows if l.strip()]
     if args.tags:
         tags = set(t.lower() for t in args.tags)
         unknown = sorted(tags - set(teamnotes.tag_of(rel, l) for rel, l in lines + [(r, r[6:]) for r, _ in lines if r != "memory.md"]))
@@ -1137,7 +1137,7 @@ def share_lines(args):
         still(name, ident, link)
         notes = teamnotes.facts_of(own)
         tags = named(args, notes, ["- " + e for e in wiki.memory_entries(own, "rules")], env)
-        there = teamfacts.load(teamstate._state(ident, "wiki"), (teamstate._read_base(ident) or {}).get("facts"))
+        there = teamfacts.load(teamstate.state_path(ident, "wiki"), (teamstate.read_base(ident) or {}).get("facts"))
         rows, also = teamnotes.pick(notes, tags, there, env)
         secret = [(rel, l, "secret") for rel, ls in rows.items() for l in ls if (share.check(l, env) or [None])[0] == "secret"]
         if secret:
@@ -1168,10 +1168,10 @@ def sent(name, ident, rows, out, done):
     import teamstate
     got = team.sync(name, os.getcwd())
     try:
-        facts = (teamstate._read_base(ident) or {}).get("facts") or teamfacts._empty()
+        facts = (teamstate.read_base(ident) or {}).get("facts") or teamfacts.empty()
     except teamgit.TeamError:
-        facts = teamfacts._empty()
-    there = dict((rel, set(prov.norm(l) for l in ls)) for rel, ls in teamfacts._rows(facts).items())
+        facts = teamfacts.empty()
+    there = dict((rel, set(prov.norm(l) for l in ls)) for rel, ls in teamfacts.rows_of(facts).items())
     if all(prov.norm(l) in there.get(rel, ()) for rel, ls in rows.items() for l in ls
            if l.strip() and not (rel != "memory.md" and wiki.WHEN.match(l.strip()))):
         return {"sent": True}
@@ -1270,7 +1270,7 @@ def restore_team(name, ident, link, owner, e):
         if not any(isinstance(x, dict) and x.get("tag") == e["tag"] for x in learnlog.forgotten(owner)):
             raise Stop("a sync took that fact off the list meanwhile: it is the team's again")
         page = rel != "memory.md"
-        there = prov.texts(teamstate._state(ident, "wiki")).get(rel)
+        there = prov.texts(teamstate.state_path(ident, "wiki")).get(rel)
         already = key in prov.lines_of(rel, there)
         rows = {rel: ([wiki.default_when(rel[6:])] if page and there is None else []) + [line]}
         # the user read this text and asks for it; the page's name was the team's before

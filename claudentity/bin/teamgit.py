@@ -37,7 +37,7 @@ SCP = re.compile(_USER + "@" + _HOST + r":(?P<path>[^\s@:\\-][^\s@\\]*)")
 FILE = re.compile(r"file://(?P<host>[A-Za-z0-9][A-Za-z0-9._-]*)?/(?P<path>[^\\]+)")
 
 
-def _parse(url):
+def parse_url(url):
     """(`url` without credentials, host or None, path). Raises TeamError, which does not repeat the URL."""
     url = url.strip() if isinstance(url, str) else ""
     if re.search(r"[\"'`<>]", url):  # never in a URL claudentity uses; a text Claude is shown would carry them
@@ -64,13 +64,13 @@ def _parse(url):
 def clean_url(url):
     """`url` without the credentials in it; TeamError when it is no https, ssh, `git@host:path` or file URL and no
     absolute path."""
-    return _parse(url)[0]
+    return parse_url(url)[0]
 
 
 def slug(url):
     """`host/owner/repo`: the same for every URL of one repository. A repository on this machine is `localhost/<its
     folder's name>`: teammates see slugs, and its path is not theirs to see."""
-    _, host, path = _parse(url)
+    _, host, path = parse_url(url)
     path = re.sub(r"\.git$", "", path.strip("/"))
     return "%s/%s" % (host.lower(), path) if host else "localhost/" + path.rsplit("/", 1)[-1]
 
@@ -78,7 +78,7 @@ def slug(url):
 def address(url):
     """What tells whether two URLs name one repository, or None."""
     try:
-        _, host, path = _parse(url)
+        _, host, path = parse_url(url)
     except TeamError:
         return None
     return (host or "").lower(), re.sub(r"\.git$", "", path.strip("/"))
@@ -136,7 +136,7 @@ KEEP = re.compile(r"GIT_(?:SSH|SSH_COMMAND|SSH_VARIANT|SSL_\w+|HTTP_\w+|PROXY_\w
                   r"|CONFIG_(?:GLOBAL|SYSTEM|NOSYSTEM|COUNT|KEY_\d+|VALUE_\d+))")
 
 
-def _env():
+def git_env():
     """The environment of a git of ours: it never asks, opens no window and speaks English."""
     env = dict((k, v) for k, v in os.environ.items() if not k.startswith("GIT_") or KEEP.fullmatch(k))
     for k in ("SSH_ASKPASS", "LANGUAGE"):
@@ -147,7 +147,7 @@ def _env():
     return env
 
 
-def _run(args, env, cwd=None, input=None):
+def run_git(args, env, cwd=None, input=None):
     """`git <args>`'s result; TeamError when git cannot run or takes longer than LIMIT."""
     kw = {"stdin": subprocess.DEVNULL} if input is None else {}
     try:
@@ -205,7 +205,7 @@ def _author(name):
 def user_name(cwd):
     """git's user.name in the checkout at `cwd`: the name the team sees on what the user shares, or "unknown"."""
     try:
-        p = _run(["-C", str(cwd), "config", "user.name"], _env())
+        p = run_git(["-C", str(cwd), "config", "user.name"], git_env())
     except TeamError:
         return UNKNOWN
     return _author(p.stdout.decode("utf-8", "replace")) if p.returncode == 0 else UNKNOWN
@@ -260,7 +260,7 @@ class Remote(object):
     def _git(self, args, input=None, env=None, cwd=None, codes=(0,)):
         """`git <args>` in the bare repository; TeamError when its exit code is not one of `codes` (None: any)."""
         self._prepare()
-        p = _run(self._options + args, dict(self._environ, **(env or {})), cwd or self.path, input)
+        p = run_git(self._options + args, dict(self._environ, **(env or {})), cwd or self.path, input)
         if codes is not None and p.returncode not in codes:
             raise _failed(args, p.stderr.decode("utf-8", "replace"))
         return p
@@ -281,7 +281,7 @@ class Remote(object):
         for value in CONFIG + ("core.hooksPath=" + empty,):
             options += ["-c", value]
         # sha1: what nearly every server uses, whatever this git makes by default
-        env = dict(_env(), GIT_DEFAULT_HASH="sha1")
+        env = dict(git_env(), GIT_DEFAULT_HASH="sha1")
         key = "remote.%s.url" % NAME
         config = self._config(options, env)  # before there is a repository it is the user's alone
         # hooks a configuration names (git 2.54 and later) run whatever core.hooksPath says
@@ -295,7 +295,7 @@ class Remote(object):
                               ["config", "--replace-all", WHOLE, "false"]]
                 self._whole = False
             for args in steps:
-                p = _run(options + args, env, self.path)
+                p = run_git(options + args, env, self.path)
                 if p.returncode:
                     raise _failed(args, p.stderr.decode("utf-8", "replace"))
         # ssh may not ask either. A command or program (GIT_SSH) of the user's own runs as it is, without BatchMode: not
@@ -308,7 +308,7 @@ class Remote(object):
         """{key: value} of the settings that matter here, the user's own included."""
         args = ["config", "-z", "--get-regexp",
                 r"^(remote\.%s\.url|claudentity\.whole|core\.sshcommand|hook\..*\.(command|event))$" % NAME]
-        p = _run(options + args, env, self.path)
+        p = run_git(options + args, env, self.path)
         if p.returncode not in (0, 1):  # 1: none is set
             raise _failed(args, p.stderr.decode("utf-8", "replace"))
         return dict((e.split("\n", 1) + [""])[:2] for e in p.stdout.decode("utf-8", "replace").split("\0") if e)
@@ -343,7 +343,7 @@ class Remote(object):
         tmp = tempfile.mkdtemp(prefix="claudentity-team-")
         try:
             args = ["clone", "-q", "--bare", "--template=", self.url, tmp]
-            p = _run(self._options[3:] + ["-c", "init.defaultBranch=main"] + args, self._environ, tmp)  # [3:]: not this repository's
+            p = run_git(self._options[3:] + ["-c", "init.defaultBranch=main"] + args, self._environ, tmp)  # [3:]: not this repository's
             if p.returncode:
                 raise _failed(args, p.stderr.decode("utf-8", "replace"))
             name = (core.read_text(os.path.join(tmp, "HEAD")).strip() + " ").partition("refs/heads/")[2].strip()
@@ -488,12 +488,12 @@ class Remote(object):
         changed = self._out(["log", "-20", "--format=%H", "-S" + key, now, "--", ".meta.json"]).split() if now else []
         for commit in [now] * bool(now) + [c + "^" for c in changed]:
             try:
-                meta = teamfacts._json((self.read(commit, ".meta.json") or b"").decode("utf-8", "replace"))
+                meta = teamfacts.parse_json((self.read(commit, ".meta.json") or b"").decode("utf-8", "replace"))
             except TeamError:  # the first commit has none before it
                 continue
             rec = meta["lines"].get(key) if isinstance(meta, dict) and isinstance(meta.get("lines"), dict) else None
             if isinstance(rec, dict):
-                return teamfacts._clean_record(rec, "")
+                return teamfacts.clean_record(rec, "")
         return None
 
     def names(self, commit, folder):

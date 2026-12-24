@@ -51,7 +51,7 @@ class TestPushedBack(TwoHomes):
 
     def test_purged_after_a_stop(self):
         self.received_and_gone()
-        self.stop_after(teamstate, "_write_wiki")
+        self.stop_after(teamstate, "write_wiki")
         self.assertIn("Purged fact", self.facts())
         self.push_files(dict((k, v) for k, v in self.LEFT.items() if v), keep=False)
         self.settles()
