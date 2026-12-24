@@ -403,15 +403,20 @@ class TestOwnPython(BasicBase):
         text = json.loads(p.stdout.decode("utf-8"))["hookSpecificOutput"]["additionalContext"]
         return re.search(r'run `"([^"]+)" "[^"]+/bin/claudentity\.py" be <identity> --session s1`', text).group(1)
 
+    def assert_found(self, env):
+        # as the mod compares them (samePath): on Windows the case of a-z does not count, and `which` here says python3.EXE
+        key = (lambda p: re.sub("[A-Z]", lambda m: m.group().lower(), p)) if os.name == "nt" else (lambda p: p)
+        self.assertIn(key(self.named(env)), [key(p) for p in self.asked(env)])
+
     @unittest.skipUnless(shutil.which("sh"), "no sh")
     def test_the_python_the_start_text_names_is_one_the_mod_finds(self):
         self.two_identities()
         env = dict(os.environ, CLAUDENTITY_HOME=self.home)
-        self.assertIn(self.named(env), self.asked(env))
+        self.assert_found(env)
         venv = self.path(u"a venv \ud30c\uc774\uc36c")
         subprocess.check_call([sys.executable, "-m", "venv", "--without-pip", venv])
         env["PATH"] = os.path.join(venv, "Scripts" if os.name == "nt" else "bin") + os.pathsep + env["PATH"]
-        self.assertIn(self.named(env), self.asked(env))
+        self.assert_found(env)
 
 
 if __name__ == "__main__":
