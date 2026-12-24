@@ -3,6 +3,7 @@ the user excluded and the daily cap may be in the part that cannot be read."""
 import io
 import json
 import os
+import time
 import unittest
 from unittest import mock
 
@@ -120,9 +121,53 @@ class TestConfigProblem(CatchUpBase):
             self.assertIsNone(learnbase.learning_off(self.tmp), text)
         self.assertEqual(learnbase.settings()["model"], "haiku")
 
-    def test_a_blank_file_is_no_file(self):
+    def aged(self, seconds):
+        at = time.time() - seconds
+        os.utime(self.config_path, (at, at))
+
+    def test_a_file_blank_since_a_moment_is_waited_for_and_nothing_is_said(self):
+        cwd, start = self.client, "SHOP_ENV=test"
+        path = self.left("client", cwd=cwd, text="run the client tests with %s" % start)
+        for text in ("", " \n", u"\ufeff"):
+            for age in (0, 30, -30):  # -30: the clock of a home on another machine
+                self.put(text)
+                self.aged(age)
+                self.assertNotIn("systemMessage", self.start("client", cwd=cwd), (text, age))
+                self.assertNotIn("problem", self.line_of("client"))
+                self.assertFalse(os.path.exists(os.path.join(self.home, "learn", "config-problem")))
+                self.assertIn("blank", learnbase.learning_off(self.path("any")) or "", (text, age))
+                self.assertFalse(learnbase.settings()["enabled"])
+                for event in ("stop", "pre-compact", "session-end"):
+                    data = {"session_id": "client", "cwd": cwd, "transcript_path": path}
+                    with mock.patch("sys.stdin", io.StringIO(json.dumps(data))), mock.patch.object(basic, "spawn_extract") as spawn:
+                        self.assertEqual(self.cli("hook", event), 0, self.err)
+                    spawn.assert_not_called()
+                    self.assertEqual(self.out.strip(), "")
+        self.assertFalse(basic.read_session("client").get("offset"))  # nothing counts as read
+        for action in (("pause",), ("exclude", self.client), ("status",)):  # what is being saved is not written over
+            self.assertEqual(self.cli("learn", *action), 1)
+            self.assertIn("try again in a minute", self.err)
+        with io.open(self.config_path, "rb") as f:
+            self.assertEqual(f.read(), u"\ufeff".encode("utf-8"))
+        self.config(exclude=[self.client])
+        self.assertIn("exclude", learnbase.learning_off(cwd))
+
+    def test_a_blank_file_leaves_a_mistakes_mark_to_the_next_look(self):
+        self.put("{")
+        self.start()
+        mark = os.path.join(self.home, "learn", "config-problem")
+        self.assertTrue(os.path.exists(mark))
+        self.put("")
+        self.start()
+        self.assertTrue(os.path.exists(mark))
+        self.aged(120)
+        self.start()
+        self.assertFalse(os.path.exists(mark))
+
+    def test_a_file_blank_for_longer_is_no_file(self):
         for text in ("", " \n\t\r\n", u"\ufeff", u"\ufeff\n"):
             self.put(text)
+            self.aged(120)
             self.assertNotIn("systemMessage", self.start(), repr(text))
             self.assertIsNone(learnbase.learning_off(self.tmp), repr(text))
         self.assertEqual(self.cli("learn", "exclude", self.client), 0, self.err)

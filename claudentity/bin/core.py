@@ -67,14 +67,26 @@ _looked_twice = set()  # the config.json paths this process waited for: one that
 
 def read_config():
     """(config.json's values, None), or ({}, what is wrong with it): "is not valid JSON (...: line 4 column 5)", which
-    follows the file's name and never quotes the file. A file that is not there, or blank, is no mistake."""
+    follows the file's name and never quotes the file. A file that is not there is no mistake, nor one blank for BLANK_FOR
+    seconds; one blank since a moment is being saved, and what it will say is not known: BLANK."""
     path = config_path()
     user, problem = _read_config(path)
     if (problem or user is None) and path not in _looked_twice:
         _looked_twice.add(path)
         time.sleep(SAVING)
         user, problem = _read_config(path)
-    return user or {}, problem
+    if user is None:
+        try:
+            age = time.time() - os.stat(path).st_mtime
+        except OSError:  # taken away this moment
+            age = 0
+        # a file's time may be ahead of this clock (a home on another machine); one days ahead says nothing
+        return {}, BLANK if -86400 < age < BLANK_FOR else None
+    return user, problem
+
+
+BLANK = "is blank, as while it is being saved"  # the problem of read_config that is told to nobody: the next look settles it
+BLANK_FOR = 60  # seconds without a change after which a blank config.json is meant so
 
 
 def _read_config(path):
@@ -518,18 +530,6 @@ GIT_TIMEOUT = 300  # seconds for one git command claudentity runs itself
 TIMED_OUT = 124  # the exit code claudentity gives a command it stopped at its time limit
 
 
-def find_claude(name="claude"):
-    """The full path of the program to start for `name`; FileNotFoundError when there is none. An npm
-    install on Windows is only claude.cmd, which Popen finds by full path only and runs
-    through cmd.exe (which re-parses & % ^ | in arguments and survives a kill): start the
-    claude.exe the shim names instead."""
-    found = program(name)
-    exe = shim_exe(found)
-    return exe if exe and os.path.isfile(exe) else found
-
-
-def shim_exe(program):
-    """The claude.exe that npm's `program` (claude.cmd) names, there or not; None for any other program."""
 EXE = (".exe",)  # for find_program: what Windows itself starts by a bare name, no .cmd, whose arguments cmd.exe reads again
 
 
@@ -575,6 +575,18 @@ def program(name, endings=None):
     return found
 
 
+def find_claude(name="claude"):
+    """The full path of the program to start for `name`; FileNotFoundError when there is none. An npm
+    install on Windows is only claude.cmd, which Popen finds by full path only and runs
+    through cmd.exe (which re-parses & % ^ | in arguments and survives a kill): start the
+    claude.exe the shim names instead."""
+    found = program(name)
+    exe = shim_exe(found)
+    return exe if exe and os.path.isfile(exe) else found
+
+
+def shim_exe(program):
+    """The claude.exe that npm's `program` (claude.cmd) names, there or not; None for any other program."""
     if not program or not program.lower().endswith(".cmd"):
         return None
     try:

@@ -99,8 +99,11 @@ def config_message(problem):
 
 def mark_config():
     """config_problem, and learn/config-problem there while there is one: the mod looks for that file, so that a session
-    without an identity starts no Python when all is well."""
+    without an identity starts no Python when all is well. None too for a file that is being saved: nothing is said of it,
+    and what the last look left stays."""
     problem, path = config_problem(), os.path.join(learn_dir(), "config-problem")
+    if problem == core.BLANK:
+        return None
     try:
         if problem and not os.path.exists(path):
             os.makedirs(learn_dir(), exist_ok=True)

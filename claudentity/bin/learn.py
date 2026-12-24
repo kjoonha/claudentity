@@ -67,6 +67,8 @@ def cmd_learn_set(action, folder):
     """`claudentity learn pause|resume|exclude|status`: the `learn` keys of config.json, the user's other keys kept."""
     path = core.config_path()
     config, unread = core.read_config()
+    if unread == core.BLANK:
+        return core.fail("config.json %s: try again in a minute" % unread)
     mistake = unread or learnbase.value_problem(config)
     if unread or mistake and action != "status":  # written over it, the user's own text would be lost
         return core.fail("config.json %s: fix it by hand first" % mistake)
