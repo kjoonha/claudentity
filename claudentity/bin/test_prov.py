@@ -125,7 +125,7 @@ class TestSync(Base):
     def test_orphans_are_dropped_and_a_reworded_line_keeps_its_record(self):
         k = self.add("- Run the unit tests with pytest -q tests/unit")
         put(os.path.join(self.wiki, "memory.md"), "- Run the unit tests with pytest -q tests/unit/\n")
-        prov.prune(self.wiki, "memory.md", wiki._read(os.path.join(self.wiki, "memory.md")))
+        prov.prune_folder(self.wiki)
         lines = prov.lines(self.wiki)
         self.assertNotIn(k, lines)
         (new, rec), = lines.items()

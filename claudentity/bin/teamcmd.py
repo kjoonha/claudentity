@@ -149,7 +149,10 @@ def checked(old, new, approved, env):
 
 
 def send(remote, changes, title, approved=(), branch=None):
-    """propose's work, with the team's lock held and the remote fetched; None when the default branch says it all already."""
+    """Propose `changes` ({path in the repository: its new bytes, or a function that makes them of those there now, None for
+    no file}) to the team at `remote`: a branch from the default branch's last commit, and a pull request when gh can make
+    one. {"branch", "url"}: the pull request's URL, or the one the host gave to make it, or None; None in place of both when
+    the default branch says it all already. For a caller that holds the team's lock and fetched the remote."""
     import share
     commit = remote.default_commit()
     if commit is None:
@@ -166,19 +169,6 @@ def send(remote, changes, title, approved=(), branch=None):
     said = remote.push(remote.commit(new, commit, True, title), branch)
     made = gh(remote.url, "pr", "create", "--repo", "REPO", "--head", branch, "--title", title, "--body", BODY)
     return {"branch": branch, "url": link_in(made, remote.url) or link_in(said, remote.url)}
-
-
-def propose(name, changes, title, approved=()):
-    """Propose `changes` ({path in the repository: its new bytes, or a function that makes them of those there now, None for
-    no file}) to the team of identity `name`: a branch from the default branch's last commit, and a pull request when gh can
-    make one. {"branch", "url"}: the pull request's URL, or the one the host gave to make it, or None; both None when there
-    is nothing to change."""
-    import team
-    name, ident, link = linked(name)
-    with core.locked("team-" + ident, team.LOCK_WAIT):
-        remote = at(ident, link["url"], os.getcwd())
-        remote.fetch()
-        return send(remote, changes, title, approved) or {"branch": None, "url": None}
 
 
 def at(ident, url, cwd):
@@ -309,7 +299,7 @@ def rules_came(name, default):
         lines = wiki._lines(own, "rules")
         left = [l for l in lines if not (l.startswith("- ") and prov.norm(l) in rules and prov.norm(l) in mine)]
         if left != lines:
-            wiki._save_memory(own, "rules", lines, left, "team", "now a rule of the team: %d" % (len(lines) - len(left)), None)
+            wiki._save_memory(own, "rules", lines, left, "team", "now a rule of the team: %d" % (len(lines) - len(left)))
     if rules is not None and mine:
         learn.aside("taking out an own rule that is the team's now", learn.tracked, own, None, tidy)
 
@@ -904,7 +894,7 @@ def leave(args):
     if state:  # its facts are at the remote: leaving would strand them there
         raise Stop("a `claudentity team create` of identity %s did not end: run the same command again to finish it. To give the "
                    "team up instead, delete the branch %s%s of %s at its host, then the folder %s" % (
-                       args.identity, team_branch(), " and the branch " + state["branch"] if state.get("branch") else "",
+                       args.identity, team.BRANCH, " and the branch " + state["branch"] if state.get("branch") else "",
                        state.get("url"), prov.fwd(core.team_dir(ident))))
     if ident and not core.team_link(args.identity) and os.path.isdir(core.team_dir(ident)):
         with core.locked("team-" + ident, team.LOCK_WAIT):  # an earlier run, or a `team create`, stopped
@@ -955,11 +945,6 @@ def own_soul_back(name, own, link):
         core.log_feedback("team", "leave: the soul of %s from before the team is not put back: %s" % (name, e))
         return False
     return True
-
-
-def team_branch():
-    import team
-    return team.BRANCH
 
 
 def count(rows):
@@ -1159,7 +1144,7 @@ def share_lines(args):
             raise Stop("only a page's name or its `when:` line is named: name the lines of the page too. Nothing was shared")
         before = learn.own_texts(name)
         try:
-            teamnotes.into_team(name, ident, rows, notes["lines"], tags, env)
+            teamnotes.into_team(ident, rows, notes["lines"], tags, env)
         except teamnotes.Refused as e:
             raise held_back(e, env)
         teamnotes.take_out(own, rows)
@@ -1279,7 +1264,7 @@ def restore_team(name, ident, link, owner, e):
         # the user read this text and asks for it; the page's name was the team's before
         tags = [e["tag"]] + ([teamnotes.tag_of(rel, rel[6:])] if page else [])
         try:
-            teamnotes.into_team(name, ident, rows, {key: rec} if rec else {}, tags, env)
+            teamnotes.into_team(ident, rows, {key: rec} if rec else {}, tags, env)
         except teamnotes.Refused as x:
             raise held_back(x, env)
     out = {"identity": name, "restored": text, "rel": rel, "team": True, "already": already}

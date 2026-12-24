@@ -632,7 +632,7 @@ def entry_holding(wiki, target, old):
     return rows[_unique(rows, old, target)][1]
 
 
-def _save_memory(wiki, target, old_lines, lines, label, note, now):
+def _save_memory(wiki, target, old_lines, lines, label, note):
     """Write `lines`. Over the cap it is refused, unless it shrinks a file a person filled past it."""
     text = "".join(l + "\n" for l in lines)
     before = len("".join(l + "\n" for l in old_lines))
@@ -640,11 +640,11 @@ def _save_memory(wiki, target, old_lines, lines, label, note, now):
     if cap and len(text) > cap and len(text) >= before:
         raise over_memory(target, len(text), [e for _, e in _rows(old_lines)])
     _write(memory_path(wiki, target), text)
-    log(wiki, label, "%s.md: %s" % (target, note), now)
+    log(wiki, label, "%s.md: %s" % (target, note))
     return {"target": target + ".md", "entries": len(_rows(lines)), "chars": len(text), "cap": cap}
 
 
-def memory_add(wiki, target, text, label, dup_ok=False, now=None):
+def memory_add(wiki, target, text, label, dup_ok=False):
     lines = _lines(wiki, target)
     entries = [e for _, e in _rows(lines)]
     entry = _entry(text)
@@ -656,10 +656,10 @@ def memory_add(wiki, target, text, label, dup_ok=False, now=None):
         dups = near([entry], [(target + ".md", e) for e in entries if len(e) >= DUP_MIN] + known_lines(wiki, skip_target=target))
         if dups:
             raise dup_error(dups)
-    return _save_memory(wiki, target, lines, lines + ["- " + entry], label, "added: " + entry, now)
+    return _save_memory(wiki, target, lines, lines + ["- " + entry], label, "added: " + entry)
 
 
-def memory_patch(wiki, target, old, text, label, dup_ok=False, now=None):
+def memory_patch(wiki, target, old, text, label, dup_ok=False):
     lines = _lines(wiki, target)
     rows = _rows(lines)
     k = _unique(rows, old, target)
@@ -672,14 +672,14 @@ def memory_patch(wiki, target, old, text, label, dup_ok=False, now=None):
             raise dup_error(dups)
     new = list(lines)
     new[rows[k][0]] = "- " + entry
-    return _save_memory(wiki, target, lines, new, label, "changed to: " + entry, now)
+    return _save_memory(wiki, target, lines, new, label, "changed to: " + entry)
 
 
-def memory_remove(wiki, target, old, label, now=None):
+def memory_remove(wiki, target, old, label):
     lines = _lines(wiki, target)
     rows = _rows(lines)
     i, gone = rows[_unique(rows, old, target)]
-    return _save_memory(wiki, target, lines, lines[:i] + lines[i + 1:], label, "removed: " + gone, now)
+    return _save_memory(wiki, target, lines, lines[:i] + lines[i + 1:], label, "removed: " + gone)
 
 
 # ---------------------------------------------------------------- soul.md

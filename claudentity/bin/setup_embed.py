@@ -187,7 +187,6 @@ def finish():
 
 def warm_all():
     """Encode every wiki line once now, so no session's first prompt waits for it."""
-    import time
     try:
         import core
         import learn

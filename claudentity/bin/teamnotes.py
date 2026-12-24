@@ -136,7 +136,7 @@ def take_out(own, rows):
                 old = wiki._lines(own, "memory")
                 new = [l for l in old if not (l.startswith("- ") and clean((l,)) in gone)]
                 if new != old:
-                    wiki._save_memory(own, "memory", old, new, "team", "moved to the team: %d" % (len(old) - len(new)), None)
+                    wiki._save_memory(own, "memory", old, new, "team", "moved to the team: %d" % (len(old) - len(new)))
                 continue
             text = wiki.read_text(wiki.page_path(own, rel[6:]))
             if text is None:
@@ -204,7 +204,7 @@ class Refused(Exception):
         self.rows, self.secret = rows, any(why == "secret" for _, _, why in rows)
 
 
-def into_team(name, ident, rows, records, tags, env):
+def into_team(ident, rows, records, tags, env):
     """Write the lines `rows` ({file: lines}) into the team's wiki here, the user having named `tags`; the next sync sends
     them. Refused, with nothing written, when its gate would hold one. For a caller that holds the records lock."""
     folder = team._state(ident, "wiki")

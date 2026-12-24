@@ -270,12 +270,16 @@ class TestRules(Commands):
         self.assertEqual(self.ask("team", "status")["shop"]["proposals"], [])
         self.assertTrue(self.ask("identity", "soul", "shop", "--about", "the web shop and its worker")["already"])
 
-    def test_propose(self):
-        got = teamcmd.propose("shop", {".claudentity/rules.md": b"- One\n"}, "A title")
+    def test_a_proposal_is_a_branch_and_one_with_a_secret_is_not_sent(self):
+        def send(text):
+            remote = teamcmd.at(self.id("shop"), core.team_link("shop")["url"], self.code)
+            remote.fetch()
+            return teamcmd.send(remote, {".claudentity/rules.md": text}, "A title")
+        got = send(b"- One\n")
         self.assertEqual(sorted(got), ["branch", "url"])
         self.assertEqual(self.bare("show", got["branch"] + ":.claudentity/rules.md"), "- One")
         with self.assertRaises(teamcmd.Stop):
-            teamcmd.propose("shop", {".claudentity/rules.md": b"- %s\n" % GITHUB.encode("ascii")}, "A title")
+            send(b"- %s\n" % GITHUB.encode("ascii"))
 
 
 if __name__ == "__main__":

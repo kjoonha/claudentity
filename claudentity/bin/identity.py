@@ -115,9 +115,7 @@ def cmd_identity(args):
                 out["soul_not_renamed"] = "soul.md still names %s in its heading: %s" % (args.name, e)
             print(json.dumps(out, ensure_ascii=False))
             return 0
-        if args.action != "remove":
-            return core.fail("unknown action")
-        # the folder goes aside with its id: a new identity of this name gets a new id and shares nothing with it,
+        # remove: the folder goes aside with its id: a new identity of this name gets a new id and shares nothing with it,
         # and moving the folder back puts this one back whole
         gone = stamp = old + ".removed-" + time.strftime("%Y%m%d-%H%M%S")
         n = 1
@@ -197,12 +195,10 @@ def wiki_locked(args):
         if args.action == "archive":
             wiki.archive(where, args.page, args.reason, label)
             return 0
-        if args.action == "pin":
-            wiki.pin(where, args.page, True)
-            return 0
+        wiki.pin(where, args.page, True)  # the action left
+        return 0
     except (wiki.WikiError, IOError, OSError) as e:
         return core.fail(str(e))
-    return core.fail("unknown action")
 
 
 def add_parser(sub):

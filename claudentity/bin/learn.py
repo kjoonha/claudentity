@@ -1965,7 +1965,7 @@ def apply_entry(entry):
                 if removing:
                     if item.get("target") not in ITEM_TARGETS:
                         raise core.wiki.WikiError("a removal with target %r" % item.get("target"))
-                    newer = said_later(folder, dict(item, replaces=item["remove"]), (meta or {}).get("said"))
+                    newer = said_later(folder, dict(item, replaces=item["remove"]), meta.get("said"))
                     if newer:
                         raise core.wiki.WikiError("it was said before the line it would remove (%s, said %s)"
                                                   % (newer[0][:80], newer[1]))
@@ -2318,12 +2318,12 @@ def cmd_export(args):
     folder, problem = export_folder(args.name)
     if problem:
         return core.fail(problem)
-    if getattr(args, "agents_md", False):
+    if args.agents_md:
         return export_agents_md(args, folder, soul)
     bundle = {"format": BUNDLE, "version": 2, "name": args.name, "soul": soul,
               "memory": w.memory_entries(folder, "memory"), "rules": w.memory_entries(folder, "rules"),
               "pages": dict((n, w.read(folder, n)["text"]) for n in w.pages(folder))}
-    if not getattr(args, "no_provenance", False):
+    if not args.no_provenance:
         bundle["provenance"] = bundle_provenance(folder)
     text = json.dumps(bundle, ensure_ascii=False, indent=2, sort_keys=True) + NL
     if not bundle["soul"] and not bundle["memory"] and not bundle["rules"] and not bundle["pages"]:
@@ -2529,7 +2529,7 @@ def cmd_import_bundle(args):
     if too_many(items):
         return core.fail(too_many(items))
     demoted = []
-    if not getattr(args, "keep_rules", False):  # a bundle may be anyone's: its rules bind no session unless asked
+    if not args.keep_rules:  # a bundle may be anyone's: its rules bind no session unless asked
         for i in items:
             if i.get("target") == "rules":
                 i["target"] = "memory"
@@ -2634,18 +2634,18 @@ def user_source(path):
 
 
 def cmd_import_seed(args):
-    source = getattr(args, "from_git", None) or args.from_path
+    source = args.from_git or args.from_path
     if not os.path.exists(source):
         return core.fail("no such file or folder: %s" % source)
     try:
-        if getattr(args, "from_git", None):
-            text, notes = git_text(source, getattr(args, "since", None))
+        if args.from_git:
+            text, notes = git_text(source, args.since)
         else:
             text, notes = seed_text(source)
     except (IOError, OSError) as e:
         return core.fail("cannot read %s: %s" % (source, e))
     if not text.strip():
-        return core.fail("%s holds no %s" % (source, "commits in that time" if getattr(args, "from_git", None)
+        return core.fail("%s holds no %s" % (source, "commits in that time" if args.from_git
                                              else "notes (.md files with text)"))
     as_name = norm_name(args.as_name) if args.as_name else None
     if as_name and core.identity_name_problem(as_name):
@@ -2660,7 +2660,7 @@ def cmd_import_seed(args):
     if too_many(items):
         return core.fail(too_many(items))
     every, refused = items, []
-    if getattr(args, "from_git", None) or not user_source(source):  # a repo's text may be a stranger's: never the user's
+    if args.from_git or not user_source(source):  # a repo's text may be a stranger's: never the user's
         refused = [{"reason": "a user fact needs a source under %s" % core.claude_config_dir(),
                     "item": " ".join(str(i.get("text") or "").split())[:100]}
                    for i in items if i.get("target") == "user"]
@@ -2688,19 +2688,19 @@ def cmd_import_seed(args):
         return core.fail(problem)
     if identity is None and any(i.get("target") != "user" for i in items):
         return core.fail("the model named no identity for these notes: run again with --as <name>")
-    info = {"source": "seed", "evidence": "user" if not getattr(args, "from_git", None) and user_source(source)
+    info = {"source": "seed", "evidence": "user" if not args.from_git and user_source(source)
             else "unknown", "anchor": False}
     written, refused_now = apply_items(identity, items, info)
     return report(identity, created, every, written, refused + refused_now, notes)
 
 
 def cmd_import(args):
-    if sum(map(bool, (args.file, args.from_path, getattr(args, "from_git", None)))) != 1:
+    if sum(map(bool, (args.file, args.from_path, args.from_git))) != 1:
         return core.fail("give one of: a bundle file (from `claudentity identity export`), --from <CLAUDE.md|AGENTS.md|memory folder>, "
                          "--from-git <repository>")
-    if getattr(args, "since", None) and not getattr(args, "from_git", None):
+    if args.since and not args.from_git:
         return core.fail("--since goes with --from-git")
-    if args.from_path or getattr(args, "from_git", None):
+    if args.from_path or args.from_git:
         return cmd_import_seed(args)
     if args.about or args.dry_run:
         return core.fail("--about and --dry-run go with --from or --from-git; a bundle brings its own soul")
