@@ -747,7 +747,10 @@ def apply_entry(entry):
 def apply_queue():
     """Every queued extraction, oldest first, under one curator lock. A held lock leaves the files
     to the curator that holds it, which lists the queue again once it unlocks: a file written
-    while it worked is not missed (bounded passes)."""
+    while it worked is not missed (bounded passes). With a mistake in config.json they wait: which wiki is the user's
+    (`wiki_path`) and which folders are excluded is not known."""
+    if learnbase.config_problem():
+        return 0
     skipped = set()
     for _ in range(5):
         if not core.try_lock("learn-apply"):

@@ -634,7 +634,11 @@ def cmd_hook(args):
                 set_transcript(session, data["transcript_path"])
             import catchup  # imports this module: not at the top
             import learnbase
-            if learnbase.learning_off(cwd or own.get("cwd")):
+            learnbase.mark_config()
+            cfg = learnbase.settings()
+            if cfg["problem"]:
+                return 0  # which folders are excluded is not known: nothing is read, and it waits until config.json is fixed
+            if learnbase.learning_off(cwd or own.get("cwd"), cfg):
                 catchup.mark_read(session)  # never read, also not once learning is on again
                 return 0  # paused, or an excluded folder: no extractor starts at all
             if args.event != "stop" or grown_enough(session):
@@ -648,13 +652,16 @@ def cmd_hook(args):
             core.log_crash("the team of a session's project", e)
         bound = core.identity_name((read_session(session) or {}).get("identity"), ids)
         text = start_context(session, str(data.get("source") or ""), ids, bool(here) and bound == here)
-        if text:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
-                                                     "additionalContext": text}}, ensure_ascii=False))
+        import learnbase  # imports this module: not at the top
+        out = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}} if text else {}
+        mistake = learnbase.mark_config()
+        if mistake and data.get("source") != "compact":  # after a compaction the same session goes on: it was told
+            out["systemMessage"] = learnbase.config_message(mistake)
+        if out:
+            print(json.dumps(out, ensure_ascii=False))
         if bound and core.team_link(bound):  # the session starts with what came last; the sync runs on without it
             spawn_sync(bound, where)
         import catchup  # imports this module: not at the top
-        import learnbase
         try:
             catchup.catch_up_since()  # a home's first start writes it down
             if data.get("source") != "compact" and others_known(session) and learnbase.settings().get("enabled") is not False:

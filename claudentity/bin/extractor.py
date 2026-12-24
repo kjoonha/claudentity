@@ -254,9 +254,13 @@ def extract_locked(session, identity_wait=learner.TIMEOUT + learner.CLAUDE_WAIT 
     meta = transcripts.transcript_meta(lines)
     if rec.get("identity") and core.team_link(core.identity_name(rec["identity"]) or ""):
         meta["cwds"] = transcripts.transcript_folders(lines)
-    off = learnbase.learning_off(meta["cwd"] or rec.get("cwd"))
-    short = len(text.strip()) < int(learnbase.settings().get("min_chars") or 0)
-    if asking and (learnbase.settings().get("enabled") is False or short and not off):
+    cfg = learnbase.settings()
+    if cfg["problem"]:  # which folders are excluded is not known: the part stays unread until config.json is fixed
+        learnbase.note("extract %s waits: config.json %s" % (session, cfg["problem"]))
+        return 0
+    off = learnbase.learning_off(meta["cwd"] or rec.get("cwd"), cfg)
+    short = len(text.strip()) < int(cfg.get("min_chars") or 0)
+    if asking and (cfg.get("enabled") is False or short and not off):
         return 0
     if off or short:
         if off:

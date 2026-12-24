@@ -3,7 +3,7 @@
 // that forgets it) and a row on the status line, puts what the identity learned elsewhere (and, on the first
 // prompt, the wiki lines that fit it) beside a prompt, and lets claudentity's read-only commands run without a
 // permission prompt. All decisions live in claudentity.py; an unbound session runs no Python, but to say above the
-// prompt that the learning fails while it does.
+// prompt that the learning fails, or that config.json has a mistake, while it is so.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
@@ -203,7 +203,7 @@ async function refreshLearnedOnce($: any): Promise<void> {
   if (!sessionId) return
   try {
     let next: Learned | null = null
-    if (await sessionBound($) || (interactive && await learningFails($))) {
+    if (await sessionBound($) || (interactive && (await learningFails($) || await configMistake($)))) {
       const out = await cli($, ['learned', '--session', sessionId, '--json', '--limit', String(LEARNED_SHOWN)])
       const problem = typeof out?.problem === 'string' ? out.problem : ''
       const detail = typeof out?.problem_detail === 'string' ? out.problem_detail : ''
@@ -333,6 +333,15 @@ async function learningFails($: any): Promise<boolean> {
     return Boolean(rec?.error) && !rec.untold
   } catch {
     return false  // no extraction yet
+  }
+}
+
+/** Whether config.json has a mistake: claudentity's hooks keep learn/config-problem there while it has. */
+async function configMistake($: any): Promise<boolean> {
+  try {
+    return Boolean(await $.fs.stat(nativePath(`${await homeDir($)}/learn/config-problem`)))
+  } catch {
+    return false
   }
 }
 
@@ -493,7 +502,9 @@ export const register: Register = on => {
     const found = await firstRecall($, String((e as any).text ?? ''))
     const news = await learnedNews($)
     const offer = await personNews($, e)
-    if ((await read($, learned))?.problem) void refreshLearned($)  // it goes as soon as it is no more
+    // a problem goes as soon as it is no more; where there is no line, one may have come since (a look at two files)
+    const line = await read($, learned)
+    if (line ? line.problem : interactive) void refreshLearned($)
     const extra = [found, news, offer].filter((t): t is string => Boolean(t))
     if (extra.length) return next({ ...e, context: [...((e as any).context ?? []), ...extra] } as any)
     return next(e)

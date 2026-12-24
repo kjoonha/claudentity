@@ -129,6 +129,36 @@ test('a session without an identity shows a failure of the learning that lasts, 
   }
 })
 
+test('a session without an identity shows a mistake in config.json, from its first prompt on and until it is fixed', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+  let marked = false  // learn/config-problem, which the session start hook writes: it may not have run yet at session.start
+  on('fs.read', () => ({ deny: 'missing' }))
+  on('fs.stat', (_: any, e: any) => (marked && String(e.path).replace(/\\/g, '/').endsWith('C:/home/learn/config-problem')
+    ? { value: { kind: 'file', size: 9, mtimeMs: 0, isLink: false } } : { deny: 'missing' }))
+  const runs: Run[] = []
+  engine(on, runs)
+  learnedOut = { identity: null, today: 0, lines: [], problem: 'config.json: line 4 column 5', problem_detail: 'C:/home/config.json is not valid JSON' }
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    expect(runs.length).toBe(0)
+    marked = true
+    const ui = await $.ui.mount(BAND)
+    await $.prompt.submit({ text: 'go' } as any)
+    await clock.settle()
+    expect(await ui.find({ type: 'Text', text: ' claudentity · config.json: line 4 column 5' })).toBeTruthy()
+    await ui.press({ key: 'learned' })
+    expect(await ui.find({ type: 'Text', text: 'C:/home/config.json is not valid JSON' })).toBeTruthy()
+    marked = false
+    await $.turn.complete({ ...TURN, reason: 'answer' } as any)
+    await clock.settle()
+    expect(await ui.find({ type: 'Text', text: /config\.json/ })).toBeFalsy()
+    await ui.unmount()
+  } finally {
+    reset()
+  }
+})
+
 test('a failure of the learning runs no python where nobody sees the line', async ($, on) => {
   mock.clock(on)
   mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })

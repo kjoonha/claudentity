@@ -58,6 +58,30 @@ def claudentity_home():
     return home
 
 
+def config_path():
+    return os.path.join(claudentity_home(), "config.json")
+
+
+def read_config():
+    """(config.json's values, None), or ({}, what is wrong with it): "is not valid JSON (...: line 4 column 5)", which
+    follows the file's name and never quotes the file. A file that is not there is no mistake."""
+    path = config_path()
+    try:
+        user = json.loads(files.read_text(path))
+    except UnicodeDecodeError:  # a ValueError: before it
+        return {}, "is not UTF-8 text (save it as UTF-8)"
+    except ValueError as e:
+        where = "%s: line %d column %d" % (e.msg, e.lineno, e.colno) if isinstance(e, json.JSONDecodeError) else e
+        return {}, "is not valid JSON (%s)" % where
+    except RecursionError:
+        return {}, "is not valid JSON (nested too deep)"
+    except (IOError, OSError) as e:
+        if isinstance(e, FileNotFoundError) and not os.path.lexists(path):  # there: a link to nowhere
+            return {}, None
+        return {}, "cannot be read (%s)" % (e.strerror or type(e).__name__)
+    return (user, None) if isinstance(user, dict) else ({}, "is not a JSON object")
+
+
 def load_config():
     home = claudentity_home()
     config = {
@@ -66,11 +90,17 @@ def load_config():
         "icons": "emoji",  # its icons: emoji, nerd (a Nerd Font's Font Awesome glyphs), plain (characters any font has)
         # `learn`, the learning: learnbase.LEARN_DEFAULTS, which learnbase.settings lays it over
     }
-    user = read_json(os.path.join(home, "config.json"), {})
-    if isinstance(user, dict):
-        config.update(user)
+    user = read_config()[0]  # what is wrong with it is learnbase.config_problem's to say
+    if not wiki_path_ok(user):
+        user.pop("wiki_path")
+    config.update(user)
     config["wiki_path"] = os.path.abspath(native_path(os.path.expanduser(config["wiki_path"])))
     return config
+
+
+def wiki_path_ok(user):
+    value = user.get("wiki_path", "~")
+    return isinstance(value, str) and bool(value.strip())
 
 
 def write_json_atomic(path, obj):

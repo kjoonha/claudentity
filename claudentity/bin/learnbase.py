@@ -39,12 +39,78 @@ def exclude_list(value):
     return [value] if isinstance(value, str) else value if isinstance(value, list) else []
 
 
+def is_number(value, kind=float):
+    """Whether `value`, which the learning reads with `kind`, is 0 or more ("2" is, as it is read so; true is not)."""
+    try:
+        return not isinstance(value, bool) and 0 <= kind(value) < float("inf")
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def value_problem(user):
+    """What is wrong with the values of config.json (`user`) that the learning goes by, or None: one it cannot read would
+    drop what the user set, a folder never to be read or the daily cap. null is a value not set, where it always was."""
+    if not core.wiki_path_ok(user):
+        return "has a mistake: wiki_path has to be a folder's path"
+    learn = user.get("learn")
+    if learn is None:
+        return None
+    if not isinstance(learn, dict):
+        return 'has a mistake: learn has to be an object, as {"exclude": [], "daily_usd": 0}'
+    exclude = learn.get("exclude")
+    if not (exclude is None or isinstance(exclude, str)
+            or isinstance(exclude, list) and all(isinstance(top, str) for top in exclude)):
+        return "has a mistake: learn.exclude has to be a list of folders' paths"
+    if not (learn.get("enabled") is None or isinstance(learn["enabled"], bool)):
+        return "has a mistake: learn.enabled has to be true or false"
+    for name, kind in (("daily_usd", float), ("every_kb", float), ("first_kb", float), ("min_chars", int), ("journal_days", int)):
+        value = learn.get(name, 0)
+        if not (value is None and name != "every_kb" or is_number(value, kind)):
+            return "has a mistake: learn.%s has to be a number, 0 or more" % name
+    model = learn.get("model", LEARN_DEFAULTS["model"])
+    if not (isinstance(model, str) and model.strip()):
+        return "has a mistake: learn.model has to be a model's name"
+    return None
+
+
+def config_problem():
+    """What is wrong with config.json, after the file's name ("is not valid JSON (...)"), or None. While something is,
+    nothing is learned (settings): which folders the user excluded, and the daily cap, may be in what cannot be read."""
+    user, problem = core.read_config()
+    return problem or value_problem(user)
+
+
+def config_message(problem):
+    """The whole of what the user is told of config_problem's `problem`."""
+    return ("claudentity: %s %s. claudentity learns nothing until you fix it, as it cannot tell which folders you excluded or "
+            "your daily limit; what sessions say until then waits." % (core.config_path().replace("\\", "/"), problem))
+
+
+def mark_config():
+    """config_problem, and learn/config-problem there while there is one: the mod looks for that file, so that a session
+    without an identity starts no Python when all is well."""
+    problem, path = config_problem(), os.path.join(learn_dir(), "config-problem")
+    try:
+        if problem and not os.path.exists(path):
+            os.makedirs(learn_dir(), exist_ok=True)
+            io.open(path, "w").close()
+        elif not problem and os.path.exists(path):
+            os.remove(path)
+    except (IOError, OSError):
+        pass
+    return problem
+
+
 def settings():
-    """LEARN_DEFAULTS with config.json's `learn` laid over them (a `learn` that is no object is ignored), its
-    `exclude` a list."""
-    own = core.load_config().get("learn")
+    """LEARN_DEFAULTS with config.json's `learn` laid over them, its `exclude` a list. `problem`: config_problem's; learning
+    is off then."""
+    user, problem = core.read_config()
+    problem = problem or value_problem(user)
+    own = user.get("learn")
     out = dict(LEARN_DEFAULTS, **(own if isinstance(own, dict) else {}))
-    out["exclude"] = exclude_list(out.get("exclude"))
+    out.update(exclude=exclude_list(out.get("exclude")), problem=problem)
+    if problem:
+        out["enabled"] = False
     return out
 
 
@@ -60,9 +126,13 @@ def excluded(cwd, cfg=None):
     return None
 
 
-def learning_off(cwd):
-    """Why a session in folder `cwd` learns nothing, or None: learning is paused, or the folder is excluded."""
-    cfg = settings()
+def learning_off(cwd, cfg=None):
+    """Why a session in folder `cwd` learns nothing, or None: config.json has a mistake, learning is paused, or the folder
+    is excluded. `cfg`: settings', when read already. What a mistake keeps from being read waits (settings' `problem`); the
+    other two are for good."""
+    cfg = cfg or settings()
+    if cfg.get("problem"):
+        return "config.json %s" % cfg["problem"]
     if cfg.get("enabled") is False:
         return "learning is paused (learn.enabled is false)"
     top = excluded(cwd, cfg)
@@ -230,8 +300,11 @@ def sync_problem(identity, ident):
 
 def lasting_problem(cwd, identity=None, ident=None):
     """(What the line above the prompt of a session in folder `cwd` says for as long as it is so, the whole text or ""), or
-    ("", ""). With an identity: the sync of its team fails. Without one: learning fails, and while it does no identity is
-    ever made that could say it; nothing where nothing is learned."""
+    ("", ""). config.json has a mistake. With an identity: the sync of its team fails. Without one: learning fails, and
+    while it does no identity is ever made that could say it; nothing where nothing is learned."""
+    mistake = mark_config()
+    if mistake:
+        return "config.json %s; nothing is learned until it is fixed" % mistake, config_message(mistake)
     if identity:
         return sync_problem(identity, ident)
     text = failure_text(last_failure())
