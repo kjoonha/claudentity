@@ -243,3 +243,6 @@
 {"cost_usd": 0.07119, "key": "money.claudentity-asked.5", "learner_usd": 0.02199, "session": 2, "start": "2026-12-24T18:26:09Z", "void": null}
 {"cost_usd": 0.10875, "key": "times.claudentity.5", "learner_usd": 0.04728, "session": 1, "start": "2026-12-24T18:26:05Z", "void": null}
 {"cost_usd": 0.07079, "key": "money.claudentity.5", "learner_usd": 0.02255, "session": 2, "start": "2026-12-24T18:26:19Z", "void": null}
+{"cost_usd": 0.08245, "key": "times.claudentity.5", "learner_usd": 0.0245, "session": 2, "start": "2026-12-24T18:26:21Z", "void": null}
+{"cost_usd": 0.07065, "key": "times.builtin-asked.5", "learner_usd": 0.0, "session": 1, "start": "2026-12-24T18:26:20Z", "void": null}
+{"cost_usd": 0.04009, "key": "times.builtin-asked.5", "learner_usd": 0.0, "session": 2, "start": "2026-12-24T18:26:36Z", "void": null}
