@@ -97,11 +97,6 @@ def read_json(path, default):
         return default
 
 
-def state_path():
-    """state.json: where claudentity kept the identities' names before they had ids (migrate.py moves it away)."""
-    return os.path.join(claudentity_home(), "state.json")
-
-
 class StateError(Exception):
     pass
 
@@ -588,25 +583,6 @@ def kill_tree(p):
 
 # ---------------------------------------------------------------- the command line
 
-MIGRATE_WAIT = 5  # seconds a command the user runs waits for Windows to let go of a journal folder it moves
-UPDATING = "claudentity is updating its data (moving to identity ids)"
-
-
-def migrate_once(wait=MIGRATE_WAIT):
-    """A home from before identity ids (it has state.json) is moved over to ids (migrate.py) before anything else.
-    None when it is done; else what is left undone, what to do first: until then claudentity does no normal work.
-    Hooks and the work they start in the background pass `wait` 0: they never wait for a folder."""
-    if not os.path.exists(state_path()):
-        return None
-    import migrate
-    left = migrate.run(wait)
-    if left:
-        log_feedback("cli", left)
-    if not os.path.exists(state_path()):
-        return None
-    return left or migrate.last_left() or "Wait a moment: another claudentity process is moving it"
-
-
 def build_parser():
     import argparse
     import basic
@@ -632,10 +608,6 @@ def main(argv):
     cmd = " ".join(["claudentity"] + [a for a in argv if not a.startswith("-")][:2])
     CURRENT_COMMAND[:] = [cmd]
     try:
-        if args.command != "hook":  # a hook does it in its own guard: a hook never breaks a session
-            pending = migrate_once(0 if args.command in ("learn", "team") else MIGRATE_WAIT)  # started by hooks
-            if pending:
-                return fail("%s. %s: nothing else runs until then" % (pending, UPDATING))
         return args.func(args)
     except StateError as e:
         return fail(str(e))

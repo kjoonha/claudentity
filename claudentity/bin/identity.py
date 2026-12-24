@@ -12,10 +12,10 @@ import wiki
 FOLDER_FREE_WAIT = 30  # seconds: Windows lets go of a folder a process just closed some seconds later
 
 
-def rename_when_free(src, dst, seconds=FOLDER_FREE_WAIT):
+def rename_when_free(src, dst):
     """os.rename `src` to `dst`, tried again while Windows says a process holds it. Never a copy and delete: one
     that fails halfway leaves it twice."""
-    end = time.time() + seconds
+    end = time.time() + FOLDER_FREE_WAIT
     while True:
         try:
             return os.rename(src, dst)
