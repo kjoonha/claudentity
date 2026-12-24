@@ -182,9 +182,13 @@ def cmd_be(args):
     rec = read_session(args.session) or {}
     if rec.get("identity") and rec["identity"] != ids[args.identity]:
         file_before_switch(args.session, rec)
-    bind_session(args.session, ids[args.identity], unbound=False)
+    # what the session was shown already is not shown twice; from here on it has them all
+    shown, now = rec.get("habits") or [], core.wiki.habit_keys(core.shared_wiki())
+    snapshot = core.memory_snapshot(args.identity, soul=True, cwd=rec.get("cwd") or os.getcwd(),
+                                    shown=[k for k in now if k in shown])
+    bind_session(args.session, ids[args.identity], unbound=False, habits=now)
     print(json.dumps({"session": args.session, "identity": args.identity, "note": bound_note(claudentity_command()),
-                      "snapshot": core.memory_snapshot(args.identity, soul=True, cwd=rec.get("cwd") or os.getcwd())},
+                      "snapshot": snapshot},
                      ensure_ascii=False))
     return 0
 
@@ -198,6 +202,13 @@ def start_context(session, source, ids=None, joined=False):
     return text + "\n\nclaudentity: %s." % "; ".join(problems) if problems else text
 
 
+def shown_habits(session, rec, keys):
+    """Keep in the session's record `rec` which of the user's habits (wiki.habit_keys) its start text shows: `claudentity be`
+    leaves those out. A start writes it anew: a compaction took the earlier text away."""
+    if (rec.get("habits") or []) != keys:
+        touch_session(session, habits=keys)
+
+
 def start_text(session, source, ids, joined=False):
     """start_context's text, without the id problems. `joined`: the session is bound to the identity linked to the team of
     its project (team_start)."""
@@ -205,6 +216,13 @@ def start_text(session, source, ids, joined=False):
     bound = core.identity_name(rec.get("identity"), ids)
     rows = roster(ids)
     command = claudentity_command()
+    import learnbase  # imports this module: not at the top
+    # a session with an identity has the habits in its snapshot; one without gets them alone, but for a folder claudentity
+    # is to leave alone
+    off = not bound and learnbase.learning_off(rec.get("cwd"))
+    shown_habits(session, rec, [] if off else core.wiki.habit_keys(core.shared_wiki()))
+    habits = "" if bound or off else core.wiki.habits_block(core.shared_wiki())
+    habits = "\n\n" + habits if habits else ""
     if bound:
         others = [(n, *core.identity_folders(n)) for n, _ in rows if n != bound]
         peek = ("\n\n%s\nWhen the user's request reaches another identity's area, read the pages of its index that fit "
@@ -224,7 +242,7 @@ def start_text(session, source, ids, joined=False):
                     roster_text(rows), peek,
                     command, recall_note(command), ("\n\n" + rules) if rules else ""))
     if not rows:
-        return "claudentity session id: %s" % session
+        return "claudentity session id: %s%s" % (session, habits)
     return (
         "Identities (claudentity; each has a soul and a memory that grows):\n%s\n\n"
         "This session (id %s) is not bound to an identity. Judge from the nature of the user's request, "
@@ -232,8 +250,8 @@ def start_text(session, source, ids, joined=False):
         "If one fits, before working run `%s be <identity> --session %s`, read the note and snapshot it prints "
         "and work with that soul and memory, and tell the user in one line, in the user's language, "
         "which identity you work as. If none fits, work as usual. "
-        "If the user asks you to work as an identity, bind it with `%s be <identity> --session %s`."
-        % (roster_text(rows), session, command, session, command, session))
+        "If the user asks you to work as an identity, bind it with `%s be <identity> --session %s`.%s"
+        % (roster_text(rows), session, command, session, command, session, habits))
 
 
 # ---------------------------------------------------------------- the team of a session's project

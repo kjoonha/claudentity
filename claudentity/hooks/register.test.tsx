@@ -90,6 +90,55 @@ test('an unbound session runs no python, ever', async ($, on) => {
   }
 })
 
+test('a session without an identity shows a failure of the learning that lasts, and runs python only for one', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+  let failed: string | null = '{"worked": 5}'
+  on('fs.read', (_: any, e: any) => (String(e.path).replace(/\\/g, '/').endsWith('C:/home/learn/failed.json') && failed !== null
+    ? { value: failed } : { deny: 'missing' }))
+  const runs: Run[] = []
+  engine(on, runs)
+  const turn = async () => {
+    await $.turn.complete({ ...TURN, reason: 'answer' } as any)
+    await clock.settle()
+  }
+  learnedOut = { identity: null, today: 0, lines: [], problem: 'learning failed: no such model (claudentity learn status)' }
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+    const ui = await $.ui.mount(BAND)
+    expect(runs.length).toBe(0)  // the last extraction worked
+    failed = '{"at": "t", "error": "OAuth token has expired", "untold": true}'
+    await turn()
+    expect(runs.length).toBe(0)  // Claude Code tells that itself
+    failed = '{"at": "t", "error": "no such model"}'
+    for (let i = 0; i < 2; i++) {  // it stays as long as it lasts
+      await turn()
+      expect(await ui.find({ type: 'Text', text: ' claudentity · learning failed: no such model (claudentity learn status)' })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /learned 0/ })).toBeFalsy()
+    }
+    failed = '{"worked": 9}'
+    await turn()
+    expect(await ui.find({ type: 'Text', text: /learning failed/ })).toBeFalsy()
+    failed = '{"at": "t", "error": "claude is updating itself"}'
+    learnedOut = { identity: null, today: 0, lines: [] }  // claudentity keeps it quiet
+    await turn()
+    expect(await ui.find({ type: 'Text', text: /claudentity/ })).toBeFalsy()
+    await ui.unmount()
+  } finally {
+    reset()
+  }
+})
+
+test('a failure of the learning runs no python where nobody sees the line', async ($, on) => {
+  mock.clock(on)
+  mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+  on('fs.read', (_: any, e: any) => (String(e.path).endsWith('failed.json') ? { value: '{"error": "no such model"}' } : { deny: 'missing' }))
+  const runs: Run[] = []
+  engine(on, runs)
+  await $.session.start({ cwd: '/', surface: null, isInteractive: false } as any)
+  expect(runs.length).toBe(0)
+})
+
 test('a session bound to an identity shows what it learned today, opening to its last lines', async ($, on) => {
   mock.clock(on)
   mock.env(on, { USERPROFILE: 'C:/Users/u' })

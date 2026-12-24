@@ -192,11 +192,19 @@ def last_failure():
     return rec if rec.get("error") else None
 
 
-def failure_notice(session):
-    """"learning failed: ..." once per session for the newest failure, else "". A claude that was not there is most
+def failure_text(rec):
+    """"learning failed: ..." for the failure `rec` (last_failure's), else "". A claude that was not there is most
     likely one that updates itself, and there is nothing to do for the user: told once it is so for STUCK_AFTER."""
-    rec = last_failure()
     if not rec or rec.get("untold") or rec.get("since") and rec.get("last", 0) - rec["since"] < STUCK_AFTER:
+        return ""
+    return u"learning failed: %s (claudentity learn status)" % first_line(rec["error"], 80)  # one row above the prompt
+
+
+def failure_notice(session):
+    """failure_text of the newest failure, once per session, else ""."""
+    rec = last_failure()
+    text = failure_text(rec)
+    if not text:
         return ""
     marker = notice_path(session, "failnoticed")
     if core.wiki.read_text(marker) == rec.get("at"):
@@ -206,7 +214,14 @@ def failure_notice(session):
             f.write(str(rec.get("at")))
     except (IOError, OSError):
         return ""
-    return u"learning failed: %s (claudentity learn status)" % first_line(rec["error"], 80)  # one row above the prompt
+    return text
+
+
+def lasting_problem(cwd):
+    """What the line above the prompt of a session without an identity, in folder `cwd`, says for as long as it is so, or "":
+    learning fails, and while it does no identity is ever made that could say it. Nothing where nothing is learned."""
+    text = failure_text(last_failure())
+    return "" if not text or learning_off(cwd) else text
 
 
 def take_notice(session):

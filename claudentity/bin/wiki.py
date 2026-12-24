@@ -1022,20 +1022,46 @@ def rules_block(shared, identity_wiki=None, team=None):
             "user says otherwise now:\n" + "\n".join("- " + r for r in rows) + "\n")
 
 
-def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, rules=True, team=None):
+def habits(shared):
+    """The user's general habits, which hold in every session: {file of the shared wiki: its lines}, the preferences and
+    corrections of user.md (a line written by hand without a bullet too) and the rules for every identity."""
+    return {"user.md": [l.strip() for l in (_read(os.path.join(shared, "user.md")) or "").splitlines() if l.strip()],
+            "rules.md": ["- " + e for e in entries_of(_read(os.path.join(shared, "rules.md")))]}
+
+
+def habit_keys(shared):
+    """What tells each line of habits() apart, as a session's record keeps which of them the session was shown."""
+    return [sha(rel + " " + l)[:12] for rel, lines in sorted(habits(shared).items()) for l in lines]
+
+
+def habits_block(shared):
+    """habits(), as the start text of a session without an identity ends with them, or ""."""
+    lines = habits(shared)
+    lines = lines["user.md"] + lines["rules.md"]
+    return ("## The user's habits\nThey hold in every session. Follow them in all you write and do, unless the user says "
+            "otherwise now:\n" + "\n".join(lines) + "\n") if lines else ""
+
+
+def _unshown(rel, text, shown):
+    """`text` of the shared wiki's file `rel` without the lines whose habit_keys are in `shown`."""
+    return "\n".join(l for l in (text or "").splitlines() if sha(rel + " " + l.strip())[:12] not in shown)
+
+
+def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, rules=True, team=None, shown=()):
     """What a session gets as it starts, frozen for that session: the identity's soul.md (for
     the identity), the user's profile, and the memory and page index of its identity's wiki and the
     shared wiki. Pages are opened on demand. A line whose files changed since claudentity learned it
     carries `[verify first: ...]`; with no provenance the text is what it always was. `rules` False leaves the
     rules out (a session's start text puts them last, as `rules_block` writes them). `team`: the wiki of the team the
-    identity is linked to, shown before the identity's own, which then holds the user's notes for this machine."""
+    identity is linked to, shown before the identity's own, which then holds the user's notes for this machine.
+    `shown`: the habit_keys of the habits the session has already: they are left out."""
     marks, flagged_pages = _flags([identity_wiki, team, shared])
     # an empty file is left out, not shown as "none": a fresh identity's snapshot was mostly empty blocks
     blocks = []
     if soul and identity_wiki:
         blocks.append(("soul.md (who you are)", _read(os.path.join(identity_wiki, "soul.md"))))
     blocks.append(("user.md (the user: preferences and corrections)",
-                   _marked(shared, "user.md", _read(os.path.join(shared, "user.md")), marks)))
+                   _marked(shared, "user.md", _unshown("user.md", _read(os.path.join(shared, "user.md")), shown), marks)))
     pages = []  # the wikis whose index lists a page: only then does the snapshot say where pages live
     hidden = 0  # memory.md entries the snapshot leaves out
 
@@ -1048,8 +1074,9 @@ def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, ru
     wikis.append((shared, "the shared wiki", "") + memory_shown(shared, cwd))
     for folder, whose, about, lines, left in wikis:
         if rules:
-            blocks.append(("rules.md of %s (standing rules: always follow them)" % whose,
-                           _marked(folder, "rules.md", _read(os.path.join(folder, "rules.md")), marks)))
+            text = _read(os.path.join(folder, "rules.md"))
+            blocks.append(("rules.md of %s (standing rules: always follow them)" % whose, _marked(
+                folder, "rules.md", _unshown("rules.md", text, shown) if folder == shared else text, marks)))
         blocks.append(("memory.md of %s%s" % (whose, about), _marked(folder, "memory.md", "\n".join(lines), marks)))
         hidden += left
         index = _read(os.path.join(folder, "index.md"))
@@ -1060,6 +1087,8 @@ def snapshot(shared, identity_wiki=None, identity=None, soul=False, cwd=None, ru
     if team:
         head += (" This identity is linked to a team: the team's facts are shared, the identity's own are only on this "
                  "machine; where the two disagree about this machine, follow the identity's own.")
+    if shown:
+        head += " The user's habits and rules you were shown before in this session still hold; they are not repeated here."
     if pages:
         head += " Open a page when its `when:` line fits (read it with any file tool)."
     if hidden:

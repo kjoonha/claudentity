@@ -2,14 +2,16 @@
 // learned line above the prompt (`✦ <identity> · learned N today[ · N shared][ · $N this session]`, opening to the newest facts, each with an X
 // that forgets it) and a row on the status line, puts what the identity learned elsewhere (and, on the first
 // prompt, the wiki lines that fit it) beside a prompt, and lets claudentity's read-only commands run without a
-// permission prompt. All decisions live in claudentity.py; an unbound session runs no Python at all.
+// permission prompt. All decisions live in claudentity.py; an unbound session runs no Python, but to say above the
+// prompt that the learning fails while it does.
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import type { Learned, Memory } from '../types'
 
 // what this session's identity learned, as `claudentity learned --session <id> --json` printed it (`identity`: its name,
-// which the session record does not hold: that holds its id); null: not bound
+// which the session record does not hold: that holds its id); null: not bound,
+// and no problem to tell
 const learned = atom({ plugin: 'claudentity', key: 'learned' } as const, null as Learned | null, { shape: 'learned-1' })
 // the learned line's list is open
 const learnedOpen = atom({ plugin: 'claudentity', key: 'learnedOpen' } as const, false as boolean, { shape: 'learned-open-1' })
@@ -176,9 +178,12 @@ async function refreshLearnedOnce($: any): Promise<void> {
   if (!sessionId) return
   try {
     let next: Learned | null = null
-    if (await sessionBound($)) {
+    if (await sessionBound($) || (interactive && await learningFails($))) {
       const out = await cli($, ['learned', '--session', sessionId, '--json', '--limit', String(LEARNED_SHOWN)])
-      if (out && typeof out.identity === 'string' && out.identity) {
+      const problem = typeof out?.problem === 'string' ? out.problem : ''
+      if (out && !out.identity && problem) {
+        next = { identity: '', today: 0, cost: 0, notice: '', problem, lines: [] }
+      } else if (out && typeof out.identity === 'string' && out.identity) {
         if (typeof out.statusline === 'boolean') statusOn = out.statusline
         if (typeof out.icons === 'string') icons = out.icons
         next = {
@@ -294,6 +299,17 @@ async function sessionBound($: any): Promise<boolean> {
   }
 }
 
+/** Whether the newest extraction failed (learn/failed.json, read directly: a session without an identity starts Python for
+ * nothing less). Whether the user is told is claudentity's to say; what is marked `untold` never is. */
+async function learningFails($: any): Promise<boolean> {
+  try {
+    const rec = JSON.parse(String(await $.fs.read(nativePath(`${await homeDir($)}/learn/failed.json`))))
+    return Boolean(rec?.error) && !rec.untold
+  } catch {
+    return false  // no extraction yet
+  }
+}
+
 // ---------------------------------------------------------------- status line
 /** One piece of the status line; a higher `drop` goes first when the line is too wide. */
 type Part = { text: string; drop: number }
@@ -387,7 +403,7 @@ async function contextPercent($: any): Promise<number | undefined> {
 /** What claudentity's status line row shows for this session, or null: a session bound to no identity. */
 async function statusOf($: any): Promise<StatusBits | null> {
   const got = await read($, learned)
-  if (!got) return null
+  if (!got?.identity) return null
   return { who: got.identity, ctx: await contextPercent($), memory: got.memory ?? null, today: got.today, cost: got.cost }
 }
 
@@ -402,7 +418,8 @@ export const register: Register = on => {
     return r
   })
 
-  // a session bound to an identity: one line of what the identity learned today, opening to its last lines
+  // a session bound to an identity: one line of what the identity learned today, opening to its last lines. A session
+  // without one: a line only while there is a problem to tell
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const got = await read($, learned)
@@ -414,6 +431,7 @@ export const register: Register = on => {
         <Button key="learned" plain onPress={() => void update($, learnedOpen, v => !v)}>
           <Text dimColor wrap="truncate-end"><Text color="magenta">✦</Text>{got.notice
             ? ` ${got.notice.replace(/\s+/g, ' ')}`
+            : !got.identity ? ` claudentity · ${String(got.problem).replace(/\s+/g, ' ')}`
             : ` ${got.identity} · learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)} this session` : ''}`}</Text>
         </Button>
         {open ? got.lines.slice(-LEARNED_SHOWN).map((l, i) => (

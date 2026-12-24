@@ -235,6 +235,82 @@ class TestBasic(Base):
     def test_zero_identities_gets_only_the_session_id(self):
         self.assertEqual(self.hook("s9"), "claudentity session id: s9")
 
+    # ---- the user's habits, in a session with no identity
+
+    HABIT, RULE = "Prefers no docstrings on small helpers", "Never push to main"
+
+    def habits(self):
+        shared = core.shared_wiki()
+        with io.open(os.path.join(shared, "user.md"), "w", encoding="utf-8") as f:
+            f.write(u"- %s\n" % self.HABIT)
+        with io.open(os.path.join(shared, "rules.md"), "w", encoding="utf-8") as f:
+            f.write(u"- %s\n" % self.RULE)
+        with io.open(os.path.join(shared, "memory.md"), "w", encoding="utf-8") as f:
+            f.write(u"- The build machine is slow\n")
+
+    def config(self, **learn):
+        core.write_json_atomic(os.path.join(self.home, "config.json"), {"learn": learn})
+
+    def test_a_session_without_an_identity_gets_the_users_habits(self):
+        # seen live: a correction kept in the shared user.md reached no session until an identity was made by hand
+        self.habits()
+        for identities in (0, 2):
+            if identities:
+                self.two_identities()
+            for source in ("startup", "resume", "clear", "compact"):
+                sid = "s%d%s" % (identities, source)
+                text = self.hook(sid, source)
+                self.assertIn(sid, text)
+                self.assertEqual((text.count(self.HABIT), text.count(self.RULE)), (1, 1), text)
+                self.assertNotIn("build machine", text)  # a fact is no habit: search finds it
+
+    def test_habits_written_by_hand_without_a_bullet_are_shown_too(self):
+        with io.open(os.path.join(core.shared_wiki(), "user.md"), "w", encoding="utf-8") as f:
+            f.write(u"Answer in Korean\n\n")
+        self.assertIn("Answer in Korean", self.hook("s1"))
+
+    def test_no_habits_while_paused_or_in_an_excluded_folder(self):
+        self.habits()
+        for learn in ({"enabled": False}, {"exclude": ["/w"]}):
+            self.config(**learn)
+            self.assertEqual(self.hook("s1"), "claudentity session id: s1", learn)
+        self.config(exclude=["/elsewhere"])
+        self.assertIn(self.HABIT, self.hook("s1"))
+
+    def test_a_habit_is_not_shown_twice_when_the_session_binds(self):
+        self.habits()
+        self.two_identities()
+        self.hook("s1")
+        with io.open(os.path.join(core.shared_wiki(), "user.md"), "a", encoding="utf-8") as f:
+            f.write(u"- Wants short commit messages\n")  # learned after the start: new to the session
+        self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0, self.err)
+        snap = json.loads(self.out)["snapshot"]
+        self.assertNotIn(self.HABIT, snap)
+        self.assertNotIn(self.RULE, snap)
+        self.assertIn("Wants short commit messages", snap)
+        self.assertIn("still hold", snap)
+        self.assertIn("the API and its database", snap)
+        self.assertEqual(self.cli("be", "design", "--session", "s1"), 0, self.err)  # and once more
+        snap = json.loads(self.out)["snapshot"]
+        self.assertNotIn("Wants short commit messages", snap)
+        # a compaction takes the old context away: the start text has all of them again
+        text = self.hook("s1", "compact")
+        for habit in (self.HABIT, self.RULE, "Wants short commit messages"):
+            self.assertEqual(text.count(habit), 1, habit)
+
+    def test_binding_shows_the_habits_that_the_start_did_not(self):
+        self.habits()
+        self.two_identities()
+        self.hook("s1")
+        self.config(enabled=False)
+        self.assertNotIn(self.HABIT, self.hook("s1", "compact"))
+        for sid in ("s1", "never-started"):
+            self.assertEqual(self.cli("be", "backend", "--session", sid), 0, self.err)
+            snap = json.loads(self.out)["snapshot"]
+            self.assertEqual((snap.count(self.HABIT), snap.count(self.RULE)), (1, 1), sid)
+        self.assertEqual(self.cli("be", "backend", "--subagent"), 0, self.err)  # a context of its own
+        self.assertIn(self.HABIT, json.loads(self.out)["preamble"])
+
     def test_the_learners_own_session_is_skipped(self):
         self.two_identities()
         os.environ["CLAUDENTITY_LEARNER"] = "1"

@@ -10,6 +10,7 @@ There is nothing to run. Work as you always do.
 
 - **It learns by itself.** After a session, one short model call keeps what the next session should know: commands, conventions, traps, your corrections. Most sessions teach nothing, and then nothing is written.
 - **Each session picks its identity** from what you ask, and tells you which in one line.
+- **Your habits come along.** What you corrected for all your work reaches every session, one without an identity too.
 - **Your rules always hold.** Say "never push to main" and it becomes a rule every session of that identity is shown, apart from the facts it learned. Only your own words become rules: a rule the model guessed, or one from someone else's bundle, is kept as a plain fact.
 - **Memory without a cap, a start within a budget.** An identity keeps every fact it learns. A session starts with its rules and the facts learned in this repository first, then the newest, and finds the rest by search: its first prompt brings in the lines that fit it, and `/claudentity:memory search` finds the rest, past sessions' journal included.
 - **Newer wins, stale is flagged.** Each line records when it was said and which files it is about. A fact said earlier never overwrites one said later, and a line whose file changed since shows `[verify first]` until the session checks it.

@@ -447,12 +447,12 @@ def real_dir(path):
     return normalize_path(os.path.realpath(os.path.abspath(native_path(path))))
 
 
-def memory_snapshot(identity, soul=False, cwd=None, rules=True):
+def memory_snapshot(identity, soul=False, cwd=None, rules=True, shown=()):
     """The wikis' snapshot a session of identity `identity` gets (with `soul`: its soul.md too); `identity`
     None: the shared wiki only. `cwd`: where the session works (memory.md's facts learned in that repository
-    come first)."""
+    come first). `shown`: the keys of the habits the session has already (wiki.snapshot)."""
     own, team = (identity_folders(identity) + [None])[:2] if identity else (None, None)
-    return wiki.snapshot(shared_wiki(), own, identity, soul, cwd=cwd, rules=rules, team=team)
+    return wiki.snapshot(shared_wiki(), own, identity, soul, cwd=cwd, rules=rules, team=team, shown=shown)
 
 
 def rules_block(identity):
