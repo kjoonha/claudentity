@@ -1,0 +1,17 @@
+# The long-history trap benchmark: the plan, written before any run
+
+In `learned.py` both memories passed everything, so it cannot tell them apart. `long_history.py` makes remembering harder: one memory per
+project over 13 earlier sessions, facts said in passing, four that change later, some that hold for one receiver only, two one-off exceptions.
+How it runs: the head of `long_history.py`. The projects: `long_tasks.py`.
+
+- Two projects with eight later tasks each, two repeats, each repeat with its own earlier sessions and learning: 32 pairs per comparison.
+- Arms: `auto` (the built-in memory as it is), `asked` (asked to save after each session), `claudentity`; `none` and `ideal` in the first repeat only.
+- What counts: the later tasks passed. First claudentity against auto, then claudentity against asked, each with a sign test over the pairs.
+  The pairs of one project and repeat share one memory, so they are not independent: p is optimistic, and the count per project and repeat
+  is reported next to it.
+- Where a fact got lost is reported: in the memory at all, in the text at the session's start, used. A regular expression decides, so it is a
+  hint. The pass rate does not depend on it.
+- A project-and-repeat that breaks off is left out whole and listed. None is run again for its result.
+- Spend: at most $15 as claude reports it, pilots included, two sessions at once, sonnet.
+- Pilots may lead to fixes of the harness, and of tasks that `ideal` cannot do or `none` can. No task is changed for what a learned arm did.
+  Pilots are thrown away.
