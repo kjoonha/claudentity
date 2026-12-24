@@ -260,7 +260,7 @@ def without_forgotten(item, since):
 
 
 def unforget(tags, team=None):
-    """Lines written to a wiki again (the user taught them again) leave the forgotten list (a team's: team.merge takes
+    """Lines written to a wiki again (the user taught them again) leave the forgotten list (a team's: teamfacts.merge takes
     them off it; with `team`, a team_owner, they go at once: other words that bring a fact back have another tag).
     Returns [[owner, entry]] of the entries taken off, whole, for an undo record to put back."""
     tags, data = set(tags), core.user_json(forgotten_path())

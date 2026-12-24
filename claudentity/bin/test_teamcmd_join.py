@@ -8,7 +8,7 @@ from unittest import mock
 from test_team_sync import GITHUB
 from test_teamcmd import LINT, LUNCH, SHOP, Commands
 import core
-import team
+import teamgit
 import teamcmd
 import teamnotes
 import wiki
@@ -93,7 +93,7 @@ class TestJoin(Commands):
     def test_a_network_error_is_no_decline(self):
         self.founded(LINT)
         self.use("b")
-        with mock.patch.object(team.Remote, "fetch", side_effect=team.TeamError("git ls-remote failed: could not resolve host")):
+        with mock.patch.object(teamgit.Remote, "fetch", side_effect=teamgit.TeamError("git ls-remote failed: could not resolve host")):
             self.assertIn("resolve host", self.ask("team", "join", "--cwd", self.code, "--as", "store", code=1)["error"])
         self.assertEqual((teamcmd.declined(), "store" in core.identities()), ([], False))
 

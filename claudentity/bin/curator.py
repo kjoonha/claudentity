@@ -224,16 +224,16 @@ def reworded(folder, item, piece, text):
 def not_in_team(folder, item, text):
     """`text` without the lines that the team's wiki `folder` has already, "" when nothing is left to write: only the same
     words count, as one that is merely close may say what differs on this machine."""
-    import team
+    import teamfacts
     known = dict((rel, set(prov.norm(l) for l in body.splitlines())) for rel, body in prov.texts(folder).items()
                  if rel == "memory.md" or rel.startswith("pages/"))
     everything = set().union(*known.values())
     if item["target"] == "memory":
         return "" if prov.norm(text) in everything else text
     rel = "pages/" + page_file(item)
-    there = set(team.pieces(rel, core.wiki.read(folder, page_file(item))["text"]))
+    there = set(teamfacts.pieces(rel, core.wiki.read(folder, page_file(item))["text"]))
     when = core.wiki.WHEN.match
-    rows = [p for p in team.pieces(rel, text) if not (
+    rows = [p for p in teamfacts.pieces(rel, text) if not (
         p in there if len(p) > 1 else prov.norm(p[0]) in known.get(rel, ()) and not when(p[0].strip()))]
     lines = [l for p in rows for l in p]
     new = [l for p in rows for l in p if l.strip() and not when(l.strip()) and (
@@ -251,8 +251,9 @@ def route(identity, item, cwd):
     link = core.team_link(identity) if identity and target in ("memory", "page") else None
     if not link:
         return own, item, None
-    import share
-    import team  # only for a linked identity
+    import share  # only for a linked identity
+    import team
+    import teamstate
     here = team.eligible(link, cwd)  # first: it drops the roots that are merged
     item, there = dict(item), core.team_wiki(identity)
     text = str(item.get("text") or "").strip()
@@ -280,7 +281,7 @@ def route(identity, item, cwd):
                 found = share.check_name(item["page"][:-3])  # a new page's name goes out too
             else:
                 found = share.check_after(core.wiki.read_text(core.wiki.page_path(there, item["page"])), text)
-        why = found[0] if found else None if link.get("auto") is True and there and team.whole(ident) else "review"
+        why = found[0] if found else None if link.get("auto") is True and there and teamstate.whole(ident) else "review"
     if not why:
         return there, item, None
     if removing:
@@ -296,8 +297,8 @@ def offer_rule(identity, ident, item, cwd, session):
     link, text = core.team_link(identity), " ".join(str(item.get("text") or "").split())
     if not link or item.get("scope") != "team" or text in core.wiki.memory_entries(core.team_wiki(identity), "rules"):
         return False
-    import share
-    import team  # only for a linked identity
+    import share  # only for a linked identity
+    import team
     import teamcmd
     found = share.check(text)
     why = "folder" if not team.eligible(link, cwd) else found[0] if found else None if link.get("auto") is True else "review"
@@ -340,11 +341,11 @@ def rule_change(identity, ident, item, cwd, session):
 def hold_item(ident, item, why):
     """Note in the team's held.json that the lines of `item` stayed on this machine. Not written, they are in the own
     notes all the same: route decides, not the list."""
-    import team
+    import teamstate
     text = str(item.get("text") or "")
     for l in text.splitlines() if item["target"] == "page" else [text]:
         if l.strip():
-            learnbase.aside(undolog.HELD, team.hold, ident, learnlog.item_rel(item), l, why)
+            learnbase.aside(undolog.HELD, teamstate.hold, ident, learnlog.item_rel(item), l, why)
 
 
 def tracked(folder, info, fn, out=None):
@@ -532,9 +533,9 @@ def team_signer(entry):
     name = core.identity_name(entry.get("identity")) if items else None
     if not name or not core.team_wiki(name):
         return None
-    import team  # only for a linked identity
+    import teamgit  # only for a linked identity
     meta = entry.get("meta") if isinstance(entry.get("meta"), dict) else {}
-    return team.user_name(session_folder(meta) or ".")
+    return teamgit.user_name(session_folder(meta) or ".")
 
 
 def apply_entry(entry):

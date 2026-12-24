@@ -12,6 +12,8 @@ from test_team_sync import GITHUB, TwoHomes
 import core
 import curator
 import team
+import teamgit
+import teamstate
 import teamnotes
 import wiki
 
@@ -246,7 +248,7 @@ class TestCreate(Commands):
     def test_create_stopped_after_making_the_default_branch(self):
         srv = self.bare_repo("team.git", OTHER)
         self.know(LINT)
-        with mock.patch.object(teamnotes, "push_first", side_effect=team.TeamError("the connection was lost")):
+        with mock.patch.object(teamnotes, "push_first", side_effect=teamgit.TeamError("the connection was lost")):
             self.create(self.tag(LINT), more=["--repo", OTHER], code=1)
         self.assertEqual((core.team_link("shop"), self.own_facts()), (None, [LINT]))
         self.assertIn(".claudentity/team.json", self.run_git(srv, "ls-tree", "-r", "--name-only", "main"))
@@ -360,10 +362,10 @@ class TestStatus(Commands):
         self.founded(LINT)
         self.know(WORD, LUNCH)
         with core.locked():
-            team.hold(self.id("shop"), "memory.md", "- " + WORD, "word")
-            team.hold(self.id("shop"), "memory.md", "- " + LUNCH, "folder")
-            team.hold(self.id("shop"), "memory.md", "- It is gone", "review")
-            team.hold(self.id("shop"), "memory.md", "- It is %s" % GITHUB, "secret")
+            teamstate.hold(self.id("shop"), "memory.md", "- " + WORD, "word")
+            teamstate.hold(self.id("shop"), "memory.md", "- " + LUNCH, "folder")
+            teamstate.hold(self.id("shop"), "memory.md", "- It is gone", "review")
+            teamstate.hold(self.id("shop"), "memory.md", "- It is %s" % GITHUB, "secret")
         got = self.ask("team", "held")["shop"]
         self.assertEqual([(h["tag"], h["text"], h["why"]) for h in got["held"]],
                          [(self.tag(WORD), WORD, "word"), (self.tag(LUNCH), LUNCH, "folder")])

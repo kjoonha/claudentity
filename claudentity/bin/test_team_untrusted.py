@@ -13,7 +13,7 @@ import core
 import learnbase
 import learnlog
 import prov
-import team
+import teamgit
 import wiki
 
 
@@ -88,7 +88,7 @@ class TestSyncUntrusted(TwoHomes):
 
     def test_a_first_push_that_failed_is_still_a_first_sync(self):
         self.teach("Kim's fact")
-        with mock.patch.object(team.Remote, "push", side_effect=team.TeamError("no connection")):
+        with mock.patch.object(teamgit.Remote, "push", side_effect=teamgit.TeamError("no connection")):
             self.sync(error="no connection")
         self.sync(pushed=1)
 

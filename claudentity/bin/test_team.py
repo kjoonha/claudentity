@@ -17,7 +17,7 @@ import basic
 import core
 import extractor
 import prov
-import team
+import teamgit
 import wiki
 
 TEAM_ID = "0123456789ab"
@@ -476,47 +476,47 @@ TOKEN = "tok" + "123456"  # a made-up credential
 
 class TestUrls(unittest.TestCase):
     def test_urls(self):
-        self.assertEqual(team.clean_url("https://kim:" + TOKEN + "@example.com/acme/shop.git"),
+        self.assertEqual(teamgit.clean_url("https://kim:" + TOKEN + "@example.com/acme/shop.git"),
                          "https://example.com/acme/shop.git")
-        self.assertEqual(team.slug("git@example.com:acme/shop.git"), team.slug("https://example.com/acme/shop"))
+        self.assertEqual(teamgit.slug("git@example.com:acme/shop.git"), teamgit.slug("https://example.com/acme/shop"))
         for bad in ("ext::sh -c id", "--upload-pack=id", "http://example.com/x", ""):
-            with self.assertRaises(team.TeamError):
-                team.clean_url(bad)
+            with self.assertRaises(teamgit.TeamError):
+                teamgit.clean_url(bad)
 
     def test_no_credential_stays_in_a_url(self):
         for given, kept in (("https://%s@example.com/acme/shop", "https://example.com/acme/shop"),
                             ("https://kim:p@%s@example.com:8443/acme/shop", "https://example.com:8443/acme/shop"),
                             ("ssh://git:%s@example.com:2222/acme/shop", "ssh://git@example.com:2222/acme/shop")):
-            self.assertEqual(team.clean_url(given % TOKEN), kept)
+            self.assertEqual(teamgit.clean_url(given % TOKEN), kept)
 
     def test_other_forms_are_kept(self):
         here = os.path.abspath(HERE).replace("\\", "/")
         for url in ("git@example.com:acme/shop.git", "ssh://example.com/acme/shop.git", "https://[::1]:8443/acme/shop",
                     "file:///srv/git/shop.git", "file://server/share/shop.git", here):
-            self.assertEqual(team.clean_url(url), url)
-        self.assertEqual(team.clean_url("HTTPS://example.com/acme/shop"), "https://example.com/acme/shop")
+            self.assertEqual(teamgit.clean_url(url), url)
+        self.assertEqual(teamgit.clean_url("HTTPS://example.com/acme/shop"), "https://example.com/acme/shop")
 
     def test_a_refused_url_is_not_repeated(self):
         for bad in ("http://kim:%s@example.com/x", "https://kim:%s/ss@example.com/x", "https://kim:12/%s@example.com/x",
                     "https://example.com/x?private_token=%s", "kim:%s@example.com:x", "file://kim:%s@example.com/x"):
-            with self.assertRaises(team.TeamError) as e:
-                team.clean_url(bad % TOKEN)
+            with self.assertRaises(teamgit.TeamError) as e:
+                teamgit.clean_url(bad % TOKEN)
             self.assertNotIn(TOKEN, str(e.exception))
 
     def test_urls_that_would_pass_options_or_are_no_repository(self):
         for bad in ("ssh://-oProxyCommand=id/x", "ssh://-oProxyCommand=id@example.com/x", "-oProxyCommand=id@example.com:x",
                     "git@-oProxyCommand=id:x", "git@example.com:-x", "git@example.com:a\nb", "https://example.com",
                     "https://example.com/", "shop", "./shop", "../shop", "git://example.com/x", "ssh://%2doX=y/x", None, 5):
-            with self.assertRaises(team.TeamError, msg=repr(bad)):
-                team.clean_url(bad)
+            with self.assertRaises(teamgit.TeamError, msg=repr(bad)):
+                teamgit.clean_url(bad)
 
     def test_slug(self):
         for url in ("https://example.com/acme/shop", "https://EXAMPLE.com:8443/acme/shop.git/",
                     "https://kim:" + TOKEN + "@example.com/acme/shop.git", "ssh://git@example.com:2222/acme/shop.git",
                     "git@example.com:/acme/shop.git"):
-            self.assertEqual(team.slug(url), SLUG)
+            self.assertEqual(teamgit.slug(url), SLUG)
         # records carry the slug to teammates: no folder of this machine
-        self.assertEqual(team.slug("file:///home/kim/shop.git"), "localhost/shop")
+        self.assertEqual(teamgit.slug("file:///home/kim/shop.git"), "localhost/shop")
 
 
 class TestPointer(Base):
@@ -530,15 +530,15 @@ class TestPointer(Base):
 
     def pointer(self, where="shop", **change):
         self.write("shop/.claudentity/team.json", json.dumps(dict(self.GOOD, **change)))
-        return team.pointer(self.path(where))
+        return teamgit.pointer(self.path(where))
 
     def test_the_pointer_of_a_checkout(self):
-        self.assertIsNone(team.pointer(self.path("shop")))
+        self.assertIsNone(teamgit.pointer(self.path("shop")))
         with mock.patch.object(subprocess, "Popen", side_effect=AssertionError("a process")):
             self.assertEqual(self.pointer(), self.GOOD)
             self.assertEqual(self.pointer("shop/src/deep"), self.GOOD)
-        self.assertIsNone(team.pointer(self.tmp))
-        self.assertIsNone(team.pointer(None))
+        self.assertIsNone(teamgit.pointer(self.tmp))
+        self.assertIsNone(teamgit.pointer(None))
 
     def test_a_credential_is_dropped_and_a_newer_version_read(self):
         self.assertEqual(self.pointer(url="https://kim:" + TOKEN + "@example.com/acme/shop.git"), self.GOOD)
@@ -551,7 +551,7 @@ class TestPointer(Base):
             self.assertIsNone(self.pointer(**change), change)
         for text in ("", "{", "[]", "5", "[" * 100000):
             self.write("shop/.claudentity/team.json", text)
-            self.assertIsNone(team.pointer(self.path("shop")))
+            self.assertIsNone(teamgit.pointer(self.path("shop")))
 
 
 class GitBase(Base):
@@ -589,7 +589,7 @@ class GitBase(Base):
         return "file://" + ("" if path.startswith("/") else "/") + path.replace("\\", "/")
 
     def remote_at(self, name, url=None, author="Kim"):
-        return team.Remote(os.path.join(self.home, "team", name, "git"), url or self.url, author)
+        return teamgit.Remote(os.path.join(self.home, "team", name, "git"), url or self.url, author)
 
     def run_git(self, cwd, *args):
         return subprocess.check_output(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false"]
@@ -623,7 +623,7 @@ class TestRemote(GitBase):
         other = self.remote_at("other", author="Lee")
         first = self.fact("- a\n")
         self.remote.push(first, "claudentity")
-        with self.assertRaises(team.Rejected):  # the branch came to be in between
+        with self.assertRaises(teamgit.Rejected):  # the branch came to be in between
             other.push(self.fact("- b\n", remote=other), "claudentity")
         self.assertEqual(self.bare("rev-parse", "claudentity"), first)
         self.remote.fetch()
@@ -631,10 +631,10 @@ class TestRemote(GitBase):
         second = self.fact("- a\n- c\n", first)
         self.remote.push(second, "claudentity")
         mine = self.fact("- a\n- b\n", first, other)
-        with self.assertRaises(team.Rejected):  # the other's commit is not known here
+        with self.assertRaises(teamgit.Rejected):  # the other's commit is not known here
             other.push(mine, "claudentity")
         other.fetch()
-        with self.assertRaises(team.Rejected):  # and here it is
+        with self.assertRaises(teamgit.Rejected):  # and here it is
             other.push(mine, "claudentity")
         self.assertEqual(self.bare("rev-parse", "claudentity"), second)
         other.push(self.fact("- a\n- b\n- c\n", other.facts_commit(), other), "claudentity")
@@ -642,14 +642,14 @@ class TestRemote(GitBase):
 
     def test_a_lost_ref_lock_is_rejected(self):
         self.write("srv.git/refs/heads/claudentity.lock", "")
-        with self.assertRaises(team.Rejected):
+        with self.assertRaises(teamgit.Rejected):
             self.remote.push(self.fact(), "claudentity")
 
     def test_a_branch_name_in_the_way_is_not_somebody_first(self):
         self.bare("branch", "claudentity/old", "main")
-        with self.assertRaises(team.TeamError) as e:
+        with self.assertRaises(teamgit.TeamError) as e:
             self.remote.push(self.fact(), "claudentity")
-        self.assertIs(type(e.exception), team.TeamError)
+        self.assertIs(type(e.exception), teamgit.TeamError)
 
     def test_a_rule_commit_changes_one_file_of_the_default_branch(self):
         # a server without --filter too, and one that filters but gives no single object later (protocol 0)
@@ -698,7 +698,7 @@ class TestRemote(GitBase):
                 raise OSError("no connection")
             return real(argv, *a, **kw)
         with mock.patch.object(core, "run_timed", run):
-            with self.assertRaises(team.TeamError):
+            with self.assertRaises(teamgit.TeamError):
                 self.remote.read(base, "app.py")
         self.assertEqual(self.remote.default_commit(), base)
         self.assertEqual(self.remote.read(base, "app.py"), b"print(2)\n")
@@ -725,13 +725,13 @@ class TestRemote(GitBase):
     def test_what_a_commit_refuses(self):
         for rel in ("/etc/x", "C:/x", "c:x", "../x", "a/../x", "a\\b", ".git/config", "a/.GIT/x", "", ".", "a//b", "a/",
                     "a\nb", "a\0b", u"\ud800", "pages/c:x", "a/.git ./x", "GIT~1/x"):
-            with self.assertRaises(team.TeamError, msg=repr(rel)):
+            with self.assertRaises(teamgit.TeamError, msg=repr(rel)):
                 self.remote.commit({rel: b"x"}, None, False, "x")
 
     def test_push_takes_a_commit_only(self):
         main = self.bare("rev-parse", "main")
         for commit in ("", "+" + self.fact(), "HEAD", None):
-            with self.assertRaises(team.TeamError):
+            with self.assertRaises(teamgit.TeamError):
                 self.remote.push(commit, "main")
         self.assertEqual(self.bare("rev-parse", "main"), main)
 
@@ -833,10 +833,10 @@ class TestRemoteUser(GitBase):
     def test_no_git_user_name(self):
         work = self.path("shop")
         self.run_git(None, "init", "-q", "--template=", work)
-        self.assertEqual(team.user_name(work), "unknown")
-        self.assertEqual(team.user_name(self.path("nowhere")), "unknown")
+        self.assertEqual(teamgit.user_name(work), "unknown")
+        self.assertEqual(teamgit.user_name(self.path("nowhere")), "unknown")
         mail = "noreply@claudentity.invalid"
-        for author in (team.user_name(work), "", None, "<>", " .,;", "\n"):
+        for author in (teamgit.user_name(work), "", None, "<>", " .,;", "\n"):
             self.assertEqual(self.author_of(self.fact(remote=self.remote_at("mine", author=author))),
                              "unknown|%s|unknown|%s" % (mail, mail))
 
@@ -844,9 +844,9 @@ class TestRemoteUser(GitBase):
         work = self.path("shop")
         self.run_git(None, "init", "-q", "--template=", work)
         self.config(u"[user]\n\tname = 김 <준> \"하\"\n\temail = kim@example.com\n")
-        self.assertEqual(team.user_name(work), u"김 준 하")
+        self.assertEqual(teamgit.user_name(work), u"김 준 하")
         self.run_git(work, "config", "user.name", "Kim at work")
-        self.assertEqual(team.user_name(work), "Kim at work")
+        self.assertEqual(teamgit.user_name(work), "Kim at work")
         got = self.author_of(self.fact(remote=self.remote_at("mine", author=u"김\n<준>")))
         self.assertEqual(got, u"김 준|noreply@claudentity.invalid|김 준|noreply@claudentity.invalid")
 
@@ -894,7 +894,7 @@ class TestRemoteUser(GitBase):
                 "GIT_AUTHOR_DATE": "2001-01-01T00:00:00Z", "GIT_CONFIG_PARAMETERS": "'user.name=Other'"}
         with mock.patch.dict(os.environ, hook):
             self.round_trip()
-            self.assertEqual(team.user_name(self.tmp), "unknown")
+            self.assertEqual(teamgit.user_name(self.tmp), "unknown")
         self.assertEqual(self.state(work), before)
         self.assertTrue(self.bare("log", "-1", "--format=%an %ad", "claudentity").startswith("Kim "))
         self.assertNotIn("2001", self.bare("log", "-1", "--format=%ad", "claudentity"))
@@ -957,7 +957,7 @@ class TestRemoteUser(GitBase):
         os.chmod(script, 0o755)
         self.config("[core]\n\taskPass = %s\n" % script)
         with mock.patch.dict(os.environ, {"GIT_ASKPASS": script, "SSH_ASKPASS": script}):
-            with self.assertRaises(team.AuthError):
+            with self.assertRaises(teamgit.AuthError):
                 self.remote_at("mine")._git(["credential", "fill"], b"protocol=https\nhost=example.invalid\n\n")
         self.assertFalse(os.path.exists(asked))
 
@@ -977,7 +977,7 @@ class TestRemoteErrors(GitBase):
                             "sys.exit(%d)\n" % (text, wait, code))
         command = '"%s" "%s"' % (sys.executable.replace("\\", "/"), script.replace("\\", "/"))
         with mock.patch.dict(os.environ, {"GIT_SSH_COMMAND": command, "GIT_SSH_VARIANT": "ssh"}):
-            with self.assertRaises(team.TeamError) as e:
+            with self.assertRaises(teamgit.TeamError) as e:
                 self.remote_at("ssh", "ssh://git@example.invalid/acme/shop.git").fetch()
         return e.exception
 
@@ -991,15 +991,15 @@ class TestRemoteErrors(GitBase):
                      "fatal: could not read Username for 'https://example.invalid': terminal prompts disabled\n",
                      "fatal: Authentication failed for 'https://example.invalid/x/'\n",
                      "fatal: unable to access 'https://example.invalid/x/': The requested URL returned error: 403\n"):
-            self.assertIsInstance(self.ssh_says(text), team.AuthError, text)
-        with self.assertRaises(team.AuthError):
+            self.assertIsInstance(self.ssh_says(text), teamgit.AuthError, text)
+        with self.assertRaises(teamgit.AuthError):
             self.remote_at("none", self.file_url(self.path("none.git"))).fetch()
 
     def test_no_connection_is_no_auth_error(self):
         for text in ("ssh: connect to host example.invalid port 22: Connection timed out\n",
                      "ssh: Could not resolve hostname example.invalid: Name or service not known\n"):
             e = self.ssh_says(text)
-            self.assertIs(type(e), team.TeamError)
+            self.assertIs(type(e), teamgit.TeamError)
             self.assertIn(text.strip(), str(e))
 
     def test_a_time_limit(self):
@@ -1010,14 +1010,14 @@ class TestRemoteErrors(GitBase):
             return real(argv, 1 if "ls-remote" in argv else timeout, **kw)
         with mock.patch.object(core, "run_timed", run):
             e = self.ssh_says("", wait=30)
-        self.assertIs(type(e), team.TeamError)
+        self.assertIs(type(e), teamgit.TeamError)
         self.assertIn("60 s", str(e))
 
     def test_no_git(self):
         with mock.patch.object(core, "run_timed", side_effect=OSError("no git")):
-            with self.assertRaises(team.TeamError):
+            with self.assertRaises(teamgit.TeamError):
                 self.remote.fetch()
-            self.assertEqual(team.user_name(self.tmp), "unknown")
+            self.assertEqual(teamgit.user_name(self.tmp), "unknown")
 
     def test_an_error_holds_no_credential(self):
         for url in ("https://kim:%s@example.invalid/x", "https://%s@example.invalid/x", "https://kim:p@%s@example.invalid/x"):
@@ -1029,15 +1029,15 @@ class TestRemoteErrors(GitBase):
         self.server_hook("pre-receive", "echo 'Unauthorized: You are not allowed to push code to this project' >&2\n"
                                         "echo 'Permission denied (protected branch): ask the owners' >&2\n"
                                         "echo 'see https://kim:%s@example.com/help' >&2\nexit 1\n" % TOKEN)
-        with self.assertRaises(team.TeamError) as e:
+        with self.assertRaises(teamgit.TeamError) as e:
             self.remote.push(self.fact(), "claudentity")
-        self.assertIs(type(e.exception), team.TeamError)
+        self.assertIs(type(e.exception), teamgit.TeamError)
         self.assertIn("ask the owners", str(e.exception))
         self.assertNotIn(TOKEN, str(e.exception))
 
     def test_a_failed_push_says_whether_it_is_certain_that_nothing_was_sent(self):
         commit, real = self.fact(), core.run_timed
-        self.assertTrue(team.Rejected("x").unsent)
+        self.assertTrue(teamgit.Rejected("x").unsent)
 
         def says(out, err, stopped=False):
             def run(argv, *a, **kw):
@@ -1046,7 +1046,7 @@ class TestRemoteErrors(GitBase):
                 done = subprocess.CompletedProcess(argv, 1, out.encode(), err.encode())
                 done.timed_out = stopped
                 return done
-            with mock.patch.object(core, "run_timed", run), self.assertRaises(team.TeamError) as e:
+            with mock.patch.object(core, "run_timed", run), self.assertRaises(teamgit.TeamError) as e:
                 self.remote.push(commit, "claudentity")
             return e.exception.unsent
         line = "!\t%s:refs/heads/claudentity\t[%%s] (%%s)\n" % commit

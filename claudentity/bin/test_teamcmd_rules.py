@@ -10,6 +10,7 @@ import core
 import curator
 import learnbase
 import team
+import teamgit
 import teamcmd
 import wiki
 
@@ -126,14 +127,14 @@ class TestRules(Commands):
         self.assertEqual((self.proposed(), self.state_of()), ([], []))
 
     def test_one_proposal_is_sent_once(self):
-        real = team.Remote.fetch
+        real = teamgit.Remote.fetch
 
         def meanwhile(remote):  # another command sent it while this one waited for the lock
             real(remote)
             rows = teamcmd.proposals(self.id("shop"))
             if rows and rows[0]["state"] != "sent":
                 teamcmd.keep(self.id("shop"), [dict(rows[0], state="sent", branch="claudentity-rules/0000aaaa")])
-        with mock.patch.object(team.Remote, "fetch", meanwhile):
+        with mock.patch.object(teamgit.Remote, "fetch", meanwhile):
             got = self.ask("rules", "add", PUSH, "--team")
         self.assertEqual(got["proposed"], {"branch": "claudentity-rules/0000aaaa", "url": None, "already": True})
         self.assertEqual(self.proposed(), [])
@@ -147,13 +148,13 @@ class TestRules(Commands):
         self.assertEqual(self.proposed(), [got["branch"]])
 
     def test_no_access_keeps_a_spoken_rule_waiting(self):
-        real, told = team.Remote.push, []
+        real, told = teamgit.Remote.push, []
 
         def refused(remote, commit, branch):
             if branch.startswith("claudentity-rules/"):
-                raise team.AuthError("git push failed: Permission denied")
+                raise teamgit.AuthError("git push failed: Permission denied")
             return real(remote, commit, branch)
-        with mock.patch.object(team.Remote, "push", refused), mock.patch.object(learnbase, "tell", lambda s, t: told.append(t)):
+        with mock.patch.object(teamgit.Remote, "push", refused), mock.patch.object(learnbase, "tell", lambda s, t: told.append(t)):
             self.spoken(PUSH)
             self.sync("a")
         self.assertEqual(len(told), 1)
@@ -236,12 +237,12 @@ class TestRules(Commands):
         self.assertEqual(teamcmd.with_rule("a")(b"- a\n"), b"- a\n")
 
     def test_a_push_nobody_answered_is_looked_up_not_repeated(self):
-        real = team.Remote.push
+        real = teamgit.Remote.push
 
         def lost(remote, commit, branch):
             real(remote, commit, branch)
-            raise team.TeamError("the connection was lost")
-        with mock.patch.object(team.Remote, "push", lost):
+            raise teamgit.TeamError("the connection was lost")
+        with mock.patch.object(teamgit.Remote, "push", lost):
             got = self.ask("rules", "add", PUSH, "--team", code=1)
         self.assertIn("not proposed yet", got["error"])
         self.assertEqual(got["rule"], PUSH)

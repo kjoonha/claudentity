@@ -10,7 +10,7 @@ import core
 import learnbase
 import learnlog
 import prov
-import team
+import teamstate
 import wiki
 
 class TestShare(Commands):
@@ -37,7 +37,7 @@ class TestShare(Commands):
         self.know(WORD)
         got = self.ask("share", "deploy", code=1)
         self.assertEqual([(c["tag"], c["why"]) for c in got["candidates"]], [(self.tag(WORD), "word")])
-        self.assertNotIn(self.tag(WORD), team._approved(self.id("shop")))
+        self.assertNotIn(self.tag(WORD), teamstate._approved(self.id("shop")))
         self.assertEqual((self.there(), self.own_facts()), ("- " + LINT, [WORD]))
         self.ask("share", "--tags", self.tag(WORD))
         self.assertIn(WORD, self.there())
@@ -72,7 +72,7 @@ class TestShare(Commands):
     def test_a_held_line_leaves_the_list(self):
         self.know(LUNCH)
         with core.locked():
-            team.hold(self.id("shop"), "memory.md", "- " + LUNCH, "review")
+            teamstate.hold(self.id("shop"), "memory.md", "- " + LUNCH, "review")
         self.ask("share", "--tags", self.ask("team", "held")["shop"]["held"][0]["tag"])
         self.assertEqual(self.ask("team", "held")["shop"]["held"], [])
 

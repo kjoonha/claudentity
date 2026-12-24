@@ -44,8 +44,8 @@ def cmd_forget(args):
         return core.fail("forget what?")
     by = None
     if identity != SHARED and core.team_wiki(identity):
-        import team  # only for a linked identity
-        by = team.user_name(".")  # before the lock: it runs git
+        import teamgit  # only for a linked identity
+        by = teamgit.user_name(".")  # before the lock: it runs git
     code, shared = forget_line(identity, piece, by)
     if shared:
         basic.spawn_sync(identity, os.getcwd(), now=True)
@@ -92,7 +92,7 @@ FORGET_NOTE = ("the fact is gone from the team's knowledge, not from its history
 
 def forget_team_line(identity, ident, item, folder, piece, by):
     """cmd_forget's work on a line of the team's wiki `folder`, under the records lock. The next sync shares it. The
-    entry on the team's forgotten list comes first: stopped after it, team.merge takes the line out at the next sync."""
+    entry on the team's forgotten list comes first: stopped after it, teamfacts.merge takes the line out at the next sync."""
     if item["target"] == "rules":
         return core.fail("that is a rule of the team: it changes through a pull request to its repository. Nothing changed")
     got, problem = lookup.why_line(identity, piece)

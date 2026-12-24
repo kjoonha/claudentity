@@ -13,6 +13,7 @@ import basic
 import core
 import learnbase
 import team
+import teamgit
 
 URL = "https://%s.git" % SLUG
 
@@ -159,7 +160,7 @@ class TestJoined(StartBase):
 
         def no(*a, **kw):
             raise AssertionError("the session start reached the network")
-        with mock.patch.object(team, "Remote", no), mock.patch.object(team, "sync", no), \
+        with mock.patch.object(teamgit, "Remote", no), mock.patch.object(team, "sync", no), \
                 mock.patch.object(subprocess, "Popen", no), mock.patch.object(subprocess, "run", no):
             self.assertIn("working as the identity shop", self.start())
         self.assertEqual(self.spawned, [("shop", self.code, False)])
@@ -197,7 +198,7 @@ class TestOffer(StartBase):
         def no(*a, **kw):
             raise AssertionError("a process was started")
         with mock.patch.object(subprocess, "Popen", no), mock.patch.object(subprocess, "run", no), \
-                mock.patch.object(team, "Remote", no):
+                mock.patch.object(teamgit, "Remote", no):
             self.start()
             self.assertIn(URL, self.person())
         self.assertFalse(os.path.exists(os.path.join(self.home, "team")))
@@ -219,9 +220,9 @@ class TestOffer(StartBase):
             self.assertIsNone(self.person(name))
         for url in ('https://example.com/a"b/shop.git', "https://example.com/a'b/shop.git", "https://example.com/a`b/shop.git",
                     "https://example.com/<a>/shop.git", "git@example.com:a>b/shop.git"):
-            self.assertRaises(team.TeamError, team.clean_url, url)
+            self.assertRaises(teamgit.TeamError, teamgit.clean_url, url)
             self.project("code", TEAM_ID, url=url)
-            self.assertIsNone(team.pointer(self.code))
+            self.assertIsNone(teamgit.pointer(self.code))
 
     def test_the_url_is_shown_without_credentials(self):
         self.project("code", TEAM_ID, url="https://lee:s3cret@example.com/acme/shop.git")

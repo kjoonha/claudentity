@@ -8,7 +8,8 @@ import unittest
 import transcripts
 import prov
 import share
-import team
+import teamfacts
+import teamgate
 import wiki
 
 ENV = {"home": "C:/Users/kim", "user": "kim", "host": "KIM-PC"}
@@ -562,21 +563,21 @@ class TestRecords(unittest.TestCase):
         good = {"source": "extract", "evidence": "user", "learned": "2026-12-01T00:00:00Z", "said": "2026-12-01T00:00:00Z",
                 "was": "memory.md#" + "a1" * 6, "by": "Kim", "repo": {"slug": "example.com/acme/shop", "commit": "a1" * 20},
                 "files": [{"path": "a.py", "sha1": "b2" * 20, "symbols": ["f_x"]}]}
-        self.assertEqual(team._screen_record(good, ENV), good)
+        self.assertEqual(teamgate._screen_record(good, ENV), good)
         bad = dict(dict.fromkeys(("source", "evidence", "learned", "said", "was"), "hunter2"), by="Kim",
                    repo={"slug": "example.com/acme/shop", "commit": "hunter2"}, files=[{"path": "a.py", "sha1": "hunter2"}])
-        self.assertEqual(team._screen_record(bad, ENV), {
+        self.assertEqual(teamgate._screen_record(bad, ENV), {
             "by": "Kim", "repo": {"slug": "example.com/acme/shop"}, "files": [{"path": "a.py", "symbols": []}]})
 
     def test_a_hash_is_a_whole_one(self):
         half = "a1" * 16  # as long as many services' keys
-        got = team._screen_record({"repo": {"commit": half}, "files": [{"path": "a.py", "sha1": half, "symbols": []}]}, ENV)
+        got = teamgate._screen_record({"repo": {"commit": half}, "files": [{"path": "a.py", "sha1": half, "symbols": []}]}, ENV)
         self.assertEqual(got, {"repo": {}, "files": [{"path": "a.py", "symbols": []}]})
 
     def test_a_key_in_a_name_has_no_word_beside_it(self):
         name = "key" + "-" + made("name", 32, HEX_DIGITS)
-        got = team._screen_record({"repo": {"name": name, "branch": "fix/" + name, "slug": "example.com/acme/" + name},
-                                   "files": [{"path": name + ".txt", "symbols": []}, {"path": "a.py", "symbols": [name]}]}, ENV)
+        got = teamgate._screen_record({"repo": {"name": name, "branch": "fix/" + name, "slug": "example.com/acme/" + name},
+                                       "files": [{"path": name + ".txt", "symbols": []}, {"path": "a.py", "symbols": [name]}]}, ENV)
         self.assertEqual(got, {"repo": {}, "files": [{"path": "a.py", "symbols": []}]})
 
     def test_a_field_over_its_cap_is_dropped_not_cut(self):
@@ -585,10 +586,10 @@ class TestRecords(unittest.TestCase):
             self.assertEqual(len(branch) > 80, True)
             rec = prov.team_record({"source": "extract", "repo": {"name": branch, "branch": branch, "commit": "a1" * 20}}, "Kim" * 40,
                                    "example.com/" + "a" * 160 + "/" + token)
-            got = team._clean_record(rec, "x")
+            got = teamfacts._clean_record(rec, "x")
             self.assertEqual(got, {"source": "extract", "by": ("Kim" * 40)[:80], "repo": {"commit": "a1" * 20}})
         e = {"tag": "a1b2c3d4", "text": "a " * 985 + token, "rel": "memory.md", "time": "2026-12-01T00:00:00Z", "by": "Kim"}
-        self.assertEqual(team._forgotten([e]), [dict(e, text=None)])
+        self.assertEqual(teamfacts._forgotten([e]), [dict(e, text=None)])
         got = prov.imported({"repo": {"branch": "b" * 60 + "-" + token}, "files": [{"path": "a" * 180 + "/" + token}],
                              "commands": ["x" * 180 + " " + token]})
         self.assertEqual(got, {"repo": {}})

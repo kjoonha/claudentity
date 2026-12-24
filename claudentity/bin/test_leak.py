@@ -19,7 +19,10 @@ import learnbase
 import learnlog
 import prov
 import share
-import team
+import teamfacts
+import teamgate
+import teamgit
+import teamstate
 import teamcmd
 import teamnotes
 import wiki
@@ -100,12 +103,12 @@ class Gates(object):
         self.watch(curator, "route", self.route)
         self.watch(share, "check", self.check)
         self.watch(share, "check_name", self.check)
-        self.watch(team, "_screen", self.screen)
-        self.watch(team, "_forgotten", self.too_long)
-        self.watch(team, "slug", self.origin)
+        self.watch(teamgate, "_screen", self.screen)
+        self.watch(teamfacts, "_forgotten", self.too_long)
+        self.watch(teamgit, "slug", self.origin)
         self.watch(prov, "team_record", lambda out, rec, *a: self.gone("no such field", rec, out))
-        self.watch(team, "_clean_record", lambda out, rec, *a: self.gone("cap", rec, out))
-        self.watch(team, "_screen_record", lambda out, rec, *a: self.gone("record", rec, out))
+        self.watch(teamfacts, "_clean_record", lambda out, rec, *a: self.gone("cap", rec, out))
+        self.watch(teamgate, "_screen_record", lambda out, rec, *a: self.gone("record", rec, out))
 
     def watch(self, module, name, seen):
         real = getattr(module, name)
@@ -114,7 +117,7 @@ class Gates(object):
             given = copy.deepcopy(args[:2]) if name in ("route", "_forgotten") else args
             try:
                 out = real(*args, **kw)
-            except team.TeamError:
+            except teamgit.TeamError:
                 if name == "slug":  # no slug at all for such a URL
                     seen("", *given)
                 raise
@@ -164,7 +167,7 @@ class LeakBase(TwoHomes):
     def setUp(self):
         TwoHomes.setUp(self)
         # this machine's list of what was held back, written anew for each line: slow, and it goes nowhere
-        patch = mock.patch.object(team, "hold", lambda *args: None)
+        patch = mock.patch.object(teamstate, "hold", lambda *args: None)
         patch.start()
         self.addCleanup(patch.stop)
         self.gates, self.plants = Gates(self), []

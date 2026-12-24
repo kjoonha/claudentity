@@ -12,6 +12,7 @@ import learnbase
 import learnlog
 import prov
 import team
+import teamgit
 import wiki
 
 
@@ -291,7 +292,7 @@ class TestIdle(TwoHomes):
     def test_after_an_error_or_an_unfinished_sync_it_does_all(self):
         self.teach("Fact one")
         self.busy()
-        with mock.patch.object(team.Remote, "fetch", side_effect=team.TeamError("no connection")):
+        with mock.patch.object(teamgit.Remote, "fetch", side_effect=teamgit.TeamError("no connection")):
             self.teach("Fact two")
             self.sync(error="no connection")
         self.drop("Fact two")  # the files are as they were, the last sync was not

@@ -31,15 +31,15 @@ def held_gone(identity, before):
     after = own_texts(identity) if before is not None else None
     if after is None:
         return []
-    import team  # only for a linked identity
-    return learnbase.aside(HELD, team.held_gone, core.identities()[identity], before, after) or []
+    import teamstate  # only for a linked identity
+    return learnbase.aside(HELD, teamstate.held_gone, core.identities()[identity], before, after) or []
 
 
 def drop_held(ident, gone, back=()):
     """Take `gone` (held_gone) off the team's held.json and put `back` what an undo record kept: the last step."""
     if gone or back:
-        import team  # only for a linked identity
-        learnbase.aside(HELD, team.change_held, ident, gone, back)
+        import teamstate  # only for a linked identity
+        learnbase.aside(HELD, teamstate.change_held, ident, gone, back)
 
 
 def wiki_folder(identity, target):
@@ -167,10 +167,11 @@ def undo_newest(identity):
             there = core.team_wiki(identity)
             if there:
                 import team  # only for a linked identity
-            if not there or not team.whole(ident):
+                import teamstate
+            if not there or not teamstate.whole(ident):
                 return refused("cannot undo: the change at %s is to the team's facts too, and their copy is not whole "
                                "on this machine. Nothing changed" % rec.get("time"))
-            now, (texts, taken, back, left) = prov.texts(there), team.undone(there, rec["team"], team.both(ident))
+            now, (texts, taken, back, left) = prov.texts(there), team.undone(there, rec["team"], teamstate.both(ident))
             if not texts and not rec["files"] and not any(rec.get(k) for k in ("journal", "forgot", "unforgot")):
                 return refused("cannot undo: changed since, or learned by a teammate too: %s"
                                % ("; ".join(left) or "nothing of it is left"))

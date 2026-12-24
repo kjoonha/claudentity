@@ -243,7 +243,7 @@ OFFER_FILE = "offered.json"  # in claudentity's home: the ids of the teams offer
 
 
 def pointer_here(cwd):
-    """The pointer file (team.pointer) of the checkout holding `cwd`, or None. team.py is imported only when the checkout
+    """The pointer file (teamgit.pointer) of the checkout holding `cwd`, or None. team.py is imported only when the checkout
     has the file: a project without one starts as before."""
     if not isinstance(cwd, str) or not cwd:
         return None
@@ -251,8 +251,8 @@ def pointer_here(cwd):
     info = prov.git_info(cwd)
     if not info or not os.path.isfile(os.path.join(info["root"], ".claudentity", "team.json")):
         return None
-    import team
-    return team.pointer(cwd)
+    import teamgit
+    return teamgit.pointer(cwd)
 
 
 def offer_path(session):
@@ -276,10 +276,10 @@ def team_start(session, cwd, ids):
     if not there:
         return None
     import prov
-    import team
+    import teamgit
     import teamcmd
     same = [n for n in sorted(ids) if (core.team_link(n) or {}).get("team") == there["id"]]
-    true = [n for n in same if team.address(core.team_link(n)["url"]) == team.address(there["url"])]
+    true = [n for n in same if teamgit.address(core.team_link(n)["url"]) == teamgit.address(there["url"])]
     if true:
         rec = read_session(session) or {}
         if not core.identity_name(rec.get("identity"), ids) and not rec.get("unbound"):
