@@ -36,3 +36,5 @@ solver sees the reference patch, the tests, `pr_description` or a trajectory tha
 
 At most $15 as claude reports it, learners included, and at most 2 claude sessions at once. A call starts only when what is
 spent plus the caps of what is running plus its own cap stays under that.
+
+Changed while the learners ran: the owner raised the limit from $15 to $25, as a safety limit. The scope is the same.
