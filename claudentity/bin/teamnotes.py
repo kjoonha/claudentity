@@ -5,7 +5,7 @@ import shutil
 import time
 
 import core
-import learn
+import curator
 import prov
 import share
 import team
@@ -146,7 +146,7 @@ def take_out(own, rows):
                 wiki.archive(own, rel[6:], "moved to the team", "team")
             elif "\n".join(left) != text.rstrip("\n"):
                 wiki.saved(own, rel[6:], "\n".join(left).rstrip("\n") + "\n", "team", "lines moved to the team", None)
-    learn.tracked(own, None, go)
+    curator.tracked(own, None, go)
 
 
 # ---------------------------------------------------------------- a new team

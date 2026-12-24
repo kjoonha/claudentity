@@ -29,9 +29,11 @@ OUTPUT_TOKENS = 400
 class Product(object):
     """The product modules, with CLAUDENTITY_HOME pointed at a temp folder (`use(home)` switches it)."""
     def __init__(self):
-        import core, wiki, learn, basic, prov  # noqa: E401
+        import basic, core, curator, extractor, learnbase, learner, lookup, prov, recall, transcripts, undolog, wiki  # noqa: E401
         claudentity = core  # the command line (core.main), the identities and the wikis' paths
-        self.claudentity, self.core, self.wiki, self.learn, self.basic, self.prov = claudentity, core, wiki, learn, basic, prov
+        self.claudentity, self.core, self.wiki, self.basic, self.prov, self.recall = claudentity, core, wiki, basic, prov, recall
+        self.learnbase, self.transcripts, self.extractor, self.learner = learnbase, transcripts, extractor, learner
+        self.curator, self.undolog, self.lookup = curator, undolog, lookup
 
     def use(self, home, config=None):
         if not os.path.isdir(home):
@@ -72,7 +74,7 @@ def sha1_files(paths):
 
 
 def cost_log_total(home):
-    """Sum of the cost.log of an CLAUDENTITY_HOME (what learn.run_model logged)."""
+    """Sum of the cost.log of an CLAUDENTITY_HOME (what learner.run_model logged)."""
     total, path = 0.0, os.path.join(home, "learn", "cost.log")
     try:
         with io.open(path, encoding="utf-8") as f:

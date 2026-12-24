@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """1d: latency of the hooks (subprocess p50/p95 of `claudentity.py hook session-start` and `hook prompt`) and of the in-process
-wiki.snapshot / learn.build_prompt / recall's word ranking (recall.Lexical over the identity's lines: what `claudentity recall`
+wiki.snapshot / extractor.build_prompt / recall's word ranking (recall.Lexical over the identity's lines: what `claudentity recall`
 and a first prompt run without embeddings) on wikis of 100 / 300 / 600 / 1000 lines."""
 import json
 import os
@@ -61,7 +61,7 @@ def run(P, root, warm=3, timed=30, sizes=SIZES, anchors=0):
         P.use(home, {})
         claudentity = P.claudentity
         with claudentity.locked():
-            P.learn.create_identity(claudentity.identities(), {"name": "shop", "about": "the shop service"})
+            P.curator.create_identity(claudentity.identities(), {"name": "shop", "about": "the shop service"})
         folder, shared = claudentity.identity_wiki_path("shop"), claudentity.shared_wiki()
         info = corpus.build(folder, shared, lines=size, rebuild_index=P.wiki.rebuild_index)
         if anchors:
@@ -80,10 +80,10 @@ def run(P, root, warm=3, timed=30, sizes=SIZES, anchors=0):
         row["snapshot_ms"] = metrics.percentiles(clock(lambda: claudentity.memory_snapshot("shop", soul=True), timed))
         rec = P.basic.read_session(session)
         text = "user: run the tests\ntool: Bash pytest -q -> error: SystemExit: set SHOP_ENV=test"
-        row["build_prompt_ms"] = metrics.percentiles(clock(lambda: P.learn.build_prompt(rec, text), timed))
-        docs = P.learn.recall_docs(["shop"], journal=False)
+        row["build_prompt_ms"] = metrics.percentiles(clock(lambda: P.extractor.build_prompt(rec, text), timed))
+        docs = P.lookup.recall_docs(["shop"], journal=False)
         row["recall_ms"] = metrics.percentiles(clock(
-            lambda: P.learn.recall.Lexical().fit(docs).rank("run the tests with SHOP_ENV pytest", 10), timed))
+            lambda: P.recall.Lexical().fit(docs).rank("run the tests with SHOP_ENV pytest", 10), timed))
         row["snapshot_chars"] = len(claudentity.memory_snapshot("shop", soul=True))
         out["sizes"][str(size)] = row
     return out

@@ -10,7 +10,8 @@ from unittest import mock
 
 from test_team_sync import TwoHomes, gone, key, stamp
 import core
-import learn
+import learnbase
+import learnlog
 import prov
 import team
 import wiki
@@ -118,7 +119,7 @@ class TestSyncUntrusted(TwoHomes):
         self.assertEqual(self.facts(), ["Good fact"])
         self.assertEqual(os.listdir(os.path.join(self.wiki, "pages")), ["ok.md"])
         self.assertNotIn(".roots", os.listdir(self.wiki))
-        self.assertEqual(learn.forgotten(learn.team_owner(self.id("shop"))), [])
+        self.assertEqual(learnlog.forgotten(learnbase.team_owner(self.id("shop"))), [])
         self.assertIn("the shop code", wiki.read_text(os.path.join(self.own, "soul.md")))
         self.assertEqual(self.tree(skip=self.dir) - outside, {"learn/learned.log", "locks/team-" + self.id("shop")})
         self.teach("My fact")
@@ -135,13 +136,13 @@ class TestSyncUntrusted(TwoHomes):
         self.push_files({"memory.md": b"- Other\n", "forgotten.json": json.dumps(
             [entry("Fact", "9999"), entry("Line", "9999-01-01T00:00:00Z"), entry("Old", stamp(1))]).encode()})
         self.sync()
-        owner = learn.team_owner(self.id("shop"))
-        first = dict((e["text"], e["time"]) for e in learn.forgotten(owner))
+        owner = learnbase.team_owner(self.id("shop"))
+        first = dict((e["text"], e["time"]) for e in learnlog.forgotten(owner))
         self.assertEqual((set(first), first["Old"]), ({"Line", "Old"}, stamp(1)))
         self.assertLessEqual(first["Line"], wiki.stamp())
         self.teach("Third")
         self.sync(pushed=1)
-        self.assertEqual(dict((e["text"], e["time"]) for e in learn.forgotten(owner)), first)  # it does not move on
+        self.assertEqual(dict((e["text"], e["time"]) for e in learnlog.forgotten(owner)), first)  # it does not move on
         self.teach("Fact", "Line", learned=wiki.stamp(time.time() + 2))
         self.sync(pushed=2, held=0)
         self.assertEqual(self.facts(), ["Other", "Third", "Fact", "Line"])
@@ -196,14 +197,14 @@ class TestSyncUntrusted(TwoHomes):
     def test_lost_files_here_are_no_removals(self):
         self.teach("Kim's fact")
         self.teach("when: x\n- one", page="x.md")
-        learn.set_forgotten([(learn.team_owner(self.id("shop")), {"text": "z", "tag": "0" * 8, "rel": "memory.md"}, True)])
+        learnlog.set_forgotten([(learnbase.team_owner(self.id("shop")), {"text": "z", "tag": "0" * 8, "rel": "memory.md"}, True)])
         self.sync("a")
         for lost in ("memory.md", "pages", "forgotten.json", ".meta.json", ""):
             path = os.path.join(self.wiki, lost)
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
             self.sync(pushed=0)
             self.assertEqual((self.facts(), wiki.pages(self.wiki)), (["Kim's fact"], ["x.md"]), lost)
-            self.assertEqual(len(learn.forgotten(learn.team_owner(self.id("shop")))), 1, lost)
+            self.assertEqual(len(learnlog.forgotten(learnbase.team_owner(self.id("shop")))), 1, lost)
             self.assertEqual(len(prov.lines(self.wiki)), 2, lost)
         self.assertEqual(self.there(), "- Kim's fact")
         wiki._write(os.path.join(self.dir, "base.json"), "{")

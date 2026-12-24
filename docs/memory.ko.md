@@ -130,4 +130,4 @@ claude plugin test claudentity                                     # mod (프롬
 python bench/memory/eval.py outcome --dry-run                      # 기억 bench (--dry-run 없으면 유료)
 ```
 
-`claudentity/bin/claudentity.py` 가 명령줄이다: `core.py` (경로, 상태, parser), `basic.py` (묶기와 hook), `identity.py` (아이덴티티와 wiki 명령), `learn.py` (추출, curator, recall), `wiki.py`, `prov.py`, `recall.py`, 그리고 선택 기능인 `embed.py`, `setup_embed.py`. Python 3.8 이상, 표준 라이브러리만 쓴다.
+`claudentity/bin/claudentity.py` 가 명령줄이다: `core.py` (경로, 상태, parser), `basic.py` (묶기와 hook), `identity.py` (아이덴티티와 wiki 명령), `learn.py` (학습의 명령), 그 부분들인 `transcripts.py` (세션이 한 일), `extractor.py` (추출), `learner.py` (모델 호출), `catchup.py`, `curator.py` (배운 것을 wiki 에 쓰는 유일한 곳), `journals.py`, `learnlog.py` (배운 것과 잊은 것), `undolog.py`, `forget.py`, `lookup.py` (recall 과 why), `bundles.py` (내보내기와 가져오기), `learnbase.py` (함께 쓰는 것), `wiki.py`, `prov.py`, `recall.py`, 그리고 선택 기능인 `embed.py`, `setup_embed.py`. Python 3.8 이상, 표준 라이브러리만 쓴다.

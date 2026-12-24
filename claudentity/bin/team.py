@@ -149,11 +149,11 @@ def eligible(link, cwd):
     roots = link["roots"] if isinstance(link.get("roots"), list) else []
     left = [r for r in roots if not (isinstance(r, str) and os.path.isdir(r) and shows(r))]
     if left != roots:
-        import learn
+        import learnbase
         for name in core.identities():
             if core.team_link(name) == link:
-                learn.aside("dropping a merged checkout of %s" % name, core.write_json_atomic,
-                            os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), dict(link, roots=left))
+                learnbase.aside("dropping a merged checkout of %s" % name, core.write_json_atomic,
+                                os.path.join(core.identity_wiki_path(name), core.TEAM_FILE), dict(link, roots=left))
         link["roots"] = left
     if not isinstance(cwd, str) or not os.path.isabs(cwd) or not os.path.isdir(cwd):
         return False
@@ -1342,12 +1342,12 @@ class _Replaced(object):
 
 def _screen_page(rows, added, why):
     """`why` ({number of an added line: why it stays, or None}) with the secrets only a page's lines together show."""
-    import learn
+    import transcripts
     starts, text = [], ""
     for i in added:
         starts.append((len(text), i))
         text += rows[i] + "\n"
-    for block in learn.PEM_KEY.finditer(text):  # a key's inner lines have no form of their own
+    for block in transcripts.PEM_KEY.finditer(text):  # a key's inner lines have no form of their own
         why.update((i, "secret") for at, i in starts if at + len(rows[i]) > block.start() and at < block.end())
     rest = [i for i in added if not why[i]]
     old = set(range(len(rows))) - set(added)  # a command may have begun on a line the team has already
@@ -1552,8 +1552,8 @@ def _read_base(ident):
 
 
 def _write_base(ident, commit, facts, **more):
-    import learn
-    base = {"commit": commit, "facts": facts, "log": learn.learned_size()}
+    import learnlog
+    base = {"commit": commit, "facts": facts, "log": learnlog.learned_size()}
     core.write_json_atomic(_state(ident, "base.json"), dict(base, **more))
 
 
@@ -1632,7 +1632,8 @@ def _log_received(ident, mine, merged, changes, since):
     """Lines others learned or removed, into learned.log: what sessions are shown as learned elsewhere. A page's are one
     row. `since`: the log's size at the last finished sync; a row written after it is an interrupted one's, and what it
     says came may be gone again without having been here."""
-    import learn
+    import learnbase
+    import learnlog
     new, gone, replaced = changes
     now = _keys(merged)
     lines = dict(_keys(mine), **now)
@@ -1646,10 +1647,10 @@ def _log_received(ident, mine, merged, changes, since):
         if not added and (what, True) in groups:
             continue  # a page's row of new lines tells what they replaced
         rel, text = _rel(what), prov.norm(lines[keys[0]])
-        row = {"time": wiki.stamp(), "identity": ident, "wiki": learn.TEAM, "session": None,
+        row = {"time": wiki.stamp(), "identity": ident, "wiki": learnbase.TEAM, "session": None,
                "target": "memory" if rel == "memory.md" else "page"}
         if row["target"] == "page":
-            text = "page %s: %s (%s%d lines)" % (rel[6:], learn._short(text), "+" if added else "-", len(keys))
+            text = "page %s: %s (%s%d lines)" % (rel[6:], learnbase.short(text), "+" if added else "-", len(keys))
         if added:
             row.update(key=keys[0], by=(merged["lines"].get(keys[0]) or {}).get("by"), text=text)
             took = [x for k in keys for x in replaced.get(k, [])] + groups.get((what, False), [])
@@ -1660,18 +1661,18 @@ def _log_received(ident, mine, merged, changes, since):
 
     def same(r):
         return r.get("action"), r.get("key"), tuple(r.get("replaces") or ())
-    if since > learn.learned_size():
+    if since > learnlog.learned_size():
         since = 0
-    before = [r for r in learn.read_learned(since)[0] if r.get("identity") == ident and learn.received(r)]
+    before = [r for r in learnlog.read_learned(since)[0] if r.get("identity") == ident and learnlog.received(r)]
     done = set(same(r) for r in before)
     rows = [r for r in rows if same(r) not in done]
     took = set(k for r in before + rows for k in r.get("replaces") or ())
-    rows += [{"time": wiki.stamp(), "identity": ident, "wiki": learn.TEAM, "session": None, "target": r.get("target"),
+    rows += [{"time": wiki.stamp(), "identity": ident, "wiki": learnbase.TEAM, "session": None, "target": r.get("target"),
               "action": "remove", "by": None, "text": "removed: %s" % r.get("text"), "replaces": [r["key"]]}
              for r in before if r.get("key") and r["key"] not in now and r["key"] not in took]
     if rows:
-        os.makedirs(learn.learn_dir(), exist_ok=True)
-        with open(learn.learned_path(), "a", encoding="utf-8", newline="\n") as f:
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
+        with open(learnlog.learned_path(), "a", encoding="utf-8", newline="\n") as f:
             f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
 
@@ -1698,7 +1699,8 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     here, None when some of it is not sent). In an order in which a stop anywhere loses nothing and takes nothing for this
     machine's that is not: what is taken out of the team's wiki is first written where it goes, base.json says what comes
     before the first of it is written, and that the wiki is level with it after the last."""
-    import learn
+    import learnbase
+    import learnlog
     now = core.team_link(name) or {}
     if core.identities().get(name) != ident or (now.get("team"), now.get("url")) != (link["team"], link["url"]):
         raise TeamError("identity %s was renamed, removed or unlinked during the sync" % name)
@@ -1738,7 +1740,7 @@ def _receive(name, ident, link, base, unsure, author, roots, came, default, done
     known = set(e["tag"] for e in mine["forgotten"])
     tags = [e["tag"] for e in merged["forgotten"] if e["tag"] not in known]
     if tags:
-        learn.forget_links(ident, learn.team_owner(ident), None, None, tags=tags)
+        learnlog.forget_links(ident, learnbase.team_owner(ident), None, None, tags=tags)
 
     kept, held, names = _screen(merged, theirs, shown, _approved(ident), share.machine())
     # before base.json says that it came; not written, the sync stops here and the next one looks again: without the note

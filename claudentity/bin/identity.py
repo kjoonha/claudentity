@@ -36,8 +36,8 @@ def cmd_identity(args):
     if args.action == "list":
         ids = core.identities(strict=True)
         try:
-            import learn  # only some commands need it: not loaded at the top
-            learned = learn.newest_learned(3)
+            import learnlog  # only some commands need it: not loaded at the top
+            learned = learnlog.newest_learned(3)
         except Exception as e:  # noqa: BLE001 - the list shows without it
             core.log_crash("identity list's learned lines", e)
             learned = {}
@@ -55,8 +55,8 @@ def cmd_identity(args):
         print(json.dumps(out, ensure_ascii=False))
         return 0
     if args.action in ("export", "import"):
-        import learn  # only some commands need it: not loaded at the top
-        return (learn.cmd_export if args.action == "export" else learn.cmd_import)(args)
+        import bundles  # only some commands need it: not loaded at the top
+        return (bundles.cmd_export if args.action == "export" else bundles.cmd_import)(args)
     if args.action == "soul" and core.team_link(args.name):  # the team's: it changes through a pull request
         import teamcmd
         return teamcmd.cmd_team_soul(args)
@@ -183,8 +183,8 @@ def wiki_locked(args):
                     return core.fail("memory remove needs --old (a piece of the entry)")
                 out = wiki.memory_remove(where, args.target, args.old, label)
             if args.op in ("add", "patch") and not out.get("duplicate"):
-                import learn
-                learn.unforget([prov.fact_tag(args.target + ".md", args.text)])  # taught again: no longer forgotten
+                import learnlog
+                learnlog.unforget([prov.fact_tag(args.target + ".md", args.text)])  # taught again: no longer forgotten
             print(json.dumps(out, ensure_ascii=False))
             return 0
         if args.action == "status":

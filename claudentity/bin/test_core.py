@@ -141,7 +141,7 @@ class TestIsolation(Base):
                     seen.append(wiki.LOCK)
             return Probe()
         for case in (probe(test_prov.Base), probe(Base)):
-            wiki.LOCK = lambda: None  # what learn.use_lock leaves for the process
+            wiki.LOCK = lambda: None  # what learnbase.use_lock leaves for the process
             unittest.TextTestRunner(stream=io.StringIO()).run(case)
             self.assertEqual(seen.pop(), None)
             self.assertIsNone(wiki.LOCK)  # and none is left for the next test

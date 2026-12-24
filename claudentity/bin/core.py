@@ -64,7 +64,7 @@ def load_config():
         "wiki_path": os.path.join(home, "wiki"),
         "statusline": True,  # claudentity's row on the status line, under the user's own statusLine command
         "icons": "emoji",  # its icons: emoji, nerd (a Nerd Font's Font Awesome glyphs), plain (characters any font has)
-        # `learn`, the learning: learn.LEARN_DEFAULTS, which learn.settings lays it over
+        # `learn`, the learning: learnbase.LEARN_DEFAULTS, which learnbase.settings lays it over
     }
     user = read_json(os.path.join(home, "config.json"), {})
     if isinstance(user, dict):
@@ -616,8 +616,8 @@ def main(argv):
     # the command and its subcommand only: later words may be the user's text
     cmd = " ".join(["claudentity"] + [a for a in argv if not a.startswith("-")][:2])
     CURRENT_COMMAND[:] = [cmd]
-    import learn  # loaded by build_parser: it imports this module
-    learn.use_lock()  # for whatever the command does: nothing below installs it again
+    import learnbase  # loaded by build_parser: it imports this module
+    learnbase.use_lock()  # for whatever the command does: nothing below installs it again
     try:
         return args.func(args)
     except StateError as e:

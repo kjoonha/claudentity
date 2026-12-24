@@ -13,7 +13,12 @@ import test_team
 from test_learn import LearnBase
 import basic
 import core
-import learn
+import curator
+import extractor
+import journals
+import learnbase
+import learnlog
+import lookup
 import prov
 import team
 import wiki
@@ -428,21 +433,21 @@ class TwoHomes(test_team.GitBase, LearnBase):
         def write():
             for l in lines:
                 if page:
-                    learn.put_page(folder, page, l)
+                    curator.put_page(folder, page, l)
                 else:
                     wiki.memory_add(folder, "memory", l, "learn", dup_ok=True)
         with core.locked():
-            learn.tracked(folder, info, write)
+            curator.tracked(folder, info, write)
 
     def reword(self, page, old, new):
         with core.locked():
-            learn.tracked(self.wiki, {"source": "extract", "session": "s-local", "learned": stamp(2)},
-                          lambda: wiki.patch(self.wiki, page, old, new, "learn", dup_ok=True))
+            curator.tracked(self.wiki, {"source": "extract", "session": "s-local", "learned": stamp(2)},
+                            lambda: wiki.patch(self.wiki, page, old, new, "learn", dup_ok=True))
 
     def drop(self, *lines):
         with core.locked():
             for l in lines:
-                learn.remove_item(self.wiki, {"target": "memory", "remove": l})
+                curator.remove_item(self.wiki, {"target": "memory", "remove": l})
 
     def facts(self, who=None):
         if who:
@@ -487,7 +492,7 @@ class TwoHomes(test_team.GitBase, LearnBase):
 class TestSync(TwoHomes):
     def test_what_a_learned_b_knows(self):
         self.sync("b")
-        self.bind(identity="shop", seen=learn.learned_size())
+        self.bind(identity="shop", seen=learnlog.learned_size())
         self.use("a")
         self.teach("Start the database before the tests", said=stamp(1))
         self.teach("when: before a release\n- Tag the commit", page="release.md")
@@ -548,24 +553,24 @@ class TestSync(TwoHomes):
         tag = prov.fact_tag("memory.md", fact)
         lines = ["Pinged it [f:%s]" % tag, fact, "Fixed the importer"]
         with core.locked():
-            for ident in (self.id("shop"), learn.SHARED, None):
-                learn.write_journal(ident, {"session": "s9", "journal": lines})
+            for ident in (self.id("shop"), learnbase.SHARED, None):
+                journals.write_journal(ident, {"session": "s9", "journal": lines})
         self.use("a")
         self.assertEqual(self.cli("forget", "quartz", "--identity", "shop"), 0, self.err)
         self.sync("a", pushed=1)
         self.sync("b", pulled=1)
         self.assertEqual(self.facts(), ["Other fact"])
-        text = [core.wiki.read_text(p) for p in learn.journal_files(self.id("shop"))]
+        text = [core.wiki.read_text(p) for p in journals.journal_files(self.id("shop"))]
         mine = [t for t in text if "Pinged" not in t]
         self.assertEqual((len(text), len(mine)), (3, 1))  # this identity's own journal only
         self.assertIn(fact, mine[0])  # by the tag only
         self.assertIn("Fixed the importer", mine[0])
-        self.assertEqual([(e["text"], e["rel"], e["by"]) for e in learn.forgotten(learn.team_owner(self.id("shop")))],
+        self.assertEqual([(e["text"], e["rel"], e["by"]) for e in learnlog.forgotten(learnbase.team_owner(self.id("shop")))],
                          [(fact, "memory.md", "Kim")])
-        self.assertEqual(learn.forgotten(self.id("shop")), [])
-        self.assertIn("- %s [f:%s]" % (fact, tag), learn.build_prompt({"identity": self.id("shop")}, "user: hi"))
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])
+        self.assertIn("- %s [f:%s]" % (fact, tag), extractor.build_prompt({"identity": self.id("shop")}, "user: hi"))
         self.assertEqual(self.learned()[-1]["text"], "removed: " + fact)
-        self.assertEqual(learn.newest_learned(9)[self.id("shop")], ["Other fact"])
+        self.assertEqual(learnlog.newest_learned(9)[self.id("shop")], ["Other fact"])
 
     def test_the_same_line_learned_by_both_settles(self):
         self.teach("Same fact", learned=stamp(1))
@@ -688,36 +693,36 @@ class TestSync(TwoHomes):
 class TestTeamForget(test_team.LinkedBase):
     def setUp(self):
         test_team.LinkedBase.setUp(self)
-        self.owner = learn.team_owner(self.id("shop"))
+        self.owner = learnbase.team_owner(self.id("shop"))
         patch = mock.patch.object(team, "user_name", lambda cwd: "Kim")
         patch.start()
         self.addCleanup(patch.stop)
 
     def test_forget_of_a_team_line(self):
         tag = prov.fact_tag("memory.md", self.DB)
-        learn.write_journal(self.id("shop"), {"session": "s9", "journal": ["Ran it [f:%s]" % tag, "Other"]})
+        journals.write_journal(self.id("shop"), {"session": "s9", "journal": ["Ran it [f:%s]" % tag, "Other"]})
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
         got = json.loads(self.out)
         self.assertEqual((got["removed"], got["journal_removed"], got["team"]), (self.DB, 1, True))
         self.assertEqual((wiki.memory_entries(self.team), prov.lines(self.team)), ([], {}))
-        entry = learn.forgotten(self.owner)[0]
+        entry = learnlog.forgotten(self.owner)[0]
         self.assertEqual(dict(entry, time=None), {"tag": tag, "text": self.DB, "rel": "memory.md", "by": "Kim", "time": None})
-        self.assertEqual(learn.forgotten(self.id("shop")), [])
+        self.assertEqual(learnlog.forgotten(self.id("shop")), [])
         self.assertIn("My db port is 5433", self.memory("shop"))
         self.assertEqual(self.cli("forget", "Tag the commit", "--identity", "shop"), 0, self.err)
         self.assertEqual(wiki.pages(self.team), [])
-        self.assertEqual(learn.forgotten(self.owner)[1]["rel"], "pages/release.md")
+        self.assertEqual(learnlog.forgotten(self.owner)[1]["rel"], "pages/release.md")
 
     def test_a_teams_forgetting_hides_lines_of_its_own_identity_only(self):
         self.add_identity("other", "another project")
         tag, mine = prov.fact_tag("memory.md", "Fact"), prov.fact_tag("memory.md", "My own")
-        names = dict(core.identities(), shared=learn.SHARED, unbound=None)
+        names = dict(core.identities(), shared=learnbase.SHARED, unbound=None)
         for name, ident in names.items():
-            learn.write_journal(ident, {"session": "s9", "journal": ["%s used it [f:%s]" % (name, tag), "%s kept it" % name,
-                                                                     "%s dropped it [f:%s]" % (name, mine)]})
-        learn.set_forgotten([(self.owner, {"text": "Fact", "tag": tag, "rel": "memory.md"}, True),
-                             (learn.SHARED, {"text": "My own", "tag": mine}, True)])
-        text = "\n".join(d.text for d in learn.recall_docs(list(core.identities()), unbound=True))
+            journals.write_journal(ident, {"session": "s9", "journal": ["%s used it [f:%s]" % (name, tag), "%s kept it" % name,
+                                                                        "%s dropped it [f:%s]" % (name, mine)]})
+        learnlog.set_forgotten([(self.owner, {"text": "Fact", "tag": tag, "rel": "memory.md"}, True),
+                                (learnbase.SHARED, {"text": "My own", "tag": mine}, True)])
+        text = "\n".join(d.text for d in lookup.recall_docs(list(core.identities()), unbound=True))
         self.assertEqual([n for n in names if "%s used it" % n not in text], ["shop"])
         self.assertEqual([n for n in names if "%s kept it" % n not in text], [])
         self.assertEqual([n for n in names if "%s dropped it" % n in text], [])  # this machine's own list: every journal
@@ -729,26 +734,26 @@ class TestTeamForget(test_team.LinkedBase):
         self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 0, self.err)
         self.assertEqual(self.cli("undo", "--identity", "shop"), 0, self.err)
         self.assertEqual((wiki.memory_entries(self.team), wiki.load_meta(self.team)["lines"]), ([self.DB], record))
-        self.assertEqual(learn.forgotten(self.owner), [])
+        self.assertEqual(learnlog.forgotten(self.owner), [])
         self.assertNotIn("Older note", self.memory("shop"))  # never the older change in its place
 
     def test_a_forget_that_fails_leaves_nothing_half_done(self):
         def files():
             return [wiki.read_text(os.path.join(self.team, r)) for r in ("memory.md", ".meta.json")]
         before, log = files(), self.learned()
-        with mock.patch.object(learn, "remove_item", side_effect=wiki.WikiError("refused")):
+        with mock.patch.object(curator, "remove_item", side_effect=wiki.WikiError("refused")):
             self.assertEqual(self.cli("forget", "Start the database", "--identity", "shop"), 1)
-        self.assertEqual((learn.forgotten(self.owner), files(), self.learned()), ([], before, log))
+        self.assertEqual((learnlog.forgotten(self.owner), files(), self.learned()), ([], before, log))
 
     def test_what_i_shared_today(self):
         now, ident = wiki.stamp(), self.id("shop")
         core.write_json_atomic(os.path.join(core.team_dir(ident), "base.json"),
                                {"commit": "0" * 40, "facts": f("a", "b", "theirs", pages={"x.md": "when: x\n- step\n"})})
-        os.makedirs(learn.learn_dir(), exist_ok=True)
+        os.makedirs(learnbase.learn_dir(), exist_ok=True)
         rows = [{"text": "a", "wiki": "team", "session": "s1"}, {"text": "held", "wiki": "team", "session": "s1"},
                 {"text": "step", "wiki": "team", "session": "s1", "key": key("step", "pages/x.md")},
                 {"text": "mine", "session": "s1"}, {"text": "theirs", "wiki": "team", "session": None, "by": "Lee"}]
-        with io.open(learn.learned_path(), "w", encoding="utf-8") as h:
+        with io.open(learnlog.learned_path(), "w", encoding="utf-8") as h:
             for r in rows:
                 h.write(json.dumps(dict({"key": key(r["text"])}, time=now, identity=ident, target="memory", **r)) + "\n")
         self.cli("learned", "--json", "--identity", "shop")

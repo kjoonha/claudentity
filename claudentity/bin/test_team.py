@@ -15,7 +15,7 @@ from testutil import HERE, Base, copy_template
 from test_learn import LearnBase
 import basic
 import core
-import learn
+import extractor
 import prov
 import team
 import wiki
@@ -189,7 +189,7 @@ class TestReading(LinkedBase):
         self.assertEqual((json.loads(own)["team"], mine), (False, "- My release key is in the drawer"))
         self.assertEqual((json.loads(team)["team"], theirs), (True, "- Tag the commit with the version"))
         self.assertEqual(json.loads(own)["base"], wiki.read(own_wiki, "release.md")["base"])
-        opened = learn.opened_pages("shop", "tool: Bash claudentity wiki read release.md --wiki shop")
+        opened = extractor.opened_pages("shop", "tool: Bash claudentity wiki read release.md --wiki shop")
         self.assertIn("in the drawer", opened)
         self.assertIn("### release.md (team)", opened)
 
@@ -202,7 +202,7 @@ class TestReading(LinkedBase):
         self.assertEqual(row["team"], {"wiki": self.team.replace("\\", "/"), "memory_lines": 1})
 
     def test_the_extractor_sees_both_and_which_is_which(self):
-        prompt = learn.build_prompt({"identity": self.id("shop")}, "user: hi")
+        prompt = extractor.build_prompt({"identity": self.id("shop")}, "user: hi")
         self.assertIn("## Team memory", prompt)
         own, team = prompt.split("## Team memory\n")
         self.assertIn("- My db port is 5433", own)
@@ -214,10 +214,10 @@ class TestReading(LinkedBase):
     def test_an_opened_team_page_is_shown_to_the_extractor_once(self):
         path = os.path.join(self.team, "pages", "release.md")
         for call in ("Read " + path, "Bash claudentity wiki read release.md --wiki shop"):
-            self.assertIn("### release.md (team)", learn.opened_pages("shop", "tool: " + call), call)
+            self.assertIn("### release.md (team)", extractor.opened_pages("shop", "tool: " + call), call)
         big = "when: big\n" + "".join("- release line %d %s\n" % (i, "z" * 80) for i in range(60))
         self.link("shop", pages=dict([("p%d.md" % i, big) for i in range(5)], **{"release.md": "when: r\n- Tag the release commit\n"}))
-        prompt = learn.build_prompt({"identity": self.id("shop")}, "user: release\ntool: Read " + path)
+        prompt = extractor.build_prompt({"identity": self.id("shop")}, "user: release\ntool: Read " + path)
         self.assertEqual(prompt.count("Tag the release commit"), 1)
 
     def test_a_team_fact_is_verified_in_this_checkout(self):
@@ -268,9 +268,9 @@ class TestReading(LinkedBase):
         self.own("solo", "Solo tests need node 20")
         self.assertEqual(core.memory_snapshot("solo", soul=True, cwd=self.tmp),
                          wiki.snapshot(core.shared_wiki(), core.identity_wiki_path("solo"), "solo", True, cwd=self.tmp))
-        code = ("import sys, core, basic, learn; core.memory_snapshot('solo', soul=True); core.rules_block('solo'); "
-                "learn.build_prompt({'identity': %r}, 'user: hi'); learn.recall_docs(['solo']); "
-                "print('team' in sys.modules)" % self.id("solo"))
+        code = ("import sys, core, basic, extractor, lookup; core.memory_snapshot('solo', soul=True); core.rules_block('solo'); "
+                "extractor.build_prompt({'identity': %r}, 'user: hi'); lookup.recall_docs(['solo']); "
+                "print(any(m.startswith('team') for m in sys.modules))" % self.id("solo"))
         out = subprocess.check_output([sys.executable, "-c", code], cwd=HERE)
         self.assertEqual(out.decode().strip(), "False")
 
@@ -342,7 +342,7 @@ class TestUntrusted(LinkedBase):
         with redirect_stdout(first):
             basic.first_prompt_context("s1", "start the database before the tests, tag the commit")
         out = [first.getvalue(), basic.start_text("s1", "startup", core.identities()), core.memory_snapshot("shop"),
-               learn.build_prompt({"identity": self.id("shop")}, "user: database")]
+               extractor.build_prompt({"identity": self.id("shop")}, "user: database")]
         for args in (["recall", "database"], ["why", "Start the database", "--identity", "shop"],
                      ["why", "Start the database", "--identity", "shop", "--json"], ["identity", "list"],
                      ["wiki", "read", "release.md", "--wiki", "shop"],

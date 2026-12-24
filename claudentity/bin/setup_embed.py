@@ -189,10 +189,10 @@ def warm_all():
     """Encode every wiki line once now, so no session's first prompt waits for it."""
     try:
         import core
-        import learn
+        import lookup
         start = time.time()
         for identity in sorted(core.identities()) or [None]:
-            learn.warm_vectors(identity)
+            lookup.warm_vectors(identity)
         say("Encoded the wikis' lines for search in %.0fs." % (time.time() - start))
     except Exception as e:  # noqa: BLE001 - the curator encodes them later anyway
         say("Could not encode the wikis now (%s); claudentity does it after the next sessions." % e)

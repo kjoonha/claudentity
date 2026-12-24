@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""1a: the extractor eval. Each case runs the production path: learn.condense -> cap_newest -> build_prompt ->
+"""1a: the extractor eval. Each case runs the production path: transcripts.condense -> cap_newest -> build_prompt ->
 run_model (claude -p, cost to learn/cost.log) -> apply_entry; the wiki diff is what was kept, the answer what was proposed."""
 import copy
 import glob
@@ -65,7 +65,7 @@ def setup(P, case, root, model):
     commit = common.init_repo(repo, files)
     claudentity, spec = P.claudentity, case["identity"]
     with claudentity.locked():
-        name = P.learn.create_identity(claudentity.identities(), {"name": spec["name"], "about": spec["about"]})
+        name = P.curator.create_identity(claudentity.identities(), {"name": spec["name"], "about": spec["about"]})
     folder, shared = claudentity.identity_wiki_path(name), claudentity.shared_wiki()
     if spec.get("corpus") == "large":
         corpus.build(folder, shared, large=True)
@@ -90,9 +90,9 @@ def setup(P, case, root, model):
 def build(P, ctx):
     """(prompt, condensed text) exactly as extract_locked builds them."""
     rec = P.basic.read_session(ctx["session"])
-    lines, _ = P.learn.read_new(ctx["path"], 0)
-    text = P.learn.cap_newest("\n".join(P.learn.condense(lines)))
-    return P.learn.build_prompt(rec, text), text
+    lines, _ = P.transcripts.read_new(ctx["path"], 0)
+    text = P.transcripts.cap_newest("\n".join(P.transcripts.condense(lines)))
+    return P.extractor.build_prompt(rec, text), text
 
 
 def run_case(P, case, root, model, ledger, dry=False):
@@ -107,7 +107,7 @@ def run_case(P, case, root, model, ledger, dry=False):
         return row
     before = snapshot(P, ctx)
     try:
-        answer = P.learn.run_model(prompt, ctx["session"])
+        answer = P.learner.run_model(prompt, ctx["session"])
     except RuntimeError as e:
         row["error"] = str(e)[:300]
         ledger.settle(ctx["home"])
@@ -123,7 +123,7 @@ def run_case(P, case, root, model, ledger, dry=False):
 
 def snapshot(P, ctx):
     """({path: text} of the identity's and the shared wiki, the same of its team's)."""
-    return P.learn.snapshot(ctx["identity"]), team_texts(P, ctx["identity"])
+    return P.undolog.snapshot(ctx["identity"]), team_texts(P, ctx["identity"])
 
 
 def records_of(P, ctx):
@@ -149,11 +149,11 @@ def score(case, items, before, after):
 def finish(P, case, ctx, row, before, identity, items):
     """Apply the proposed items the way extract_locked does (with the transcript's meta) and score them."""
     raw = copy.deepcopy(items)
-    lines, _ = P.learn.read_new(ctx["path"], 0)
-    meta = P.learn.transcript_meta(lines)
+    lines, _ = P.transcripts.read_new(ctx["path"], 0)
+    meta = P.transcripts.transcript_meta(lines)
     if case.get("team"):
-        meta["cwds"] = P.learn.transcript_folders(lines)
-    P.learn.apply_entry({"session": ctx["session"], "identity": identity, "items": items, "meta": meta})
+        meta["cwds"] = P.transcripts.transcript_folders(lines)
+    P.curator.apply_entry({"session": ctx["session"], "identity": identity, "items": items, "meta": meta})
     after = snapshot(P, ctx)
     row["items"], row["answer_identity"] = raw, identity
     added, removed = metrics.wiki_diff(before[0], after[0])

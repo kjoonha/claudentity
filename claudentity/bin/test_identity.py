@@ -12,7 +12,7 @@ from unittest import mock
 import basic
 import core
 import identity
-import learn
+import learnbase
 from test_learn import LearnBase, line
 
 
@@ -22,9 +22,9 @@ class IdBase(LearnBase):
 
     def learn_into(self, sid, *items, **extra):
         """Queue one extraction of session `sid` (its journal in `extra`) and run the curator."""
-        os.makedirs(learn.queue_dir(), exist_ok=True)
+        os.makedirs(learnbase.queue_dir(), exist_ok=True)
         name = "%s-%s.json" % (time.strftime("%Y%m%dT%H%M%S"), sid)
-        with io.open(os.path.join(learn.queue_dir(), name), "w", encoding="utf-8") as f:
+        with io.open(os.path.join(learnbase.queue_dir(), name), "w", encoding="utf-8") as f:
             json.dump(dict({"session": sid, "identity": None, "items": list(items)}, **extra), f)
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
 
@@ -108,7 +108,7 @@ class TestIdsHold(IdBase):
         self.assertIn("backend", said[0])
         self.learn_into("s1", {"target": "memory", "text": "Buttons are 44px high"})
         self.assertNotIn("Buttons are 44px high", self.memory("design"))  # held, not dropped
-        self.assertEqual(len(os.listdir(learn.queue_dir())), 1)
+        self.assertEqual(len(os.listdir(learnbase.queue_dir())), 1)
         os.remove(os.path.join(core.identity_wiki_path("backend-copy"), ".id"))
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
         self.assertIn("Buttons are 44px high", self.memory("design"))
@@ -156,7 +156,7 @@ class TestIdsHold(IdBase):
     def test_forget_undo_and_rules_fail_cleanly_when_the_identity_was_renamed_meanwhile(self):
         self.add_identity("backend", "the API")
         self.assertEqual(self.cli("identity", "rename", "backend", "api"), 0, self.err)
-        with mock.patch.object(learn, "pick_identity", return_value="backend"):  # named before the rename
+        with mock.patch.object(learnbase, "pick_identity", return_value="backend"):  # named before the rename
             for args in (["forget", "x"], ["undo"], ["rules", "add", "No force push"]):
                 self.assertEqual(self.cli(*args), 1, args)
                 self.assertIn("no identity backend", self.err)
@@ -165,8 +165,8 @@ class TestIdsHold(IdBase):
     def test_a_queued_extraction_names_its_identity_by_id_after_the_session_is_unbound(self):
         self.add_identity("backend", "the API")
         self.bind("s1")  # unbound since it was read
-        os.makedirs(learn.queue_dir(), exist_ok=True)
-        with io.open(os.path.join(learn.queue_dir(), "20261216T000000-s1.json"), "w", encoding="utf-8") as f:
+        os.makedirs(learnbase.queue_dir(), exist_ok=True)
+        with io.open(os.path.join(learnbase.queue_dir(), "20261216T000000-s1.json"), "w", encoding="utf-8") as f:
             json.dump({"session": "s1", "identity": self.id_of("backend"),
                        "items": [{"target": "memory", "text": "Deploys go through staging"}]}, f)
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
@@ -179,15 +179,15 @@ class TestIdsHold(IdBase):
         gone = self.id_of("backend")
         self.assertEqual(self.cli("identity", "remove", "backend"), 0, self.err)
         self.bind("s1", identity="design")  # rebound since it was read
-        os.makedirs(learn.queue_dir(), exist_ok=True)
-        with io.open(os.path.join(learn.queue_dir(), "20261216T000000-s1.json"), "w", encoding="utf-8") as f:
+        os.makedirs(learnbase.queue_dir(), exist_ok=True)
+        with io.open(os.path.join(learnbase.queue_dir(), "20261216T000000-s1.json"), "w", encoding="utf-8") as f:
             json.dump({"session": "s1", "identity": gone, "items": [{"target": "memory", "text": "Deploys go through staging"}]}, f)
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
         self.assertNotIn("Deploys", self.memory("design"))
 
     def test_the_shared_wiki_is_known_by_any_spelling_of_its_path(self):
-        self.assertEqual(learn.wiki_owner("x", core.shared_wiki() + os.sep), learn.SHARED)
-        self.assertEqual(learn.wiki_owner("x", os.path.join(core.shared_wiki(), "pages", "..")), learn.SHARED)
+        self.assertEqual(learnbase.wiki_owner("x", core.shared_wiki() + os.sep), learnbase.SHARED)
+        self.assertEqual(learnbase.wiki_owner("x", os.path.join(core.shared_wiki(), "pages", "..")), learnbase.SHARED)
 
 
 class TestRename(IdBase):

@@ -140,14 +140,14 @@ class TestBaselineBm25(unittest.TestCase):
 
 class TestTranscript(unittest.TestCase):
     def test_turns_survive_condense(self):
-        import learn
+        import transcripts
         lines = transcript.build([["user", "run it in {repo}"], ["tool", "Bash", {"command": "pytest -q"}, {"error": "KeyError: X\nmore"}],
                                   ["tool", "Read", {"file_path": "{repo}/a.py"}], ["assistant", "done"]], "/tmp/r")
         for l in lines:
             rec = json.loads(l)
             self.assertEqual((rec["cwd"], rec["gitBranch"]), ("/tmp/r", "main"))
-        self.assertEqual(learn.condense(lines), ["user: run it in /tmp/r", "tool: Bash pytest -q -> error: KeyError: X",
-                                                 "tool: Read /tmp/r/a.py", "assistant: done"])
+        self.assertEqual(transcripts.condense(lines), ["user: run it in /tmp/r", "tool: Bash pytest -q -> error: KeyError: X",
+                                                       "tool: Read /tmp/r/a.py", "assistant: done"])
 
     def test_noise_is_deterministic(self):
         self.assertEqual(transcript.noise_turns(3, 20), transcript.noise_turns(3, 20))
@@ -320,7 +320,7 @@ class TestTeamCases(TmpCase):
         with open(stored, "w", encoding="utf-8") as f:
             json.dump({"cases": [{"id": case["id"], "items": answer, "answer_identity": None, "cost_usd": 0.02}]}, f)
         out = io.StringIO()
-        with mock.patch.object(self.P.learn, "run_model", side_effect=AssertionError("a model call")), contextlib.redirect_stdout(out):
+        with mock.patch.object(self.P.learner, "run_model", side_effect=AssertionError("a model call")), contextlib.redirect_stdout(out):
             args = bench.parser().parse_args(["extract", "--rescore", stored, "--out", os.path.join(self.tmp, "out.json")])
             self.assertEqual(bench.cmd_extract(args, self.P), 0)
         self.assertIn("== %s" % case["id"], out.getvalue())

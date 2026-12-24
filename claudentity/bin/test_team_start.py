@@ -11,7 +11,7 @@ from testutil import HERE
 from test_team import SLUG, TEAM_ID, TeamBase
 import basic
 import core
-import learn
+import learnbase
 import team
 
 URL = "https://%s.git" % SLUG
@@ -97,8 +97,8 @@ class TestJoined(StartBase):
         self.link("shop")
         self.start()
         self.assertEqual(self.cli("be", "--none", "--session", "s1"), 0, self.err)
-        os.makedirs(learn.queue_dir(), exist_ok=True)
-        with io.open(os.path.join(learn.queue_dir(), "20261221T000000-s1.json"), "w", encoding="utf-8") as f:
+        os.makedirs(learnbase.queue_dir(), exist_ok=True)
+        with io.open(os.path.join(learnbase.queue_dir(), "20261221T000000-s1.json"), "w", encoding="utf-8") as f:
             json.dump({"session": "s1", "identity": "shop", "items": [{"target": "memory", "text": "Run make lint"}]}, f)
         self.assertEqual(self.cli("learn", "apply"), 0, self.err)
         self.assertIsNone(self.bound())
@@ -123,7 +123,7 @@ class TestJoined(StartBase):
         core.write_json_atomic(status, {"synced": None, "error": "you have no access to the team's repository", "told": False})
         for sid in ("p1", "p2"):  # `claude -p`, the SDK: the start alone tells nobody, and spends nothing
             self.start(sid)
-            self.assertEqual(learn.take_notice(sid), "")
+            self.assertEqual(learnbase.take_notice(sid), "")
         self.assertFalse(core.read_json(status, {})["told"])
         self.start()
         ident = self.id("shop")
@@ -132,21 +132,21 @@ class TestJoined(StartBase):
             self.assertIsNone(self.person())
         finally:
             core.unlock("team-" + ident)
-        self.assertEqual((learn.take_notice("s1"), core.read_json(status, {})["told"]), ("", False))
+        self.assertEqual((learnbase.take_notice("s1"), core.read_json(status, {})["told"]), ("", False))
         self.assertIsNone(self.person())  # a person's session: the mod calls it once, with the first prompt
-        notice = learn.take_notice("s1")
+        notice = learnbase.take_notice("s1")
         self.assertIn("no access to the team's repository", notice)
         self.assertIn("team status", notice)
         self.assertTrue(core.read_json(status, {})["told"])
         self.start("s2")
         self.assertIsNone(self.person("s2"))
-        self.assertEqual(learn.take_notice("s2"), "")
+        self.assertEqual(learnbase.take_notice("s2"), "")
 
     def test_a_failing_sync_is_started_once_a_minute(self):
         self.link("shop")
         status = os.path.join(core.team_dir(self.id("shop")), "status.json")
         team._write_status(self.id("shop"), "no connection")
-        self.assertIsNotNone(learn.parse_stamp(core.read_json(status, {})["tried"]))
+        self.assertIsNotNone(learnbase.parse_stamp(core.read_json(status, {})["tried"]))
         for ago, started in ((5, 0), (70, 1)):
             core.write_json_atomic(status, {"synced": None, "error": "no connection", "told": True,
                                             "tried": team.wiki.stamp(basic.time.time() - ago)})

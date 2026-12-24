@@ -6,7 +6,10 @@ from unittest import mock
 
 from test_team_sync import GITHUB, PEM, TEAM_ID, TwoHomes, key, stamp
 import core
-import learn
+import curator
+import extractor
+import learnbase
+import learnlog
 import prov
 import team
 import wiki
@@ -119,7 +122,7 @@ class TestSyncGate(TwoHomes):
         self.teach("Deploys run on box-a")
         self.sync()
         with core.locked():
-            learn.tracked(self.wiki, {"session": "s", "learned": stamp(2)}, lambda: wiki.memory_patch(
+            curator.tracked(self.wiki, {"session": "s", "learned": stamp(2)}, lambda: wiki.memory_patch(
                 self.wiki, "memory", "box-a", "Deploys need the login of box-b", "learn"))
         self.sync(held=1, pushed=0)
         self.assertEqual(self.facts(), ["Deploys run on box-a"])
@@ -153,13 +156,13 @@ class TestSyncGate(TwoHomes):
     def test_a_forgotten_text_that_fails_goes_as_its_tag(self):
         line = "The staging PIN is 4821"
         self.teach("Fine")
-        learn.set_forgotten([(learn.team_owner(self.id("shop")), {
+        learnlog.set_forgotten([(learnbase.team_owner(self.id("shop")), {
             "text": line, "tag": prov.fact_tag("memory.md", line), "rel": "memory.md", "by": "Kim"}, True)])
         self.sync()
         self.assertEqual([(e["tag"], e["text"], e["by"]) for e in json.loads(self.there("forgotten.json"))],
                          [(prov.fact_tag("memory.md", line), None, "Kim")])
         self.assertNotIn("4821", self.everything())
-        learn.build_prompt({"identity": self.id("shop")}, "user: hi")  # an entry without a text breaks no prompt
+        extractor.build_prompt({"identity": self.id("shop")}, "user: hi")  # an entry without a text breaks no prompt
 
 
 class TestSyncDefaultBranch(TwoHomes):
@@ -194,14 +197,14 @@ class TestSyncDefaultBranch(TwoHomes):
         self.assertEqual((core.team_link("shop")["team"], core.team_link("shop")["url"]), (TEAM_ID, self.url))
         basic.bind_session("s-person", self.id("shop"))
         basic.person_context("s-person")
-        self.assertIn("public", learn.take_notice("s-person"))
+        self.assertIn("public", learnbase.take_notice("s-person"))
         basic.person_context("s-person")
-        self.assertEqual(learn.take_notice("s-person"), "")
+        self.assertEqual(learnbase.take_notice("s-person"), "")
         self.push_main({".claudentity/team.json": self.pointer(public=False)})
         self.sync()
         self.assertFalse(core.team_link("shop")["auto"])  # never turned on by itself
         basic.person_context("s-person")
-        self.assertEqual(learn.take_notice("s-person"), "")
+        self.assertEqual(learnbase.take_notice("s-person"), "")
 
     def test_no_claudentity_folder_there_yet(self):
         self.push_main({".claudentity/rules.md": None})
@@ -265,7 +268,7 @@ class TestIdle(TwoHomes):
         self.assertEqual(self.gits(), ["config", "ls-remote"])
 
     def test_nothing_new_is_ever_skipped(self):
-        owner = learn.team_owner(self.id("shop"))
+        owner = learnbase.team_owner(self.id("shop"))
         self.teach("Fact one")
         self.teach("when: x\n- one", page="x.md")
         self.busy()
@@ -273,7 +276,7 @@ class TestIdle(TwoHomes):
         self.busy(pushed=1)
         self.teach("- two", page="x.md")
         self.busy(pushed=1)
-        learn.set_forgotten([(owner, {"text": "Gone", "tag": "0" * 8, "rel": "memory.md"}, True)])
+        learnlog.set_forgotten([(owner, {"text": "Gone", "tag": "0" * 8, "rel": "memory.md"}, True)])
         self.busy()
         self.assertIn("Gone", self.there("forgotten.json"))
         self.push_files({"memory.md": b"- Fact one\n- Fact two\n- Lee's fact\n"})

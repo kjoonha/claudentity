@@ -287,7 +287,8 @@ def rules_came(name, default):
     from a session, `rules add --team` or `team create`) leaves their own rules.md, whether or not they had it before
     they proposed it; a line they never proposed stays theirs. What is merged leaves the list. For a caller that holds
     the records lock."""
-    import learn
+    import curator
+    import learnbase
     own, ident = core.identity_wiki_path(name), core.identities()[name]
     rules, soul, rows = default.get("rules"), default.get("soul"), proposals(ident)
     mine = set(r["text"] for r in rows if r["kind"] == "add")
@@ -298,7 +299,7 @@ def rules_came(name, default):
         if left != lines:
             wiki._save_memory(own, "rules", lines, left, "team", "now a rule of the team: %d" % (len(lines) - len(left)))
     if rules is not None and mine:
-        learn.aside("taking out an own rule that is the team's now", learn.tracked, own, None, tidy)
+        learnbase.aside("taking out an own rule that is the team's now", curator.tracked, own, None, tidy)
 
     def merged(r):
         if r["kind"] == "soul":
@@ -306,13 +307,13 @@ def rules_came(name, default):
         return rules is not None and (r["text"] in rules) == (r["kind"] == "add")
     left = [r for r in rows if not merged(r)]
     if left != rows:
-        learn.aside("the list of proposals", keep, ident, left)
+        learnbase.aside("the list of proposals", keep, ident, left)
 
 
 def send_waiting(name, ident, link, cwd):
     """Propose what waits for it, at the end of a sync that worked, and tell the session that a rule came from. With the
     team's lock held. Never raises: what did not go waits for the next sync, unless the remote refuses it."""
-    import learn
+    import learnbase
     import team
     rows = [r for r in proposals(ident) if r.get("state") in ("waiting", "open")]
     if not rows:
@@ -332,16 +333,16 @@ def send_waiting(name, ident, link, cwd):
                 if isinstance(e, team.AuthError):  # access may come back: it waits, and the session is told once
                     if session and not row.get("told"):
                         update(ident, row, told=True)
-                        learn.tell(session, "proposing the change of the rules to the team failed, as the repository refuses "
-                                            "this user; the next sync tries again (claudentity team status)")
+                        learnbase.tell(session, "proposing the change of the rules to the team failed, as the repository refuses "
+                                                "this user; the next sync tries again (claudentity team status)")
                 elif isinstance(e, Stop) or e.unsent and not isinstance(e, team.Rejected):
                     update(ident, row, state="refused", error=str(e))
                     if session:
-                        learn.tell(session, "%sproposing it to the team failed (claudentity team status)" % (
+                        learnbase.tell(session, "%sproposing it to the team failed (claudentity team status)" % (
                             "the rule holds for you; " if row["kind"] == "add" else ""))
                 continue
             if session and row["state"] == "sent":
-                learn.tell(session, "proposed the change of the rules to the team: %s" % (row["url"] or "branch " + row["branch"]))
+                learnbase.tell(session, "proposed the change of the rules to the team: %s" % (row["url"] or "branch " + row["branch"]))
     except (team.TeamError, core.StateError, OSError, wiki.WikiError) as e:
         core.log_feedback("team", "proposals to the team of %s wait: %s" % (name, e))
 
@@ -383,7 +384,7 @@ def not_proposed(e, **more):
 
 def team_rule(args):
     """`claudentity rules add|remove <text> --team`."""
-    import learn
+    import curator
     import team
     name, ident, link = linked(args.identity)
     text = " ".join(" ".join(args.text).split())
@@ -404,8 +405,8 @@ def team_rule(args):
         wiki.scan(text)
         with core.locked():
             still(name, ident, link)
-            learn.tracked(own, {"source": "extract", "evidence": "user"},
-                          lambda: wiki.memory_add(own, "rules", text, "user", dup_ok=True))
+            curator.tracked(own, {"source": "extract", "evidence": "user"},
+                            lambda: wiki.memory_add(own, "rules", text, "user", dup_ok=True))
         out["holds"] = "the rule holds for you now, and for the team when the pull request is merged"
     out["rule"] = text
     try:
@@ -941,12 +942,12 @@ def count(rows):
 
 def keep_rules(own, rules):
     """Put the team's `rules` into the own rules.md, or into memory.md when that is full; how many are kept."""
-    import learn
+    import curator
     n = 0
     for text in rules:
         for target in ("rules", "memory"):
             try:
-                learn.tracked(own, {"source": "extract"}, lambda: wiki.memory_add(own, target, text, "team", dup_ok=True))
+                curator.tracked(own, {"source": "extract"}, lambda: wiki.memory_add(own, target, text, "team", dup_ok=True))
                 n += 1
                 break
             except wiki.WikiError:
@@ -1072,7 +1073,7 @@ A_RULE = "that is a rule: `claudentity rules add \"<text>\" --team` proposes it.
 
 def named(args, notes, rules, env):
     """The tags of the lines of the own `notes` that the user names; Stop, with the candidates, when that is not clear."""
-    import learn
+    import lookup
     import recall
     import team
     import teamnotes
@@ -1097,7 +1098,7 @@ def named(args, notes, rules, env):
     if not hits and any(piece in l for l in rules):
         raise Stop(A_RULE)
     docs = [recall.Doc(str(i), "own", prov.norm(l), "") for i, (_, l) in enumerate(lines)] if not hits else []
-    near = hits or [lines[i] for i, _ in learn.rank_docs(docs, piece, 5)]
+    near = hits or [lines[i] for i, _ in lookup.rank_docs(docs, piece, 5)]
     raise Stop("%s: name one by its tag (--tags). Nothing was shared" % (
         "%d lines of the own notes hold that text" % len(tags) if hits else "no line of the own notes holds that text"),
         candidates=candidates(near, env))
@@ -1105,7 +1106,7 @@ def named(args, notes, rules, env):
 
 def share_lines(args):
     """`claudentity share <text> | --tags T...`: the own lines that the user names move to the team's wiki, and are sent."""
-    import learn
+    import undolog
     import share
     import team
     import teamnotes
@@ -1127,13 +1128,13 @@ def share_lines(args):
             raise needs(also, env)
         if not rows:
             raise Stop("only a page's name or its `when:` line is named: name the lines of the page too. Nothing was shared")
-        before = learn.own_texts(name)
+        before = undolog.own_texts(name)
         try:
             teamnotes.into_team(ident, rows, notes["lines"], tags, env)
         except teamnotes.Refused as e:
             raise held_back(e, env)
         teamnotes.take_out(own, rows)
-        learn.drop_held(ident, learn.held_gone(name, before))
+        undolog.drop_held(ident, undolog.held_gone(name, before))
     moved = [teamnotes.entry(rel, l) for rel, ls in rows.items() for l in ls if l.strip()]
     out = {"identity": name, "shared": moved}
     return dict(out, note=NOTES["history"], **sent(name, ident, rows, out, "the lines are in the team's facts on this machine, and "
@@ -1159,17 +1160,18 @@ def sent(name, ident, rows, out, done):
 
 def restore(args):
     """`claudentity restore <text>`: a forgotten fact of the team's list, or of the own one, comes back."""
-    import learn
+    import learnbase
+    import learnlog
     ids, name, piece = core.identities(), args.identity, " ".join(args.text.split())
     if not name and len(ids) == 1:
         name = list(ids)[0]
-    if name != learn.SHARED and name not in ids:
+    if name != learnbase.SHARED and name not in ids:
         raise Stop("no identity %s" % name if name else "give --identity: the identities are %s" % (", ".join(sorted(ids)) or "(none yet)"))
     if not piece:
         raise Stop("restore what?")
-    ident = learn.record_id(name)
-    link = core.team_link(name) if name != learn.SHARED else None
-    rows = [(o, e) for o in ([learn.team_owner(ident)] if link else []) + [ident] for e in learn.forgotten(o)
+    ident = learnbase.record_id(name)
+    link = core.team_link(name) if name != learnbase.SHARED else None
+    rows = [(o, e) for o in ([learnbase.team_owner(ident)] if link else []) + [ident] for e in learnlog.forgotten(o)
             if isinstance(e, dict) and isinstance(e.get("tag"), str)]
     texts = [(o, e) for o, e in rows if isinstance(e.get("text"), str) and e["text"]]
     hits = [x for x in texts if piece in (x[1]["text"], x[1]["tag"])] or [x for x in texts if piece in x[1]["text"]]
@@ -1183,7 +1185,7 @@ def restore(args):
         raise Stop("%d forgotten facts hold that text: name one by its tag, or give more of it" % len(hits),
                    forgotten=[as_forgotten(x) for x in hits])
     owner, e = hits[0]  # the team's, when it is on both lists
-    if learn.team_forgotten_path(owner):
+    if learnlog.team_forgotten_path(owner):
         if piece not in (e["text"], e["tag"]) and held_kind(e["text"], None) in ("word", "env"):  # naming it lets it pass: never a piece of it
             import share
             found = share.check(e["text"])
@@ -1201,11 +1203,14 @@ def as_forgotten(row):
 
 def restore_own(name, ident, owner, e):
     """restore's work on the own or the shared wiki."""
-    import learn
-    text, folder = e["text"], core.shared_wiki() if name == learn.SHARED else core.identity_wiki_path(name)
+    import curator
+    import learnbase
+    import learnlog
+    import undolog
+    text, folder = e["text"], core.shared_wiki() if name == learnbase.SHARED else core.identity_wiki_path(name)
     rel = e.get("rel") or next((r for r in prov.rels(folder) if prov.fact_tag(r, text) == e["tag"]), "memory.md")
     key = prov.key(rel, text)
-    rec = learn.undone_record(ident, key)
+    rec = undolog.undone_record(ident, key)
 
     def put():
         if not rel.startswith("pages/"):
@@ -1214,20 +1219,21 @@ def restore_own(name, ident, owner, e):
         head = (cur["text"] or wiki.default_when(rel[6:])).rstrip("\n")
         return wiki.write(folder, rel[6:], "%s\n- %s\n" % (head, text), cur["base"], "restore", "restored a line", dup_ok=True)
     with core.locked():
-        if learn.record_id(name) != ident:
+        if learnbase.record_id(name) != ident:
             raise Stop("no identity %s" % name)
         already = key in prov.lines_of(rel, prov.texts(folder).get(rel))
         if not already:
-            learn.tracked(folder, {"source": "extract", "evidence": "user"}, put)
+            curator.tracked(folder, {"source": "extract", "evidence": "user"}, put)
             if rec:
                 wiki.meta_update(folder, lambda meta: meta["lines"].update({key: rec}))
-        learn.set_forgotten([(owner, e, False)])
+        learnlog.set_forgotten([(owner, e, False)])
     return {"identity": name, "restored": text, "rel": rel, "team": False, "already": already}
 
 
 def restore_team(name, ident, link, owner, e):
     """restore's work on the team's wiki: the line is there again, off the team's list, and sent."""
-    import learn
+    import learnlog
+    import undolog
     import share
     import team
     import teamnotes
@@ -1237,10 +1243,10 @@ def restore_team(name, ident, link, owner, e):
     found = share.check(line, env)
     if found and found[0] == "secret":
         raise Stop("a secret is never shared: %s. Nothing was restored" % found[1])
-    rec = learn.undone_record(ident, key) or teamnotes.team_record(ident, key, link)
+    rec = undolog.undone_record(ident, key) or teamnotes.team_record(ident, key, link)
     with core.locked():
         still(name, ident, link)
-        if not any(isinstance(x, dict) and x.get("tag") == e["tag"] for x in learn.forgotten(owner)):
+        if not any(isinstance(x, dict) and x.get("tag") == e["tag"] for x in learnlog.forgotten(owner)):
             raise Stop("a sync took that fact off the list meanwhile: it is the team's again")
         page = rel != "memory.md"
         there = prov.texts(team._state(ident, "wiki")).get(rel)

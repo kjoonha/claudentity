@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """1b: does the session open the right page? Model metric (one `claude -p --tools ""` per arm and prompt, through
-learn.run_model) and the lexical reference (no model)."""
+learner.run_model) and the lexical reference (no model)."""
 import os
 import re
 import threading
@@ -67,7 +67,7 @@ def setup_wiki(P, root, model, large=False, lines=None, stress=False):
     P.use(home, {"learn": {"model": model}})
     claudentity = P.claudentity
     with claudentity.locked():
-        P.learn.create_identity(claudentity.identities(), {"name": "shop", "about": "the shop service: its tests, builds and releases"})
+        P.curator.create_identity(claudentity.identities(), {"name": "shop", "about": "the shop service: its tests, builds and releases"})
     folder, shared = claudentity.identity_wiki_path("shop"), claudentity.shared_wiki()
     corpus.build(folder, shared, large=large, lines=lines, rebuild_index=P.wiki.rebuild_index, stress=stress)
     return home, folder, shared
@@ -112,7 +112,7 @@ def make_keys(P, folder, ledger, home, workers=3):
                 blocks.append("### %s\n%s" % (n, "\n".join(f.read().splitlines()[:6])))
         prompt = ("Each page below is a page of an identity's wiki. For each page give its `keys`.\n\n%s\n\n%s\n\n"
                   'Answer JSON only: {"keys": {"<page>.md": ["term", ...], ...}}' % (rule, "\n\n".join(blocks)))
-        answer = P.learn.run_model(prompt, "make-keys")
+        answer = P.learner.run_model(prompt, "make-keys")
         ledger.settle(home)
         return answer.get("keys") if isinstance(answer.get("keys"), dict) else {}
     out = {}
@@ -126,15 +126,15 @@ def make_keys(P, folder, ledger, home, workers=3):
 
 
 def cache_settings(P):
-    """claude -p settings are written by learn.learner_settings on every call: write once, so threads do not race."""
-    orig, box, lock = P.learn.learner_settings, {}, threading.Lock()
+    """claude -p settings are written by learner.learner_settings on every call: write once, so threads do not race."""
+    orig, box, lock = P.learner.learner_settings, {}, threading.Lock()
     def cached(claudentity):
         with lock:
             if "path" not in box:
                 box["path"] = orig(claudentity)
             return box["path"]
-    P.learn.learner_settings = cached
-    return lambda: setattr(P.learn, "learner_settings", orig)
+    P.learner.learner_settings = cached
+    return lambda: setattr(P.learner, "learner_settings", orig)
 
 
 def run_arm(P, arm, queries, ledger, home, workers=4, repeat=1, dry=False):
@@ -153,7 +153,7 @@ def run_arm(P, arm, queries, ledger, home, workers=4, repeat=1, dry=False):
                 row["error"] = "budget"
                 return row
         try:
-            answer = P.learn.run_model(prompt, "pick-" + q["id"])
+            answer = P.learner.run_model(prompt, "pick-" + q["id"])
             row["open"] = normalize_open(answer.get("open"))
         except RuntimeError as e:
             row["error"] = str(e)[:200]

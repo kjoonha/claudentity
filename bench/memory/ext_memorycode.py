@@ -214,7 +214,7 @@ def generate(P, prompt, system, ledger, recall=False):
         tools = ["--tools", "Bash", "--allowedTools", "Bash(%s recall:*)" % P.basic.claudentity_command(), "--max-turns", "6"]
     cmd = P.core.claude_argv() + ["-p", "--model", "sonnet", "--output-format", "json"] + tools + [
         "--no-session-persistence", "--disable-slash-commands", "--append-system-prompt", system]
-    lean = P.learn.learner_settings()
+    lean = P.learner.learner_settings()
     if lean:
         cmd += ["--setting-sources", "project", "--settings", lean]
     env = P.core.child_env()
@@ -222,7 +222,7 @@ def generate(P, prompt, system, ledger, recall=False):
     env["CLAUDENTITY_LEARNER"] = "1"
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     p = subprocess.run(cmd, input=prompt.encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       timeout=300, env=env, cwd=P.learn.learn_dir(), **kw)
+                       timeout=300, env=env, cwd=P.learnbase.learn_dir(), **kw)
     try:
         out = json.loads(p.stdout.decode("utf-8", "replace"))
     except ValueError:
@@ -255,7 +255,7 @@ def learn_dialogue(P, d, did, root, ledger, rows):
     P.use(home, {"learn": {"model": "sonnet"}})
     common.init_repo(repo, {"README.md": "# %s\n" % d["context"]["company"]})
     with P.claudentity.locked():
-        identity = P.learn.create_identity(P.claudentity.identities(), {"name": "mentee", "about": "the mentee's Python work at %s, with the coding "
+        identity = P.curator.create_identity(P.claudentity.identities(), {"name": "mentee", "about": "the mentee's Python work at %s, with the coding "
                                        "guidelines the mentor gives" % d["context"]["company"]})
     for i, s in enumerate(d["sessions"]):
         if ledger.exhausted():
@@ -266,11 +266,11 @@ def learn_dialogue(P, d, did, root, ledger, rows):
                                                            session=session)) + "\n")
         P.basic.touch_session(session, identity=P.claudentity.identities()[identity], transcript=path, cwd=repo)
         rec = P.basic.read_session(session)
-        lines, _ = P.learn.read_new(path, 0)
-        prompt = P.learn.build_prompt(rec, P.learn.cap_newest("\n".join(P.learn.condense(lines))))
+        lines, _ = P.transcripts.read_new(path, 0)
+        prompt = P.extractor.build_prompt(rec, P.transcripts.cap_newest("\n".join(P.transcripts.condense(lines))))
         before = common.cost_log_total(home)
         try:
-            answer = P.learn.run_model(prompt, session)
+            answer = P.learner.run_model(prompt, session)
         except RuntimeError as e:
             rows.append({"dialogue": did, "session": i, "error": str(e)[:200]})
             continue
@@ -278,8 +278,8 @@ def learn_dialogue(P, d, did, root, ledger, rows):
             ledger.spent += max(0.0, common.cost_log_total(home) - before)
             ledger.calls += 1
         items = answer.get("items") or []
-        P.learn.apply_entry({"session": session, "identity": answer.get("identity"), "items": items,
-                             "meta": P.learn.transcript_meta(lines)})
+        P.curator.apply_entry({"session": session, "identity": answer.get("identity"), "items": items,
+                               "meta": P.transcripts.transcript_meta(lines)})
         rows.append({"dialogue": did, "session": i, "targets": [str(it.get("target")) for it in items],
                      "items": [str(it.get("text") or "") for it in items]})
     return home, repo, identity

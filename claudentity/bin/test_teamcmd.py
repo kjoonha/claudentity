@@ -10,7 +10,7 @@ from unittest import mock
 from testutil import HERE, read_text
 from test_team_sync import GITHUB, TwoHomes
 import core
-import learn
+import curator
 import team
 import teamnotes
 import wiki
@@ -78,7 +78,7 @@ class Commands(TwoHomes):
     def know(self, *lines, **pages):
         """Own notes of identity shop."""
         with core.locked():
-            learn.tracked(self.own, {"source": "extract", "evidence": "user"}, lambda: [
+            curator.tracked(self.own, {"source": "extract", "evidence": "user"}, lambda: [
                 wiki.memory_add(self.own, "memory", l, "test", dup_ok=True) for l in lines])
             for name, text in pages.items():
                 wiki._write(wiki.page_path(self.own, name + ".md"), text)
