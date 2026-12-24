@@ -95,10 +95,9 @@ def gh(url, *args):
         return None
     env = dict(team._env(), GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
     env.pop("GH_REPO", None)
-    kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     try:
         p = core.run_timed([found] + [repo if a == "REPO" else a for a in args], GH_LIMIT, stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=core.claudentity_home(), env=env, **kw)
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=core.claudentity_home(), env=env)
     except OSError:
         return None
     return p.stdout.decode("utf-8", "replace") if p.returncode == 0 and not core.timed_out(p) else None

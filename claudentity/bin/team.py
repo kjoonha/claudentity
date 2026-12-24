@@ -175,9 +175,7 @@ def _env():
 
 def _run(args, env, cwd=None, input=None):
     """`git <args>`'s result; TeamError when git cannot run or takes longer than LIMIT."""
-    kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
-    if input is None:
-        kw["stdin"] = subprocess.DEVNULL
+    kw = {"stdin": subprocess.DEVNULL} if input is None else {}
     try:
         p = core.run_timed(["git"] + args, LIMIT, input=input, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            cwd=cwd, env=env, **kw)

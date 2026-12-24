@@ -512,6 +512,10 @@ def child_env():
                 or not k.startswith(("CLAUDECODE", "CLAUDE_CODE_", "AI_AGENT")))
 
 
+# a command that a detached parent (a hook, the learner) starts opens no console window on Windows
+NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
+
+
 def run_timed(argv, timeout=GIT_TIMEOUT, input=None, **kw):
     """subprocess.run with a time limit: a command still running then is killed with everything it
     started and gets exit TIMED_OUT and `timed_out` True (a command's own exit 124 is no timeout), with what it
@@ -525,6 +529,7 @@ def run_timed(argv, timeout=GIT_TIMEOUT, input=None, **kw):
         files["stdin"] = kw["stdin"] = tempfile.TemporaryFile()
         kw["stdin"].write(input)
         kw["stdin"].seek(0)
+    kw = dict(NO_WINDOW, **kw)
     if os.name != "nt":
         kw.setdefault("start_new_session", True)  # its own process group: kill_tree stops it, not claudentity
     try:
@@ -566,7 +571,7 @@ def kill_tree(p):
     try:
         if os.name == "nt":
             call_timed(["taskkill", "/F", "/T", "/PID", str(p.pid)], 60, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL)
+                       stderr=subprocess.DEVNULL, **NO_WINDOW)
         else:
             os.killpg(p.pid, signal.SIGKILL)
     except OSError:

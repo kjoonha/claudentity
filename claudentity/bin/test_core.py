@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 import testutil
 from testutil import Base, HERE
@@ -100,6 +101,21 @@ class TestCli(Base):
     def test_unknown_commands_are_refused(self):
         for gone in (["job", "new", "x"], ["board"], ["feedback", "x"]):
             self.assertEqual(self.cli(*gone), 1, gone)
+
+
+class TestNoWindow(Base):
+    @unittest.skipUnless(os.name == "nt", "console windows are Windows'")
+    def test_a_command_and_the_kill_of_one_that_hangs_open_no_console_window(self):
+        started, real = [], subprocess.Popen
+
+        class Popen(real):
+            def __init__(self, argv, **kw):
+                started.append((argv[0], kw.get("creationflags", 0) & subprocess.CREATE_NO_WINDOW))
+                real.__init__(self, argv, **kw)
+        with mock.patch.object(subprocess, "Popen", Popen):
+            p = core.run_timed([sys.executable, "-c", "import time; time.sleep(60)"], 1)
+        self.assertTrue(core.timed_out(p))
+        self.assertEqual(started, [(sys.executable, subprocess.CREATE_NO_WINDOW), ("taskkill", subprocess.CREATE_NO_WINDOW)])
 
 
 class TestIsolation(Base):

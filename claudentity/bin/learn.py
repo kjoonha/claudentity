@@ -682,10 +682,8 @@ def run_model(prompt, session=None, wait=None):
     # no Claude session variables (the learner is not nested in this session), no plugin dirs
     env = core.child_env()
     env["CLAUDENTITY_LEARNER"] = "1"
-    # a detached parent's child gets no console window on Windows
-    kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
     p = start_claude(cmd, wait, input=prompt.encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                     cwd=learn_dir(), env=env, **kw)
+                     cwd=learn_dir(), env=env)
     if core.timed_out(p):
         # an extraction takes seconds (measured: 2 to 6): one that hangs this long waits on something else,
         # so say what it printed before it was stopped (seen live: only "took more than 300 s", no cause)
