@@ -136,6 +136,59 @@ def cmd_undo(args):
     return code
 
 
+def undoable(identity, ident):
+    """(the file name of the newest undo record of the identity with id `ident`, the record, None), or (None, None, why
+    there is nothing to undo)."""
+    names = sorted(n for n in os.listdir(undo_dir()) if n.endswith(".json")) if os.path.isdir(undo_dir()) else []
+    for n in reversed(names):
+        path = os.path.join(undo_dir(), n)
+        rec = core.user_json(path)
+        if not isinstance(rec.get("files"), dict):
+            # whose it was cannot be told: undoing an older one in its place would keep the newest change
+            return None, None, "the undo record %s is damaged: delete it (%s), then undo again" % (n, path)
+        if rec.get("identity") == ident:
+            if rec.get("undone"):  # undo takes back the newest learning once: going on would reach an older one
+                return None, None, "the newest learning (at %s) is already undone; nothing newer to undo" % rec.get("time")
+            return n, rec, None
+    return None, None, "nothing to undo for identity %s" % identity
+
+
+def put_files_back(changes):
+    """Give each file of `changes` ({path: {"before", "after"}}) its text from before, all of them or none: raises OSError
+    with nothing changed."""
+    staged, done = {}, []
+    try:
+        for p, c in changes.items():  # every text is written aside first: a failure here changes nothing
+            if c["before"] is not None:
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                staged[p] = "%s.%d.undo" % (p, os.getpid())
+                with io.open(staged[p], "w", encoding="utf-8", newline="\n") as f:
+                    f.write(c["before"])
+        for p, c in changes.items():
+            if core.wiki.read_text(p) != c["after"]:  # a hand edit since the check above
+                raise IOError("%s changed meanwhile" % os.path.basename(p))
+            if c["before"] is None:
+                os.remove(p)
+            else:
+                files.replace_file(staged.pop(p), p)
+            done.append(p)
+    except (IOError, OSError):
+        for p in done:  # put back what was swapped: no half-restored wiki
+            try:
+                if changes[p]["after"] is None:
+                    os.remove(p)
+                else:
+                    core.wiki._write(p, changes[p]["after"])
+            except (IOError, OSError):
+                pass
+        for tmp in staged.values():
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        raise
+
+
 def undo_newest(identity):
     """cmd_undo's work: (the exit code, whether the team's wiki changed)."""
     def refused(message):
@@ -144,22 +197,9 @@ def undo_newest(identity):
         ident, base = learnbase.record_id(identity), wiki_folder(identity, "memory")
         if ident is None:
             return refused("no identity %s" % identity)
-        names = sorted(n for n in os.listdir(undo_dir()) if n.endswith(".json")) if os.path.isdir(undo_dir()) else []
-        found = None
-        for n in reversed(names):
-            rec = core.user_json(os.path.join(undo_dir(), n))
-            if not isinstance(rec.get("files"), dict):
-                # whose it was cannot be told: undoing an older one in its place would keep the newest change
-                return refused("the undo record %s is damaged: delete it (%s), then undo again"
-                               % (n, os.path.join(undo_dir(), n)))
-            if rec.get("identity") == ident:
-                found = (n, rec)
-                break
-        if not found:
-            return refused("nothing to undo for identity %s" % identity)
-        n, rec = found
-        if rec.get("undone"):  # undo takes back the newest learning once: going on would reach an older one
-            return refused("the newest learning (at %s) is already undone; nothing newer to undo" % rec.get("time"))
+        n, rec, problem = undoable(identity, ident)
+        if problem:
+            return refused(problem)
         rec["files"] = dict((undo_abs(p, base), c) for p, c in rec["files"].items())
         rec["meta"] = dict((undo_abs(f, base), d) for f, d in (rec.get("meta") or {}).items())
         there, left, ask, own_before = None, [], [], own_texts(identity)
@@ -181,36 +221,9 @@ def undo_newest(identity):
         moved = [p for p, c in sorted(rec["files"].items()) if core.wiki.read_text(p) != c["after"]]
         if moved:
             return refused("cannot undo: changed since: %s" % ", ".join(os.path.basename(p) for p in moved))
-        staged, done = {}, []
         try:
-            for p, c in rec["files"].items():  # every text is written aside first: a failure here changes nothing
-                if c["before"] is not None:
-                    os.makedirs(os.path.dirname(p), exist_ok=True)
-                    staged[p] = "%s.%d.undo" % (p, os.getpid())
-                    with io.open(staged[p], "w", encoding="utf-8", newline="\n") as f:
-                        f.write(c["before"])
-            for p, c in rec["files"].items():
-                if core.wiki.read_text(p) != c["after"]:  # a hand edit since the check above
-                    raise IOError("%s changed meanwhile" % os.path.basename(p))
-                if c["before"] is None:
-                    os.remove(p)
-                else:
-                    files.replace_file(staged.pop(p), p)
-                done.append(p)
+            put_files_back(rec["files"])
         except (IOError, OSError) as e:
-            for p in done:  # put back what was swapped: no half-restored wiki
-                try:
-                    if rec["files"][p]["after"] is None:
-                        os.remove(p)
-                    else:
-                        core.wiki._write(p, rec["files"][p]["after"])
-                except (IOError, OSError):
-                    pass
-            for tmp in staged.values():
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
             return refused("cannot undo, nothing changed: %s" % e)
         for folder, d in sorted((rec.get("meta") or {}).items()):  # by key: later changes to the sidecar stay
             try:

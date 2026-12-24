@@ -538,7 +538,82 @@ def team_signer(entry):
     return teamgit.user_name(session_folder(meta) or ".")
 
 
+def take_away(folder, item, extra, there, ident, by, said):
+    """Take the line a `remove` item names out of the wiki `folder` (`there`: the team's), its journal lines with it, and put
+    it on the forgotten list. Returns (the line, forget_links' {"journal", "forgot"}); extra["_gone"] gets its keys. `said`:
+    the stamp of the session's newest message; `by`: the name for the team's list."""
+    if item.get("target") not in ITEM_TARGETS:
+        raise core.wiki.WikiError("a removal with target %r" % item.get("target"))
+    newer = said_later(folder, dict(item, replaces=item["remove"]), said)
+    if newer:
+        raise core.wiki.WikiError("it was said before the line it would remove (%s, said %s)" % (newer[0][:80], newer[1]))
+    gone, rel = remove_item(folder, item, extra), learnlog.item_rel(item)
+    if not (isinstance(gone, str) and gone.strip()):
+        return gone, {"journal": [], "forgot": []}
+    if folder == there:
+        extra["_gone"] = extra.get("_gone") or [prov.key(rel, gone)]
+        took = learnlog.forget_links(ident, learnbase.team_owner(ident), rel, gone, extra["_gone"])
+        took["forgot"][0][1].update(tag=prov.key_tag(extra["_gone"][0]), by=by)
+        learnlog.set_forgotten([(owner, f, True) for owner, f in took["forgot"]])
+    else:
+        took = learnlog.forget_links(ident, learnbase.wiki_owner(ident, folder), rel, gone, extra.get("_gone"),
+                                     when=said if transcripts.said_stamp(said) else None)
+    return gone, took
+
+
+def learned_row(session, owner, target, item, extra, team, gone=None):
+    """The learned.log row of an item that was written, or (`gone`: the line) removed. `owner`: the identity's id, as its rows
+    stay its own under any name, or SHARED; `team`: whether the wiki is the team's."""
+    row = {"time": core.wiki.stamp(), "identity": owner, "session": session, "target": target,
+           "text": " ".join(str(item.get("text") or "").split())}
+    if team:
+        row["wiki"] = TEAM
+    if extra.get("_summary"):  # a page: one line, not its flattened body
+        row["text"] = extra["_summary"]
+    if extra.get("_line"):  # what `claudentity forget` matches
+        row["forget"] = extra["_line"]
+    if extra.get("_key"):  # the line's record in the wiki's .meta.json (`claudentity why`)
+        row["key"] = extra["_key"]
+    if extra.get("_gone"):  # the lines it replaced or removed leave the learned lists
+        row["replaces"] = extra["_gone"]
+    if gone is not None:  # the text says it, for the learned line and the sessions that show only text
+        row.update(action="remove", text="removed: " + " ".join(gone.split()))
+    return row
+
+
+def records_changed(lines_before):
+    """{wiki folder: {"added", "removed"}} of the line records that changed since `lines_before` (lines_now), for undo."""
+    out = {}
+    for folder in lines_before:
+        try:
+            prov.prune_folder(folder)  # records of lines a person edited or removed by hand
+            added, removed = prov.diff_lines(lines_before[folder], prov.lines(folder))
+        except (IOError, OSError, ValueError) as e:
+            learnbase.note("provenance of %s not updated: %s" % (folder, e))
+            continue
+        if added or removed:
+            out[folder] = {"added": added, "removed": removed}
+    return out
+
+
+def tell_learned(session, identity, created, facts, rules_full):
+    """The learned line's notice to `session`: that rules.md is full; else, once, a new identity or the session's first fact."""
+    if not (session and basic.read_session(session)):
+        return
+    if rules_full:
+        learnbase.set_notice(session, "rules.md of %s is full (%d characters): a new rule was kept in memory.md. "
+                                      "Tidy the rules with /claudentity:memory rules" % (
+                                          identity or "the shared wiki", core.wiki.RULES_CHARS))
+    elif identity and created:
+        learnbase.set_notice(session, "new identity %s: %s"
+                             % (identity, core.wiki.soul_about(core.identity_wiki_path(identity)) or ""))
+    elif identity and facts and not os.path.exists(learnbase.notice_path(session, "noticed")):
+        learnbase.set_notice(session, facts[0])
+
+
 def apply_entry(entry):
+    """The curator's work on one queue file (`entry`): its items into the wikis, with their provenance, undo record,
+    learned.log rows and journal lines, all under the records lock."""
     by = learnbase.aside("the name for the team's forgotten list", team_signer, entry)
     with core.locked():
         ids = core.identities(strict=True)  # two folders with one id: the queue file waits until one is fixed
@@ -610,25 +685,10 @@ def apply_entry(entry):
                         labels[item["tag"]] = prov.key_tag(held_key(there, item))
                     continue
                 if removing:
-                    if item.get("target") not in ITEM_TARGETS:
-                        raise core.wiki.WikiError("a removal with target %r" % item.get("target"))
-                    newer = said_later(folder, dict(item, replaces=item["remove"]), meta.get("said"))
-                    if newer:
-                        raise core.wiki.WikiError("it was said before the line it would remove (%s, said %s)"
-                                                  % (newer[0][:80], newer[1]))
-                    gone = remove_item(folder, item, extra)
+                    gone, took = take_away(folder, item, extra, there, ident, by, meta.get("said"))
                     done = item["target"]
-                    if isinstance(gone, str) and gone.strip():
-                        if folder == there:
-                            extra["_gone"] = extra.get("_gone") or [prov.key(learnlog.item_rel(item), gone)]
-                            took = learnlog.forget_links(ident, learnbase.team_owner(ident), learnlog.item_rel(item), gone, extra["_gone"])
-                            took["forgot"][0][1].update(tag=prov.key_tag(extra["_gone"][0]), by=by)
-                            learnlog.set_forgotten([(owner, f, True) for owner, f in took["forgot"]])
-                        else:
-                            took = learnlog.forget_links(ident, learnbase.wiki_owner(ident, folder), learnlog.item_rel(item), gone,
-                                                         extra.get("_gone"), when=meta["said"] if transcripts.said_stamp(meta.get("said")) else None)
-                        links["journal"] += took["journal"]
-                        links["forgot"] += took["forgot"]
+                    links["journal"] += took["journal"]
+                    links["forgot"] += took["forgot"]
                 else:
                     done = apply_item(identity, item, extra, item_info(entry, item, repo), folder)
                     if done and why:
@@ -657,36 +717,13 @@ def apply_entry(entry):
                 if held:
                     labels[item["tag"]] = prov.key_tag(held)
             if done:
-                # by the identity's id: its rows stay its own under any name
-                row = {"time": core.wiki.stamp(), "identity": SHARED if who == SHARED else ident,
-                       "session": entry.get("session"), "target": done,
-                       "text": " ".join(str(item.get("text") or "").split())}
-                if folder == there:
-                    row["wiki"] = TEAM
-                if extra.get("_summary"):  # a page: one line, not its flattened body
-                    row["text"] = extra["_summary"]
-                if extra.get("_line"):  # what `claudentity forget` matches
-                    row["forget"] = extra["_line"]
-                if extra.get("_key"):  # the line's record in the wiki's .meta.json (`claudentity why`)
-                    row["key"] = extra["_key"]
-                if extra.get("_gone"):  # the lines it replaced or removed leave the learned lists
-                    row["replaces"] = extra["_gone"]
-                if removing:  # the text says it, for the learned line and the sessions that show only text
-                    row.update(action="remove", text="removed: " + " ".join(gone.split()))
-                else:
+                row = learned_row(entry.get("session"), SHARED if who == SHARED else ident, done, item, extra, folder == there,
+                                  gone if removing else None)
+                if not removing:
                     facts.append(row["text"])
                 learnbase.aside(learnlog.LEARNED, learnlog.log_learned, row)
         session = entry.get("session")
-        undo_meta = {}
-        for folder in folders:
-            try:
-                prov.prune_folder(folder)  # records of lines a person edited or removed by hand
-                added, removed = prov.diff_lines(lines_before[folder], prov.lines(folder))
-            except (IOError, OSError, ValueError) as e:
-                learnbase.note("provenance of %s not updated: %s" % (folder, e))
-                continue
-            if added or removed:
-                undo_meta[folder] = {"added": added, "removed": removed}
+        undo_meta = records_changed(lines_before)
         if there:
             import team  # only for a linked identity
             links["team"] = team.change(team_before[0], prov.texts(there), team_before[1],
@@ -702,17 +739,7 @@ def apply_entry(entry):
             journals.line_tags(l) & (since["tags"] | gone_labels) or since["texts"].get(learnlog.whole_fact(l)) in since["tags"])]
         learnbase.aside("the journal", journals.write_journal, ident, entry, late, labels)
         undolog.drop_held(ident, links["held"])
-        rec = basic.read_session(session) if session else None
-        if rec and rules_full:
-            learnbase.set_notice(session, "rules.md of %s is full (%d characters): a new rule was kept in memory.md. "
-                                          "Tidy the rules with /claudentity:memory rules" % (
-                                      identity or "the shared wiki", core.wiki.RULES_CHARS))
-        elif rec and identity:  # the learned line says it once: a new identity, else the session's first fact
-            created = identity not in known
-            if created or (facts and not os.path.exists(learnbase.notice_path(session, "noticed"))):
-                notice = ("new identity %s: %s" % (identity, core.wiki.soul_about(core.identity_wiki_path(identity)) or "") if created
-                          else facts[0])
-                learnbase.set_notice(session, notice)
+        tell_learned(session, identity, identity not in known, facts, rules_full)
     if facts:  # after the records lock: encoding every line once embeddings are new takes long, and forget waits for it
         lookup.warm_vectors(identity)
 
