@@ -1015,7 +1015,15 @@ class TestRemoteErrors(GitBase):
                 ("ERROR: Repository not found.\n" + behind, "Repository not found."),
                 ("remote: \nremote: ========================\nremote: \nremote: ERROR: The project you were looking for could not be found.\n"
                  "remote: \n" + behind, "The project you were looking for could not be found."),
-                ("fatal: Authentication failed for '%s/'\n" % url, "Authentication failed for '%s/'" % url),
+                ("fatal: Authentication failed for '%s/'\n" % url, "Authentication failed"),
+                ("fatal: repository '%s/' not found\n" % url, "repository not found"),
+                ("fatal: repository '%s/%s' not found\n" % (url, "a-long-name/" * 12), "repository not found"),
+                ("fatal: could not read Username for '%s': terminal prompts disabled\n" % url, "could not read Username: terminal prompts disabled"),
+                ("fatal: '/srv/git/%sshop.git' does not appear to be a git repository\n%s" % ("a folder/" * 8, behind),
+                 "does not appear to be a git repository"),
+                ("error: could not lock config file /home/u/%sconfig: File exists\n" % ("folder/" * 14), "could not lock config file ...: File exists"),
+                ("fatal: Unable to create '/home/u/%sx.lock': File exists.\n" % ("folder/" * 14), "Unable to create: File exists."),
+                ("remote: You don't have access to it, it's private.\n", "You don't have access to it, it's private."),
                 (behind, "Could not read from remote repository.")):
             self.assertEqual(teamgit.reason(str(self.ssh_says(text))), want, text)
         # claudentity's own sentences stand as they are, cut at a word
