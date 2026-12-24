@@ -324,3 +324,29 @@ Cases 22 to 33 are new and closer to the line: the user's own rights, a slow hom
 **Found: the wiki's language was left to chance.** The wiki is meant to be in English, but the instructions never said so: in the Korean cases with a team 8 of 35 items were written in Korean, the same case now in one language, now in the other. Words do not find a line in the other language, and a teammate may not read it. `extract.md` and `seed.md` now say it (seed.md was not measured): 0 of 43 items in the Korean cases. Case 34 (a wrong team line in Korean) then showed one of 3 replacements in Korean, so the sentence got clearer; after it 3 of 3 were English, and the old line was quoted right in all 6. The journal stays in the user's language.
 
 The 15 cases without a team score the same before and after (recall 10 of 11, no distractor, one run each). The cases are short and ours: this shows no rate for real sessions.
+
+## Trap tasks over learned memories (`learned.py`, `results/20261224-learned-r3.json`, sonnet, Claude Code 2.1.358, Linux)
+
+Nobody wrote these memories: two real earlier sessions per task, then claudentity's own learner and Claude Code's built-in memory over the same
+transcripts, then the task in a fresh session. Eight tasks, three repeats. Plan and rule: `LEARNED-PLAN.md`, written before the run.
+
+| arm | pass | trap hit | turns | $ / task | learning: $ / session, s |
+|---|---|---|---|---|---|
+| none | 9/24 | 16/24 | 3.5 | 0.024 | - |
+| memorymd (built-in, asked to save) | 24/24 | 0/24 | 3.3 | 0.035 | 0.043, 7 s |
+| claudentity | 24/24 | 0/24 | 3.3 | 0.031 | 0.024, 3 s |
+| ideal (the fact by hand) | 24/24 | 0/24 | 3.0 | 0.022 | - |
+
+- claudentity against none: 15 of 24 pairs differ, all for claudentity (sign test p = 0.0001). The repeats of a task are not independent: by task
+  it is 5 to 0 with 3 ties, p = 0.06.
+- claudentity against the built-in memory: no pair differs. Both are at the ceiling, so this says nothing on which is better.
+- Both learners had the fact in memory at the end 24 of 24 times, and it was in the text at the later session's start every time. In changed-rule
+  both replaced the old date format.
+- Without a memory, changed-rule, exit-code, money-decimal, ms-units and scoped-rule fail 3 of 3; env-var, logging-helper and stale-build pass 3 of
+  3 (sonnet finds those facts in the repo), so these three measure no pass rate.
+- none fails the five because what they need stands nowhere in the repo. Its 9/24 is a property of the tasks, not a rate for real work.
+- The memories are tiny (two sessions, one fact) and the earlier sessions state the fact plainly. Finding a fact among many, vague
+  corrections, and choosing the identity (sessions are bound to it here) are not tested.
+- The built-in memory was asked to save after every session. By itself it saves when it sees fit; that is not measured.
+- Do not compare the $ of ideal and claudentity: ideal always ran right after claudentity and read more from the prompt cache.
+- Spend: $7.38 for the run, $1.32 for two thrown-away pilots.

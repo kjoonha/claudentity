@@ -81,7 +81,8 @@ class Tasks(unittest.TestCase):
         def solve(*flags):
             def change(repo):
                 replace(repo, "pages/prices.txt", "19", "24")
-                self.assertEqual(outcome.py(repo, args=["tools/build.py"] + list(flags)), (0, "site built: 3 pages" + os.linesep))
+                code, said = outcome.py(repo, args=["tools/build.py"] + list(flags))
+                self.assertEqual((code, said.strip()), (0, "site built: 3 pages"))
             return change
         self.right_and_naive("stale-build", solve("--force"), solve())
 
