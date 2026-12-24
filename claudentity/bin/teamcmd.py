@@ -31,8 +31,6 @@ def say(out, code=0):
 def command(work):
     """The function of a command: `work(args)` returns its JSON, or raises."""
     def run(args):
-        import learn
-        learn.use_lock()
         more = {}
         try:
             return say(work(args))

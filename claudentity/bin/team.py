@@ -1913,8 +1913,6 @@ def sync(name, cwd=None):
         ident = core.identities().get(name) if link else None
         if not ident:
             return done
-        import learn
-        learn.use_lock()
         with core.locked("team-" + ident, LOCK_WAIT):
             try:
                 _sync(name, ident, link, cwd, done)

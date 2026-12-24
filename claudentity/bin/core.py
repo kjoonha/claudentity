@@ -616,6 +616,8 @@ def main(argv):
     # the command and its subcommand only: later words may be the user's text
     cmd = " ".join(["claudentity"] + [a for a in argv if not a.startswith("-")][:2])
     CURRENT_COMMAND[:] = [cmd]
+    import learn  # loaded by build_parser: it imports this module
+    learn.use_lock()  # for whatever the command does: nothing below installs it again
     try:
         return args.func(args)
     except StateError as e:

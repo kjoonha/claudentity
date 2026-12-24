@@ -1252,7 +1252,7 @@ UNDO_KEEP = 20  # undo records kept per identity
 
 
 def use_lock():
-    """Let the sidecar's writers take the records lock unless this process holds it."""
+    """Let the sidecar's writers take the records lock unless this process holds it. Once per process: core.main."""
     def lock():
         return None if core.holds("records") else core.locked()
     core.wiki.LOCK = lock
@@ -1893,7 +1893,6 @@ def team_signer(entry):
 
 
 def apply_entry(entry):
-    use_lock()
     by = aside("the name for the team's forgotten list", team_signer, entry)
     with core.locked():
         ids = core.identities(strict=True)  # two folders with one id: the queue file waits until one is fixed
@@ -2205,7 +2204,6 @@ def cmd_rules(args):
         text = " ".join(" ".join(args.text).split())
         if not text:
             return core.fail("say the rule: claudentity rules %s \"<text>\"" % args.action)
-        use_lock()
         try:
             with core.locked():
                 if record_id(identity) is None:
@@ -2460,7 +2458,6 @@ def apply_items(identity, items, info=None):
     for one item at a time. Returns (written, refused): rows {target, text} and {reason, item}. A line the
     wiki holds already is neither."""
     written, refused = [], []
-    use_lock()
     for item in items:
         if not isinstance(item, dict) or item.get("remove") or item.get("replaces"):
             continue  # an import only adds
@@ -2986,7 +2983,6 @@ def undo_newest(identity):
                 except OSError:
                     pass
             return refused("cannot undo, nothing changed: %s" % e)
-        use_lock()
         for folder, d in sorted((rec.get("meta") or {}).items()):  # by key: later changes to the sidecar stay
             try:
                 prov.revert(folder, d.get("added") or [], d.get("removed") or {})
@@ -3443,7 +3439,6 @@ def cmd_forget(args):
 def forget_line(identity, piece, by):
     """cmd_forget's work on the line `piece` names: (the exit code, whether it was the team's and is gone)."""
     w = core.wiki
-    use_lock()
     with core.locked():
         ident = record_id(identity)
         if ident is None:
@@ -3511,7 +3506,6 @@ def forget_team_line(identity, ident, item, folder, piece, by):
 def forget_journal_refs(identity, refs):
     """`forget --journal <ref>...`: take out those journal lines (refs from forget's candidates). They join the
     identity's newest undo record when that is a forget's, so one undo puts back the forget and them."""
-    use_lock()
     with core.locked():
         ident = record_id(identity)
         if ident is None:
@@ -3749,7 +3743,6 @@ def add_parser(sub):
     rc.add_argument("--limit", type=int, help="at most N lines (default %d)" % RECALL_LIMIT)
     rc.add_argument("--json", action="store_true", help='print {"query", "hits": [{"where", "text", "score"}]}')
     rc.set_defaults(func=lambda args: cmd_recall(args))
-    use_lock()
     lr = sub.add_parser("learned", help="what sessions learned into the wikis, newest last")
     lr.add_argument("--identity", help="only this identity's")
     lr.add_argument("--session", help="only the identity this session is bound to")

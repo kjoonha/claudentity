@@ -124,6 +124,13 @@ class TestIsolation(Base):
         with self.assertRaises(AssertionError):
             core.claudentity_home()
 
+    def test_a_command_installs_the_records_lock(self):
+        self.assertIsNone(wiki.LOCK)
+        self.assertEqual(self.cli("learned"), 0, self.err)
+        with wiki.LOCK():
+            self.assertTrue(core.holds("records"))
+            self.assertIsNone(wiki.LOCK())  # held already: no nesting
+
     def test_a_records_lock_an_earlier_test_set_is_gone(self):
         import test_prov
         seen = []
