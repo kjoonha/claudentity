@@ -37,3 +37,9 @@ repeats that every task and arm has are analysed.
   as an `AutoMem` instruction. In the other arms the init event names no memory folder.
 - claudentity is installed with `claude plugin marketplace add` and `plugin install`, all settings at their defaults, its home new in
   every run. Session 2 starts when no process of session 1 is left, the learner included.
+
+## Record of changes after the freeze
+
+- 2026-12-24, during the run (135 of 225 runs done): the owner raised the spending limit from $35 to $45, so that all 405 sessions can
+  finish. It is a safety limit, not a target. Given to the runner as `--budget-usd 45`; no code, task, prompt, grader, analysis or
+  number of repeats changed.
