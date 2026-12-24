@@ -237,8 +237,20 @@ class TestBasic(BasicBase):
         self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0)
         self.assertNotIn("wiki read <page>", self.hook("s1", "startup"))
 
-    def test_zero_identities_gets_only_the_session_id(self):
-        self.assertEqual(self.hook("s9"), "claudentity session id: s9")
+    def test_zero_identities_gets_the_session_id_and_what_to_do_with_remember_this(self):
+        self.assertEqual(self.hook("s9"), "claudentity session id: s9\n\n" + basic.REMEMBER_NOTE)
+
+    def test_remember_this_is_no_reason_to_write_a_file(self):
+        # measured: with no word of it, 40 of 45 sessions asked to remember something wrote it into the project's CLAUDE.md
+        self.assertIn("CLAUDE.md", basic.REMEMBER_NOTE)
+        self.two_identities()
+        self.assertEqual(self.hook("s1").count(basic.REMEMBER_NOTE), 1)  # not bound
+        self.assertEqual(self.cli("be", "backend", "--session", "s2"), 0)
+        self.assertEqual(self.hook("s2").count(basic.REMEMBER_NOTE), 1)  # bound
+        for learn in ({"enabled": False}, {"exclude": ["/w"]}):  # nothing is learned: claudentity promises nothing
+            self.config(**learn)
+            for sid in ("s1", "s2"):
+                self.assertNotIn(basic.REMEMBER_NOTE, self.hook(sid), learn)
 
     # ---- the user's habits, in a session with no identity
 

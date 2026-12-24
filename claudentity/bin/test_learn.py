@@ -2341,6 +2341,24 @@ class TestControls(LearnBase):
         self.append(line("user", "x" * 1100))
         self.assertFalse(basic.grown_enough("s1"))  # after that: every_kb
 
+    def test_only_the_conversation_counts_as_growth(self):
+        # Claude Code 2.1.358 writes its own records into the transcript, some 140 KB in a short session: with them counted,
+        # every session was read after its first turn
+        self.add_identity("backend", "the API")
+        self.bind(identity="backend")
+        self.config(first_kb=2, every_kb=4)
+        own = [json.dumps({"type": "attachment", "attachment": {"type": "prompt_snapshot", "systemPrompt": ["x" * 9000]}}),
+               json.dumps({"type": "api-request-blob", "blob": {"type": "user", "text": "x" * 9000}})]
+        self.append(line("user", "x" * 1100), *own)
+        self.assertFalse(basic.grown_enough("s1"))
+        self.append(line("assistant", "x" * 1100), *own)
+        self.assertTrue(basic.grown_enough("s1"))
+        basic.touch_session("s1", failed_at=os.path.getsize(self.transcript))  # a failure: from there on
+        self.append(*own)
+        self.assertFalse(basic.grown_enough("s1"))
+        self.append(line("user", "x" * 2100))
+        self.assertTrue(basic.grown_enough("s1"))
+
 
 class TestClaudeMissing(LearnBase):
     """Claude Code's update takes claude away for some seconds: the extractor waits, and the user hears of it only when

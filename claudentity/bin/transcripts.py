@@ -243,6 +243,30 @@ def cap_newest(text, cap=CAP_CHARS):
     return text[text.find("\n") + 1:] if "\n" in text else text
 
 
+SAID = re.compile(rb'"type"\s*:\s*"(?:user|assistant)"')
+
+
+def conversation_size(path, offset):
+    """The bytes of the transcript's user and assistant lines after byte `offset`. Claude Code keeps records of its own there too
+    (system prompts, requests, lists of skills), more than a short session says: they teach nothing, so they do not count."""
+    total = 0
+    try:
+        with open(path, "rb") as f:
+            f.seek(offset)
+            for raw in f:
+                if not SAID.search(raw):
+                    continue
+                try:
+                    rec = json.loads(raw.decode("utf-8", "replace"))
+                except ValueError:
+                    continue
+                if isinstance(rec, dict) and rec.get("type") in ("user", "assistant"):
+                    total += len(raw)
+    except (IOError, OSError):
+        return 0
+    return total
+
+
 def read_new(path, offset):
     """(complete JSONL lines after byte `offset`, the offset after them). A file shorter than
     the offset was replaced: read it from the start."""

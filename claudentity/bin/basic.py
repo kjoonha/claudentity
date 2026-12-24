@@ -139,6 +139,11 @@ def bound_note(command):
             "prints a preamble; put it, as printed, at the top of the Agent prompt. " % command) + recall_note(command)
 
 
+REMEMBER_NOTE = ("claudentity keeps what this session teaches (what the user says, corrects or asks you to remember) by itself, in the "
+                 "background: when the user asks you to remember something, tell them that claudentity keeps it, and do not write "
+                 "it into CLAUDE.md or another file for that, unless they name the file.")
+
+
 def claudentity_command():
     # the interpreter running this: `python3` may be a stub that fails (Windows Store alias)
     return '"%s" "%s/bin/claudentity.py"' % (sys.executable.replace("\\", "/"), core.plugin_root().replace("\\", "/"))
@@ -231,7 +236,9 @@ def start_text(session, source, ids, joined=False):
     import learnbase  # imports this module: not at the top
     # a session with an identity has the habits in its snapshot; one without gets them alone, but for a folder claudentity
     # is to leave alone
-    off = not bound and learnbase.learning_off(rec.get("cwd"))
+    paused = learnbase.learning_off(rec.get("cwd"))
+    off = not bound and paused
+    remember = "" if paused else "\n\n" + REMEMBER_NOTE  # promised only where it is kept
     shown_habits(session, rec, [] if off else core.wiki.habit_keys(core.shared_wiki()))
     habits = "" if bound or off else core.wiki.habits_block(core.shared_wiki())
     habits = "\n\n" + habits if habits else ""
@@ -248,13 +255,13 @@ def start_text(session, source, ids, joined=False):
         return ("You are working as the identity %s (session id %s, session start: %s).%s\n\n%s\n\n"
                 "Identities (claudentity):\n%s%s\n\n"
                 "When the user names a different identity, run it as a subagent: `%s be <identity> --subagent` prints "
-                "a preamble to put at the top of the Agent prompt. %s%s" % (
+                "a preamble to put at the top of the Agent prompt. %s%s%s" % (
                     bound, session, source, team,
                     core.memory_snapshot(bound, soul=True, cwd=rec.get("cwd"), rules=False),
                     roster_text(rows), peek,
-                    command, recall_note(command), ("\n\n" + rules) if rules else ""))
+                    command, recall_note(command), remember, ("\n\n" + rules) if rules else ""))
     if not rows:
-        return "claudentity session id: %s%s" % (session, habits)
+        return "claudentity session id: %s%s%s" % (session, remember, habits)
     return (
         "Identities (claudentity; each has a soul and a memory that grows):\n%s\n\n"
         "This session (id %s) is not bound to an identity. Judge from the nature of the user's request, "
@@ -262,8 +269,8 @@ def start_text(session, source, ids, joined=False):
         "If one fits, before working run `%s be <identity> --session %s`, read the note and snapshot it prints "
         "and work with that soul and memory, and tell the user in one line, in the user's language, "
         "which identity you work as. If none fits, work as usual. "
-        "If the user asks you to work as an identity, bind it with `%s be <identity> --session %s`.%s"
-        % (roster_text(rows), session, command, session, command, session, habits))
+        "If the user asks you to work as an identity, bind it with `%s be <identity> --session %s`.%s%s"
+        % (roster_text(rows), session, command, session, command, session, remember, habits))
 
 
 # ---------------------------------------------------------------- the team of a session's project
@@ -450,7 +457,8 @@ def spawn_sync(name, cwd, now=False):
 
 
 def grown_enough(session):
-    """Whether the transcript holds `learn.every_kb` KB or more past the extracted offset: a stat, no model."""
+    """Whether the transcript holds `learn.every_kb` KB or more of conversation past the extracted offset: a stat, and only
+    for a file that grew by as much a look at its new lines; no model."""
     import learnbase  # imports this module: not at the top
     rec = read_session(session) or {}
     try:
@@ -464,9 +472,12 @@ def grown_enough(session):
     # nothing read yet: the first extraction comes sooner, so a session sees what claudentity keeps while it runs
     need = float(cfg["first_kb"] if offset == 0 and cfg.get("first_kb") else cfg["every_kb"]) * 1024
     failed = int(rec.get("failed_at") or 0)  # the size a call that answered nothing useful was made at
-    if 0 < failed <= size and size - failed < need:
-        return False  # it would read nearly what failed before: not paid for again every turn
-    return size - offset >= need
+    if offset < failed <= size:
+        offset = failed  # it would read nearly what failed before: not paid for again every turn
+    if size - offset < need:
+        return False
+    import transcripts  # imports this module: not at the top
+    return transcripts.conversation_size(rec["transcript"], offset) >= need
 
 
 PROMPT_FACTS = 10  # the newest facts one prompt carries
