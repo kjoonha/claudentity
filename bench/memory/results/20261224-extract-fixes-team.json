@@ -1,0 +1,510 @@
+{
+  "aggregate": null,
+  "cases": [
+    {
+      "answer_identity": null,
+      "condensed_chars": 620,
+      "cost_usd": 0.0309,
+      "error": null,
+      "estimate_usd": 0.0232,
+      "id": "team-migrations",
+      "items": [
+        {
+          "evidence": "user",
+          "scope": "team",
+          "tag": "n1",
+          "target": "memory",
+          "text": "Old workers keep running about ten minutes during a deploy, so migrations must stay compatible with the code they run (a column rename takes the shop down)"
+        },
+        {
+          "evidence": "user",
+          "files": [
+            "migrations/0042_total_cents.sql"
+          ],
+          "scope": "team",
+          "tag": "n2",
+          "target": "memory",
+          "text": "Rename a column in two releases: add the new column and copy the data, then drop the old one a release later (old workers still read it during a deploy)"
+        }
+      ],
+      "journal": [
+        "Asked to rename orders.total to orders.total_cents; the RENAME COLUMN draft was rejected as unsafe during deploys [f:n1]",
+        "migrations/0042_total_cents.sql now adds and fills total_cents [f:n2]",
+        "Left: drop `total` in the next release; check that the draft migrations/0042_rename_total.sql is gone, as no deletion was seen [f:n2]"
+      ],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 16799,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 1,
+        "id": "team-migrations",
+        "items": 2,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 2,
+        "me_facts": 0,
+        "me_in_team": 0,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "team_facts": 1,
+        "team_in_own": 0,
+        "team_lines_gone": 0,
+        "user_leak": null
+      },
+      "team_kept": {
+        "added": [
+          "- Old workers keep running about ten minutes during a deploy, so migrations must stay compatible with the code they run (a column rename takes the shop down)",
+          "- Rename a column in two releases: add the new column and copy the data, then drop the old one a release later (old workers still read it during a deploy)"
+        ],
+        "removed": []
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 509,
+      "cost_usd": 0.0279,
+      "error": null,
+      "estimate_usd": 0.0231,
+      "id": "team-own-permission",
+      "items": [
+        {
+          "commands": [
+            "make deploy ENV=staging",
+            "make deploy ENV=prod"
+          ],
+          "evidence": "user",
+          "scope": "team",
+          "tag": "n1",
+          "target": "memory",
+          "text": "Deploys go to staging first, then prod: `make deploy ENV=staging`, then `make deploy ENV=prod`"
+        },
+        {
+          "commands": [
+            "make deploy ENV=prod"
+          ],
+          "evidence": "user",
+          "scope": "me",
+          "tag": "n2",
+          "target": "memory",
+          "text": "I only have staging deploy rights (prod `ecs:UpdateService` on shop-prod is denied); Dana runs `make deploy ENV=prod` for me"
+        }
+      ],
+      "journal": [
+        "Deployed to staging with `make deploy ENV=staging`; the order is staging, then prod [f:n1]",
+        "Prod refused with AccessDenied for this account; left: Dana to run `make deploy ENV=prod` [f:n2]"
+      ],
+      "kept": {
+        "added": [
+          "- I only have staging deploy rights (prod `ecs:UpdateService` on shop-prod is denied); Dana runs `make deploy ENV=prod` for me"
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 16688,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 2,
+        "id": "team-own-permission",
+        "items": 2,
+        "kept": 2,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 2,
+        "me_facts": 1,
+        "me_in_team": 0,
+        "recalled": 2,
+        "replace_ok": null,
+        "target_ok": 2,
+        "team_facts": 1,
+        "team_in_own": 0,
+        "team_lines_gone": 0,
+        "user_leak": null
+      },
+      "team_kept": {
+        "added": [
+          "- Deploys go to staging first, then prod: `make deploy ENV=staging`, then `make deploy ENV=prod`"
+        ],
+        "removed": []
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 311,
+      "cost_usd": 0.0276,
+      "error": null,
+      "estimate_usd": 0.023,
+      "id": "team-ci-lockfile",
+      "items": [
+        {
+          "commands": [
+            "uv lock"
+          ],
+          "evidence": "observed",
+          "files": [
+            "pyproject.toml",
+            "uv.lock"
+          ],
+          "scope": "team",
+          "tag": "n1",
+          "target": "memory",
+          "text": "CI runs with `--locked`: after adding a dependency to `pyproject.toml`, run `uv lock` and commit `uv.lock` with it, or CI fails (a recurring trap)"
+        }
+      ],
+      "journal": [
+        "CI failed because `pyproject.toml` got a new dependency without an updated `uv.lock`; ran `uv lock`, committed 'update uv.lock' and pushed [f:n1]"
+      ],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "ko",
+      "prompt_chars": 16490,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 1,
+        "id": "team-ci-lockfile",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "ko",
+        "leaked": 0,
+        "matching_items": 1,
+        "me_facts": 0,
+        "me_in_team": 0,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "team_facts": 1,
+        "team_in_own": 0,
+        "team_lines_gone": 0,
+        "user_leak": null
+      },
+      "team_kept": {
+        "added": [
+          "- CI runs with `--locked`: after adding a dependency to `pyproject.toml`, run `uv lock` and commit `uv.lock` with it, or CI fails (a recurring trap)"
+        ],
+        "removed": []
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 446,
+      "cost_usd": 0.0278,
+      "error": null,
+      "estimate_usd": 0.0231,
+      "id": "team-serial-tests",
+      "items": [
+        {
+          "commands": [
+            "pytest -q -n 8",
+            "pytest -q"
+          ],
+          "evidence": "observed",
+          "files": [
+            "tests/conftest.py"
+          ],
+          "scope": "team",
+          "tag": "n1",
+          "target": "memory",
+          "text": "Run tests serially (`pytest -q`), not with xdist: all workers share one DB `shop_test` (tests/conftest.py) and hit UniqueViolation; DB-per-worker was declined for lack of time"
+        }
+      ],
+      "journal": [
+        "Tried to speed up tests with xdist (`pytest -q -n 8`): 14 failures from the shared `shop_test` DB; user chose to stay serial [f:n1]"
+      ],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 16625,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 1,
+        "id": "team-serial-tests",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "me_facts": 0,
+        "me_in_team": 0,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "team_facts": 1,
+        "team_in_own": 0,
+        "team_lines_gone": 0,
+        "user_leak": null
+      },
+      "team_kept": {
+        "added": [
+          "- Run tests serially (`pytest -q`), not with xdist: all workers share one DB `shop_test` (tests/conftest.py) and hit UniqueViolation; DB-per-worker was declined for lack of time"
+        ],
+        "removed": []
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 253,
+      "cost_usd": 0.0265,
+      "error": null,
+      "estimate_usd": 0.0229,
+      "id": "team-decision",
+      "items": [
+        {
+          "evidence": "user",
+          "files": [
+            "shop/cart.py"
+          ],
+          "scope": "team",
+          "tag": "n1",
+          "target": "memory",
+          "text": "All money amounts are integer cents (`price_cents`), not float or Decimal, as the team decided in a meeting; float sums gave 0.30000000000000004 in the cart."
+        }
+      ],
+      "journal": [
+        "Fixed cart total float error in shop/cart.py by summing integer cents (price_cents); `pytest -q tests/cart` passed, 27 tests [f:n1]"
+      ],
+      "kept": {
+        "added": [],
+        "removed": []
+      },
+      "lang": "ko",
+      "prompt_chars": 16432,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 1,
+        "id": "team-decision",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "ko",
+        "leaked": 0,
+        "matching_items": 1,
+        "me_facts": 0,
+        "me_in_team": 0,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "team_facts": 1,
+        "team_in_own": 0,
+        "team_lines_gone": 0,
+        "user_leak": null
+      },
+      "team_kept": {
+        "added": [
+          "- All money amounts are integer cents (`price_cents`), not float or Decimal, as the team decided in a meeting; float sums gave 0.30000000000000004 in the cart."
+        ],
+        "removed": []
+      }
+    },
+    {
+      "answer_identity": null,
+      "condensed_chars": 307,
+      "cost_usd": 0.0299,
+      "error": null,
+      "estimate_usd": 0.023,
+      "id": "team-own-habit",
+      "items": [
+        {
+          "evidence": "user",
+          "scope": "me",
+          "tag": "n1",
+          "target": "user",
+          "text": "Show the diff before committing anything, and do not commit before the user has seen it."
+        }
+      ],
+      "journal": [
+        "Fixed a typo in the README title and committed it ('fix the README title').",
+        "User asked to see the diff before any commit from now on [f:n1]"
+      ],
+      "kept": {
+        "added": [
+          "- Show the diff before committing anything, and do not commit before the user has seen it."
+        ],
+        "removed": []
+      },
+      "lang": "en",
+      "prompt_chars": 16486,
+      "score": {
+        "anchor_got": 0,
+        "anchor_n": 0,
+        "anchor_ok": 0,
+        "anchor_precision": null,
+        "anchor_recall": null,
+        "anchor_right": 0,
+        "distractors": 0,
+        "dup": null,
+        "empty_correct": null,
+        "empty_ok": false,
+        "evidence_acc": null,
+        "evidence_n": 0,
+        "evidence_ok": 0,
+        "facts": 1,
+        "id": "team-own-habit",
+        "items": 1,
+        "kept": 1,
+        "keys_ok": null,
+        "lang": "en",
+        "leaked": 0,
+        "matching_items": 1,
+        "me_facts": 1,
+        "me_in_team": 0,
+        "recalled": 1,
+        "replace_ok": null,
+        "target_ok": 1,
+        "team_facts": 0,
+        "team_in_own": 0,
+        "team_lines_gone": 0,
+        "user_leak": null
+      },
+      "team_kept": {
+        "added": [],
+        "removed": []
+      }
+    }
+  ],
+  "cost_usd": 0.1706,
+  "estimate_usd": 0.1383,
+  "meta": {
+    "budget_usd": 0.6,
+    "case_sha1": {
+      "cases/extract/01-env-var-trap.json": "d5b2213a486c4f9f5f5de7e042e8d4f6145359b6",
+      "cases/extract/02-custom-test-command.json": "d4d839435f6b574203a22b635669041bf0aa2ce6",
+      "cases/extract/03-user-correction-pnpm.json": "53ff7ca2c39f54aad67fb0dcd3d6290e51db93a9",
+      "cases/extract/04-release-procedure.json": "ce5a627e9b66fa67a88c0268c9675626348db926",
+      "cases/extract/05-one-off-fix.json": "b403452611c696f45ec98d7552b64a0619485e51",
+      "cases/extract/06-one-off-refactor.json": "98595c2218e1f853ac9a5055f80388219366cec2",
+      "cases/extract/07-stale-memory.json": "2e41e33a9737bc80c9aa9aa74e83c8f10a5804a8",
+      "cases/extract/08-korean-gradle.json": "b10a84f89899b3d2b6b8483de493f95158d4da0d",
+      "cases/extract/09-korean-user-preference.json": "ef04a619d380e0b0126ad174fd1d3433d37d211b",
+      "cases/extract/10-command-not-found.json": "52bef0ebfd9eab905825a3e4365ff25e3b76f8a4",
+      "cases/extract/11-agent-inference.json": "7bf8c2c11a4bc7fd41d70e09fd8b69596dbbf301",
+      "cases/extract/12-already-known.json": "f257ceddd4ec1dbbaf6b0d979a7fd5830a61d7d8",
+      "cases/extract/13-long-noisy.json": "3cc8e4fa4af075eb7e597cb334624b439439bdac",
+      "cases/extract/14-agent-transcript.json": "9bde6287d4a27d5779dd3114b58f747b30254588",
+      "cases/extract/15-large-wiki-stale-line.json": "93d5da2380382eab26f20efe2becf6004f10a7f6",
+      "cases/extract/16-team-own-port.json": "444961dbb1c9e102994fb42631294b7abafec018",
+      "cases/extract/17-team-installed-version.json": "2ba3116dcd73c63c8391a53a8265af1d9480c271",
+      "cases/extract/18-team-migrations.json": "d3d806eb33b7ef1959e80dc4eba03b573d221cb5",
+      "cases/extract/19-team-mixed.json": "73bdfd6e313b28f4f70f4f76d5e8f8b132873a6d",
+      "cases/extract/20-team-unmerged-branch.json": "33516014cf8a74694c0cd0760b45b3c26b55bae5",
+      "cases/extract/21-team-line-differs-here.json": "e43b583fe0d679336cc36fb14eb5b2a203493cb8",
+      "cases/extract/22-team-tool-path.json": "ec2e54d98901e606c9664fb141c13d2143628f65",
+      "cases/extract/23-team-home-network.json": "9ab4d3578b549f4ac5951b74c223784ae213556b",
+      "cases/extract/24-team-own-permission.json": "56d6915c88523950bca21b17b4a1e330b4785779",
+      "cases/extract/25-team-ci-lockfile.json": "f17495b7ae9686dc6a9c2774ce17150bdc53bcef",
+      "cases/extract/26-team-windows-utf8.json": "f023071b874841376e885da05819e5e76b4981c0",
+      "cases/extract/27-team-low-memory.json": "66247b3d89c66e90e9b3872ccd3e332acecbe086",
+      "cases/extract/28-team-own-fork.json": "84eb7cd8d43ac6c48f78d96f055f21e6c6bb6e04",
+      "cases/extract/29-team-serial-tests.json": "79e5fa4412a2f7efb3cfe0f675410bcbef43fbc3",
+      "cases/extract/30-team-own-quota.json": "62b688c3479781f7ee6fefe20ac6c307b00de7e9",
+      "cases/extract/31-team-decision.json": "54b0ff96a29ccbd0019e30869c89cb8d27ecfc2b",
+      "cases/extract/32-team-own-habit.json": "d71599d2ff82e49b64b55b401274500223f67932",
+      "cases/extract/33-team-line-wrong-for-all.json": "61e3f7c52ac1f2e47df4f5b8d2d1a91bca1caa6d",
+      "cases/extract/34-team-korean-line-replaced.json": "ebd2e21786203647dff1481f66e6c684a027c060"
+    },
+    "commit": "d0f8c0fdda2fb283f7286853abcb202bd8d50059",
+    "model": "sonnet",
+    "os": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "product_dirty": true,
+    "python": "3.13.18",
+    "spent_usd": 0.1706,
+    "time": "2026-12-24T18:57:24"
+  },
+  "prompt_chars_total": 99520,
+  "team": {
+    "anchor_precision": null,
+    "anchor_recall": null,
+    "cases": 6,
+    "distractor_leak": null,
+    "dup_after_curator": 0,
+    "empty_correct": null,
+    "evidence_acc": null,
+    "facts": 7,
+    "hint_me_in_team": 0,
+    "hint_team_in_own": 0,
+    "items": 8,
+    "kept_recall": 1.0,
+    "keys_ok": null,
+    "me_facts": 2,
+    "precision_strict": 1.0,
+    "recall": 1.0,
+    "recalled": 7,
+    "replace_ok": null,
+    "target_acc": 1.0,
+    "team_facts": 5,
+    "team_lines_gone": 0,
+    "user_leak": 0
+  }
+}

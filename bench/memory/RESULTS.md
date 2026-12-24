@@ -394,6 +394,22 @@ The extra cost is the learner's. claudentity's session 2 takes about one turn an
 3. **"Remember this" ends in CLAUDE.md** in 40 of 45 runs. The start text of a session without an identity does not say that claudentity keeps such things.
 4. **Corrections mostly become facts, not rules**, when nothing is asked: `money` was in `rules.md` in 2 of 9 runs and `times` in none; both are then in `memory.md`, which a snapshot shows only in part once it is long. With a memory of two lines that cost nothing here; with a long one it may (not measured here; see "a memory past the snapshot" above).
 
+### After three fixes (same day, `results/20261224-twosession-fixes/`, 2 repeats, $3.50)
+
+The table above is claudentity 0.4.0. Points 1, 3 and 4 were then changed in claudentity: the learner's KB count only the conversation, the start text says that claudentity keeps what the user teaches, and a correction that says how such work is done is a rule. The same frozen tasks, claudentity's two arms only:
+
+| | 0.4.0 (45 runs per arm) | fixed (10 runs per arm) |
+|---|---|---|
+| session 2 passes, not asked / asked | 45/45, 45/45 | 10/10, 10/10 |
+| learner in session 1, not asked / asked | $0.049, $0.050 | $0.028, $0.031 |
+| both sessions, not asked / asked | $0.198, $0.211 | $0.173, $0.178 |
+| wrote a CLAUDE.md in session 1, asked | 40 of 45 | 0 of 10 |
+| `money` and `times` in `rules.md`, not asked | 2 of 18 | 4 of 4 |
+
+This shows that the fixes do what they are for, not exact rates. It was run after the results were known, on the tasks that showed the problems, at another hour and without the built-in arms beside it: it is no new comparison with the built-in memory. The pass rate had no room to rise.
+
+The extractor cases (`results/20261224-185629-extract.json`, 34 cases, one run each, $0.98): the 15 without a team as before (10 of 11 facts, no extra item, target accuracy 1.00). With a team, the third fix did harm: in 3 cases (`team-migrations`, `team-own-permission`, `team-decision`) a convention of the team became a rule, which reaches teammates only by a pull request, where it used to reach them at once as a fact. So for a team identity such a correction stays a fact. Run again on 6 team cases (`results/20261224-extract-fixes-team.json`, one run each, $0.17): all three are the team's facts again. The two-session runs have no team, so that change does not touch them.
+
 ### What went wrong
 
 - The first plumbing try stopped at once ("Not logged in", $0): the folder where claude finds its login in this cloud was hidden. It is visible to the sessions now. Before the freeze.
