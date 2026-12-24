@@ -10,6 +10,7 @@ let promptHookOut: any = {}  // claudentity hook prompt: what the session's iden
 let contexts: (readonly string[] | undefined)[] = []  // the context each prompt carried
 let noPython3 = false  // python3 does not run here (the Windows Store stub): python does
 
+let pythons: Record<string, string> = {}  // what `python3` and `python` say their own path is
 let offerHookOut: any = {}  // claudentity hook person: the offer to join the project's team
 let forgetOut: any = {}  // claudentity forget
 
@@ -29,6 +30,7 @@ function sessionFile(on: any) {
 function engine(on: any, runs: Run[]) {
   on('process.run', (_: any, e: Run) => {
     runs.push({ argv: e.argv, init: e.init })
+    if (e.argv[1] === '-I') return { value: { exitCode: 0, stdout: pythons[e.argv[0]!] ?? '', stderr: '' } }
     if (noPython3 && e.argv[0] === 'python3') return { value: { exitCode: 9009, stdout: '', stderr: 'Python was not found' } }
     if (e.argv[2] === 'learned' && learnedOut === 'fail') return { value: { exitCode: 2, stdout: '', stderr: 'boom' } }
     if (e.argv[2] === 'learned' && learnedGate) {
@@ -637,13 +639,14 @@ test('a bound session runs claudentity.py with python where python3 does not run
 test('binding a session and reading claudentity\'s own files need no permission prompt, and nothing rides along', () => {
   const script = 'C:/Users/u/.claude/plugins/claudentity/bin/claudentity.py'
   const py = '"C:/Program Files/Python313/python.exe"'
+  const own = (command: string) => ownCommand(command, script, ['C:/Program Files/Python313/python.exe'])
   for (const args of ['be backend --session 1a2b', 'learned --session s1 --limit 10', 'why "SHOP_ENV"', 'learn status',
     'recall "deploy order" --identity backend', 'rules', 'rules --identity backend', 'rules list --identity backend',
     'identity list', 'wiki read tests.md --wiki backend']) {
-    expect(ownCommand(`${py} "${script}" ${args}`, script)).toBe(true)
-    expect(ownCommand(`python3 ${script} ${args}`, script)).toBe(true)
+    expect(own(`${py} "${script}" ${args}`)).toBe(true)
+    expect(own(`python3 ${script} ${args}`)).toBe(true)
   }
-  expect(ownCommand(`${py} "c:/users/u/.claude/plugins/claudentity/bin/claudentity.py" be backend --session 1`, script)).toBe(true)
+  expect(own(`${py} "c:/users/u/.claude/plugins/claudentity/bin/claudentity.py" be backend --session 1`)).toBe(true)
   for (const bad of [
     `${py} "${script}" forget "x"`, `${py} "${script}" undo`, `${py} "${script}" learn pause`,  // they change memory
     `${py} "${script}" rules add "x"`, `${py} "${script}" rules remove x --identity backend`, `${py} "${script}" rules --identity shared add "x"`, `${py} "${script}" rules --identity backend remove x`,
@@ -652,14 +655,14 @@ test('binding a session and reading claudentity\'s own files need no permission 
     `${py} "${script}" be $(whoami) --session 1`, `${py} "${script}" learned > /tmp/x`, `${py} "${script}" be \`id\``,
     `${py} "C:/evil/claudentity.py" be backend --session 1`, `node "${script}" be backend --session 1`,
     `${py} "${script}"`, `python3 /home/u/claudentity/bin/claudentity.py be backend --session 1`,
-  ]) expect([bad, ownCommand(bad, script)]).toEqual([bad, false])
+  ]) expect([bad, own(bad)]).toEqual([bad, false])
   // the launcher /claudentity:identity and /claudentity:memory use: `sh "${CLAUDE_PLUGIN_ROOT}/bin/claudentity" ...`
   const launcher = 'C:/Users/u/.claude/plugins/claudentity/bin/claudentity'
   for (const ok of [`sh "${launcher}" be backend --session 1a2b`, `sh ${launcher} identity list`, `bash "${launcher}" rules`])
-    expect([ok, ownCommand(ok, script)]).toEqual([ok, true])
+    expect([ok, own(ok)]).toEqual([ok, true])
   for (const bad of [`sh "${launcher}" forget "x"`, `sh "C:/evil/bin/claudentity" be backend --session 1`,
     `sh "${launcher}" be backend --session 1; rm -rf ~`, `node "${launcher}" be backend --session 1`, `python3 "${launcher}" rules`])
-    expect([bad, ownCommand(bad, script)]).toEqual([bad, false])
+    expect([bad, own(bad)]).toEqual([bad, false])
   expect(ownCommand('python3 /home/u/c/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(true)
   expect(ownCommand('python3 /home/u/C/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(false)
 })
@@ -678,6 +681,7 @@ test('a team\'s status and held lines are read without asking; joining, sharing 
 
 const PS_SCRIPT = 'C:/Users/u/.claude/plugins/claudentity/bin/claudentity.py'
 const PS_PY = '"C:/Program Files/Python313/python.exe"'
+const PS_HERE = ['C:/Program Files/Python313/python.exe', 'C:/Python/3.12/python3.exe']  // what `python` and `python3` say they are
 
 test('PowerShell: the same commands need no permission prompt, in their exact simple forms', () => {
   const launcher = PS_SCRIPT.replace(/\.py$/, '')
@@ -685,17 +689,17 @@ test('PowerShell: the same commands need no permission prompt, in their exact si
   for (const args of ['be backend --session 1a2b-3c4d', 'be --none --session s1', 'be backend --subagent', 'learned --session s1 --limit 10',
     'why "SHOP_ENV"', "why 'SHOP_ENV is set'", 'learn status', 'recall "deploy order" --identity backend', 'recall "배포 순서, issue #7"', 'recall 배포 순서',
     'recall tests --since 2026-12-20', 'recall --since 7d', 'rules', 'rules --identity backend', 'rules list --identity backend', 'identity list',
-    'wiki read tests.md --wiki backend', 'wiki read pages/tests.md', 'team status', 'team held shop']) {
-    for (const start of [`& ${PS_PY} "${PS_SCRIPT}"`, `& ${PS_PY.replace(/"/g, "'")} '${PS_SCRIPT}'`, `& ${PS_PY} "${back}"`, `& "C:\\Python313\\python.exe" "${back}"`,
-      `python "${PS_SCRIPT}"`, `python3 ${PS_SCRIPT}`, `python.exe ${back}`, `C:\\Python313\\python.exe "${PS_SCRIPT}"`, `& python "${PS_SCRIPT}"`,
-      `sh "${launcher}"`, `& "C:/Program Files/Git/bin/sh.exe" "${launcher}"`, `bash "${launcher}"`]) {
+    'wiki read tests.md --wiki backend', 'team status', 'team held shop']) {
+    for (const start of [`& ${PS_PY} "${PS_SCRIPT}"`, `& ${PS_PY.replace(/"/g, "'")} '${PS_SCRIPT}'`, `& ${PS_PY} "${back}"`, `& "C:\\Program Files\\Python313\\python.exe" "${back}"`,
+      `python "${PS_SCRIPT}"`, `python3 ${PS_SCRIPT}`, `python.exe ${back}`, `& python "${PS_SCRIPT}"`,
+      `sh "${launcher}"`, `bash "${launcher}"`]) {
       const c = `${start} ${args}`
-      expect([c, ownPowerShell(c, PS_SCRIPT)]).toEqual([c, true])
+      expect([c, ownPowerShell(c, PS_SCRIPT, PS_HERE)]).toEqual([c, true])
     }
   }
-  expect(ownPowerShell(`  & ${PS_PY} "${PS_SCRIPT.toLowerCase()}" be backend --session 1  `, PS_SCRIPT)).toBe(true)
+  expect(ownPowerShell(`  & ${PS_PY} "${PS_SCRIPT.toLowerCase()}" be backend --session 1  `, PS_SCRIPT, PS_HERE)).toBe(true)
   expect(ownPowerShell('python3 /home/u/c/bin/claudentity.py be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(true)
-  expect(ownPowerShell('& "/usr/bin/python3" "/home/u/c/bin/claudentity.py" be x --session 1', '/home/u/c/bin/claudentity.py')).toBe(true)
+  expect(ownPowerShell('& "/usr/bin/python3" "/home/u/c/bin/claudentity.py" be x --session 1', '/home/u/c/bin/claudentity.py', ['/usr/bin/python3'])).toBe(true)
 })
 
 test('PowerShell: nothing rides along, and anything but the exact simple forms asks', () => {
@@ -741,10 +745,68 @@ test('PowerShell: nothing rides along, and anything but the exact simple forms a
     ...['forget "x"', 'undo', 'learn pause', 'learn exclude', 'rules add "x"', 'rules remove x --identity backend', 'rules --identity shared add "x"', 'rules --identity backend remove x', 'identity add x --about y',
       'identity remove x', 'team join', 'team sync', 'team leave shop', 'share "x"', 'restore "x"', 'wiki write x', 'hook stop', 'setup embeddings', 'BE backend', 'beX'].map(a => `${own} ${a}`),
   ]
-  for (const c of bad) expect([c, ownPowerShell(c, PS_SCRIPT)]).toEqual([c, false])
+  for (const c of bad) expect([c, ownPowerShell(c, PS_SCRIPT, PS_HERE)]).toEqual([c, false])
   // whatever Bash asks about, PowerShell asks about: no character that Bash refuses comes in through a quoted word
   for (const ch of ';&|`$<>(){}\n\r') for (const c of [`${own} why "a${ch}b"`, `${own} why 'a${ch}b'`, `${own} why a${ch}b`])
-    expect([c, ownPowerShell(c, PS_SCRIPT)]).toEqual([c, false])
+    expect([c, ownPowerShell(c, PS_SCRIPT, PS_HERE)]).toEqual([c, false])
+})
+
+// both shells: [the program and the file as typed, whether that is what claudentity gives]
+const both = (command: string, script: string, here: string[]) => [ownCommand(command, script, here), ownPowerShell(`& ${command}`, script, here)]
+
+test('a program goes by its bare name or by the very path of the Python that runs claudentity; no other path does', () => {
+  const launcher = PS_SCRIPT.replace(/\.py$/, '')
+  for (const program of ['python', 'python3', 'python3.12', 'python.exe', '"python3"', PS_PY, '"C:/Python/3.12/python3.exe"', 'C:/Python/3.12/python3.exe', '"c:/program files/python313/PYTHON.exe"'])
+    expect([program, ...both(`${program} "${PS_SCRIPT}" rules`, PS_SCRIPT, PS_HERE)]).toEqual([program, true, true])
+  for (const program of ['./python', 'python/', 'tools/python', '"tools/python3"', '../python', '.venv/bin/python', '"C:/code/shop/tools/python"', '"C:/code/shop/python.exe"', 'C:/code/python', '/c/code/python',
+    '"C:/Program Files/Python313/python"', '"C:/Program Files/Python313/../python.exe"', '"C:/Program Files/Python313/./python.exe"', '"C:/Program Files//Python313/python.exe"', '"C:/Program Files/Python313/python.exe "',
+    '//host/share/python.exe', '"//host/share/python"', 'C:python.exe', 'py', 'python.bat', 'python.cmd', 'python4', 'python3.12.exe.bat', '"C:/Program Files/Python313/pythonw.exe"', '""'])
+    expect([program, ...both(`${program} "${PS_SCRIPT}" rules`, PS_SCRIPT, PS_HERE)]).toEqual([program, false, false])
+  for (const program of ['sh', 'bash', 'sh.exe', '"sh"']) expect([program, ...both(`${program} "${launcher}" rules`, PS_SCRIPT, PS_HERE)]).toEqual([program, true, true])
+  for (const program of ['./sh', 'tools/sh', '"C:/code/shop/sh"', '"C:/Program Files/Git/bin/sh.exe"', '/bin/sh', '//host/share/bash', PS_PY, 'dash'])
+    expect([program, ...both(`${program} "${launcher}" rules`, PS_SCRIPT, [...PS_HERE, '/bin/sh'].slice(0, 2))]).toEqual([program, false, false])
+  // a Python nobody could ask about: bare names alone. What is no full path on this machine is none of claudentity's
+  expect(both(`${PS_PY} "${PS_SCRIPT}" rules`, PS_SCRIPT, [])).toEqual([false, false])
+  for (const here of ['', 'python', 'tools/python', './python', '//host/share/python', '\\\\host\\share\\python'])
+    expect([here, ...both(`"${here}" "${PS_SCRIPT}" rules`.replace('"python"', 'tools/python'), PS_SCRIPT, [here])]).toEqual([here, false, false])
+  // a venv, a version of its own, letters of any language: whatever the path is, that one
+  for (const here of ['/home/u/shop/.venv/bin/python', '/opt/homebrew/opt/python@3.13/bin/python3.13'.replace('@', '-'), '/Users/u/내 파이썬/bin/python3'])
+    expect([here, ...both(`"${here}" "/home/u/c/bin/claudentity.py" be shop --session s1`, '/home/u/c/bin/claudentity.py', [here])]).toEqual([here, true, true])
+})
+
+test('a backslash is a slash on Windows alone, and in Bash only within quotes', () => {
+  const back = PS_SCRIPT.replace(/\//g, '\\'), unix = '/home/u/c/bin/claudentity.py'
+  expect(ownCommand(`python "${back}" rules`, PS_SCRIPT, [])).toBe(true)
+  expect(ownCommand(`python ${back} rules`, PS_SCRIPT, [])).toBe(false)
+  for (const file of [unix.replace(/\//g, '\\'), `"${unix.replace(/\//g, '\\')}"`, `"/home\\u/c/bin/claudentity.py"`]) expect([file, ...both(`python ${file} rules`, unix, [])]).toEqual([file, false, false])
+})
+
+test('every argument is one its command has, whole and once, with a value of its own kind', () => {
+  const own = (args: string) => both(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])
+  for (const args of ['be shop --session 0a1b2c3d-4e5f-6789-abcd-ef0123456789', 'be --session _a.b-C shop', 'be shop --subagent', 'be --none --session s1', 'learned', 'learned --session s1 --json --limit 5', 'learned --since 2026-12-01',
+    'learned --since 2026-12-01T10:00:00Z --identity shared', 'why "Run make lint before a commit" --identity shop --json', 'recall deploy order --since 7d --until 12h --limit 3 --no-journal --json', 'recall "//host/share is a share"', 'recall --since 7d',
+    'rules --identity shared', 'rules list', 'learn status', 'identity list', 'wiki read build.md --wiki shared', 'team status', 'team held', 'team held shop'])
+    expect([args, ...own(args)]).toEqual([args, true, true])
+  for (const args of [
+    // a session's id is a name: no path, no drive, no share
+    ...['a/b', '../a', '/a', '"C:/code/package"', 'C:a', '//host/share/x', '..', '.a', '"a b"', 'a:b', '배포', '""', '-a', '--none', 'a,b', 'a=b', 'a+b', '"s1 "'].flatMap(id => [`be shop --session ${id}`, `be --none --session ${id}`, `learned --session ${id}`]),
+    // so is an identity, and a page is a name with .md
+    ...['a/b', '../a', '//host/share', 'C:/x', 'Shop', '"a b"', 'shop.md', 'a.b', '-a', '1a'].flatMap(name => [`be ${name} --session s1`, `be ${name} --subagent`, `learned --identity ${name}`, `why x --identity ${name}`, `recall x --identity ${name}`,
+      `rules --identity ${name}`, `wiki read build.md --wiki ${name}`, `team held ${name}`]),
+    ...['../build.md', 'pages/build.md', '//host/share/build.md', 'C:/x.md', 'build', 'x.md.bak', '.md', '"a b.md"'].map(page => `wiki read ${page} --wiki shop`),
+    // no short form of an option, none joined to its value, twice, unknown, or without its value
+    'be shop --sess s1', 'be shop --session=s1', 'be shop --session', 'be shop --session s1 --session s2', 'be shop --sub', 'be --no --session s1', 'learned --lim 5', 'learned --limit=5', 'learned --i shop', 'learned --json --json', 'rules --id shop',
+    'rules --identity=shop', 'rules --identity shop --identity shop', 'rules --team', 'rules --again', 'rules list list', 'rules "add" x', 'rules list add x', 'rules --identity shop "add" "x"', 'recall x --unknown', 'recall -h', 'be --help', 'recall "--json=1"', 'recall "-x y"',
+    'learned --limit x', 'learned --limit -1', 'learned --limit 1e9', 'recall x --since tomorrow', 'recall x --since //host/x', 'learned extra', 'be shop other --session s1', 'why a b', 'learn status x', 'learn status --json', 'identity list x', 'team status x', 'team held a b',
+    'wiki read build.md other.md --wiki shop', 'wiki write build.md --wiki shop', 'constructor', 'toString x', 'learn', 'wiki', 'team'])
+    expect([args, ...own(args)]).toEqual([args, false, false])
+})
+
+test('no word of a Bash command can become the names of files', () => {
+  for (const args of ['rules --identity *', 'rules --identity ?', 'rules --identity [a-z]', 'rules --identity sho*', 'rules --identity "*"', 'recall *', 'recall a*', 'recall ~', 'recall ~/x', 'recall "a?"', 'why [a]', 'recall "~"', 'team held *', 'be * --session s1', 'be shop --session *',
+    'recall a\\ b', 'recall "a\\" b "c"', "recall a'b'", 'recall "a"b', 'recall "a', "recall 'a", 'recall x #y', 'recall =x', '*', 'recall a\u00a0b\u3000*', 'recall x\x00', 'recall x\ry'])
+    expect([args, ownCommand(`python "${PS_SCRIPT}" ${args}`, PS_SCRIPT, [])]).toEqual([args, false])
+  expect(ownCommand(`python "${PS_SCRIPT}" recall "it's the user's, isn't it" 'say "hi"' a_b/c.py:12`, PS_SCRIPT, [])).toBe(true)
 })
 
 test('each shell\'s command is judged by that shell\'s rules, and any other call goes on to the normal permission question', async ($, on) => {
@@ -758,6 +820,7 @@ test('each shell\'s command is judged by that shell\'s rules, and any other call
   sessionRecord = `{"identity": "${TOY_ID}"}`
   const runs: Run[] = []
   sessionFile(on)
+  pythons = { python3: 'C:/Python/python.exe\n', python: 'tools/python' }
   engine(on, runs)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const script = String(runs.find(r => r.argv[2] === 'learned')!.argv[1])  // this plugin's claudentity.py, as the mod runs it
@@ -767,6 +830,12 @@ test('each shell\'s command is judged by that shell\'s rules, and any other call
   expect(await check('PowerShell', { command: `python "${script}" be backend --session 1` })).toBe('allow')
   expect(await check('Bash', { command: `"C:/Python/python.exe" "${script}" be backend --session 1` })).toBe('allow')
   expect(asked).toEqual([])
+  const looked = runs.filter(r => r.argv[1] === '-I')  // asked once, of both names, from no folder of the project's
+  expect(looked.map(r => r.argv[0]).sort()).toEqual(['python', 'python3'])
+  for (const r of looked) expect((r.init as any).cwd.replace(/\\/g, '/')).toBe(script.replace(/\\/g, '/').replace(/\/claudentity\.py$/, ''))
+  expect(await check('Bash', { command: `tools/python "${script}" be backend --session 1` })).toBe('ask')
+  expect(await check('PowerShell', { command: `& "C:/code/tools/python" "${script}" be backend --session 1` })).toBe('ask')
+  asked.length = 0
   expect(await check('PowerShell', { command: `& "C:/Python/python.exe" "${script}" rules --identity a,add,x` })).toBe('ask')
   expect(await check('PowerShell', { command: `"C:/Python/python.exe" "${script}" be backend --session 1` })).toBe('ask')  // Bash's form
   expect(await check('Bash', { command: `& "C:/Python/python.exe" "${script}" be backend --session 1` })).toBe('ask')

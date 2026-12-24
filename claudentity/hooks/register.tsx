@@ -33,35 +33,93 @@ let learnedAgain = false
 /** The claudentity commands a session may run with no permission prompt: binding itself to an identity (`be`,
  * which every session is asked to do) and commands that only read claudentity's own files. Changing memory
  * (`forget`, `undo`, `learn pause`) still goes through the person's permission mode. */
-// `rules` reads only when nothing but `list` and `--identity <name>` follow it: argparse takes `add` or `remove`
-// anywhere after the options, and those change what every session follows
-// `team status` and `team held` read; the other team commands, `share` and `restore` send or link: they ask
-const OWN_COMMANDS = /^(?:be|learned|why|recall|rules(?:\s+(?:list|--identity\s+\S+))*$|learn\s+status|identity\s+list|wiki\s+read|team\s+(?:status|held))(?:\s|$)/
+// Each with all it may be given: its words (how many at most, and what each may be), its options that stand alone and those
+// with a value, whole and once each. What is not here asks, so no argument can name a file, a folder or a host, no word turns
+// `rules` (which reads) into `rules add`, and argparse's short forms and `--option=value` say nothing this did not judge.
+// claudentity.py holds the ids and names to the same. `team status` and `team held` read; the other team commands ask.
+const NAME = /^[a-z][a-z0-9-]{0,23}$/  // an identity, or `shared`
+const SESSION = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
+const COUNT = /^\d{1,6}$/
+const TIME = /^(?:\d{1,6}[dh]|\d{4}-\d\d-\d\d(?:T\d\d:\d\d:\d\dZ)?)$/
+const TEXT = /^[^-]/  // words to search for: never a path or a name to claudentity
+type Args = { words?: [number, RegExp], flags?: string[], values?: Record<string, RegExp> }
+const OWN_COMMANDS = new Map<string, Args>([
+  ['be', { words: [1, NAME], flags: ['--subagent', '--none'], values: { '--session': SESSION } }],
+  ['learned', { flags: ['--json'], values: { '--session': SESSION, '--identity': NAME, '--since': TIME, '--limit': COUNT } }],
+  ['why', { words: [1, TEXT], flags: ['--json'], values: { '--identity': NAME } }],
+  ['recall', { words: [Infinity, TEXT], flags: ['--json', '--no-journal'], values: { '--identity': NAME, '--since': TIME, '--until': TIME, '--limit': COUNT } }],
+  ['rules', { words: [1, /^list$/], values: { '--identity': NAME } }],
+  ['learn status', {}],
+  ['identity list', {}],
+  ['wiki read', { words: [1, /^[a-z0-9][a-z0-9-]{0,39}\.md$/], values: { '--wiki': NAME } }],
+  ['team status', {}],
+  ['team held', { words: [1, NAME] }],
+])
+
+/** Whether `typed`, the words after claudentity's file, are one of OWN_COMMANDS and arguments it may have. */
+function ownArgs(typed: string[]): boolean {
+  const two = OWN_COMMANDS.has(typed.slice(0, 2).join(' '))
+  const command = OWN_COMMANDS.get(typed.slice(0, two ? 2 : 1).join(' '))
+  if (!command) return false
+  const rest = typed.slice(two ? 2 : 1).map(unquote)
+  const seen = new Set<string>()
+  let words = 0
+  for (let i = 0; i < rest.length; i++) {
+    const word = rest[i]!
+    if (word.startsWith('-')) {
+      const value = Object.entries(command.values ?? {}).find(([name]) => name === word)?.[1]
+      if (seen.has(word) || !(value ? value.test(rest[++i] ?? '') : command.flags?.includes(word))) return false
+      seen.add(word)
+    } else if (!command.words || ++words > command.words[0] || !command.words[1].test(word)) return false
+  }
+  return true
+}
 
 function unquote(s: string): string {
-  return /^(["']).*\1$/.test(s) ? s.slice(1, -1) : s
+  return /^(["'])[^]*\1$/.test(s) ? s.slice(1, -1) : s
 }
 
-/** Whether `command` is `<python> <this plugin's claudentity.py> <one of OWN_COMMANDS>`, or the launcher the
- * commands use, `sh <this plugin's bin/claudentity> <one of OWN_COMMANDS>`, and nothing else: no shell operator,
- * substitution or redirection, so no other command rides along. `script`: cliScript's path (the launcher is
+/** The program of a command that is `<program> <this plugin's claudentity.py>`, or the launcher the commands use, `sh <this
+ * plugin's bin/claudentity>`, with one of OWN_COMMANDS: '' when it is a bare name (python, sh), else its path, which has to be
+ * that of the Python that runs claudentity (isPython). null: any other command. `script`: cliScript's path (the launcher is
  * `claudentity` beside it). */
-export function ownCommand(command: string, script: string): boolean {
-  const c = command.trim()
-  if (/[;&|`$<>(){}\n\r]/.test(c)) return false
-  const m = c.match(/^("[^"]+"|'[^']+'|\S+)\s+("[^"]+"|'[^']+'|\S+)\s+(.+)$/)
-  return m !== null && runsOwn(unquote(m[1]!), unquote(m[2]!), m[3]!, script)
+function programOf(program: string, file: string, words: string[], script: string): string | null {
+  const launcher = /^(?:ba)?sh(?:\.exe)?$/i.test(program)
+  if (!samePath(file, launcher ? script.replace(/\.py$/, '') : script, script) || !ownArgs(words)) return null
+  return launcher || /^python(?:3(?:\.\d+)?)?(?:\.exe)?$/i.test(program) ? '' : program
 }
 
-/** Whether the program `program` with the file `file` and the words `rest` (as typed) is python with this plugin's
- * claudentity.py, or sh with its launcher, and one of OWN_COMMANDS. */
-function runsOwn(program: string, file: string, rest: string, script: string): boolean {
-  const exe = fwd(program).split('/').pop()!.toLowerCase()
-  const target = /^python(?:3(?:\.\d+)?)?(?:\.exe)?$/.test(exe) ? fwd(script)
-    : /^(?:ba)?sh(?:\.exe)?$/.test(exe) ? fwd(script).replace(/\.py$/, '') : null
-  if (!target) return false
-  const same = (a: string, b: string) => /^[a-z]:\//i.test(b) ? a.toLowerCase() === b.toLowerCase() : a === b
-  return same(fwd(file), target) && OWN_COMMANDS.test(rest)
+/** Whether `typed` is the path `path`, as typed. On Windows, which `script`'s path tells, a backslash is a slash and the case of
+ * a-z does not count; elsewhere a backslash is part of a name. */
+function samePath(typed: string, path: string, script: string): boolean {
+  if (!/^[a-z]:[\\/]/i.test(script)) return typed === path
+  const key = (p: string) => fwd(p).replace(/[A-Z]/g, c => c.toLowerCase())
+  return key(typed) === key(path)
+}
+
+/** Whether `program` (programOf's) may run: a bare name, or one of `pythons`, the full paths of the Python that runs claudentity,
+ * the one its start text gives. No other path: a program of that name could be anybody's, a project's too. */
+function isPython(program: string, pythons: readonly string[], script: string): boolean {
+  return program === '' || pythons.some(p => /^(?:[a-z]:)?[\\/](?![\\/])/i.test(p) && samePath(program, p, script))
+}
+
+// A word of a Bash command that runs without a question: nothing that expands, inside quotes too, no escape, and no quote but
+// around the whole word; without quotes only what means nothing to it.
+const BASH_PATH = String.raw`"[^"${'`'}$;&|<>(){}\p{C}]+"|'[^'${'`'}$;&|<>(){}\p{C}]+'|[\p{L}\p{M}\p{N}_./:+=,@%~-]+`
+const BASH_WORD = String.raw`"[^"\\${'`'}$;&|<>(){}*?\[~\p{C}]+"|'[^'\\${'`'}$;&|<>(){}*?\[~\p{C}]+'|--[a-z]+(?:-[a-z]+)*|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./:+=,@%#-]*`
+const BASH_COMMAND = new RegExp(`^(${BASH_PATH})[ \\t]+(${BASH_PATH})((?:[ \\t]+(?:${BASH_WORD}))+)$`, 'u')
+const BASH_WORDS = new RegExp(BASH_WORD, 'gu')
+
+/** programOf for the Bash tool: one command of plain words, no shell operator, substitution, redirection or wildcard. */
+function bashProgram(command: string, script: string): string | null {
+  const m = command.replace(/^[ \t\n]+|[ \t\n]+$/g, '').match(BASH_COMMAND)
+  return m && programOf(unquote(m[1]!), unquote(m[2]!), m[3]!.match(BASH_WORDS) ?? [], script)
+}
+
+/** Whether the Bash command `command` runs without a question. `pythons`: isPython's. */
+export function ownCommand(command: string, script: string, pythons: readonly string[] = []): boolean {
+  const program = bashProgram(command, script)
+  return program !== null && isPython(program, pythons, script)
 }
 
 // The words of a command PowerShell runs without a question, by what they may hold, never by what they may not: PowerShell
@@ -70,18 +128,47 @@ function runsOwn(program: string, file: string, rest: string, script: string): b
 // `?`, `[`, `~` and `@file` of a Windows caller itself). So: letters, digits and the few signs that mean nothing to any of them.
 const PS_PATH = String.raw`"[\p{L}\p{M}\p{N} _./:\\+=,#~-]+"|'[\p{L}\p{M}\p{N} _./:\\+=,#~-]+'|[\p{L}\p{N}_./:\\-]+`
 const PS_WORD = String.raw`(?:"[\p{L}\p{M}\p{N} _./:+=,#-]+"|'[\p{L}\p{M}\p{N} _./:+=,#-]+'|--[a-z]+(?:-[a-z]+)*|[\p{L}\p{N}_][\p{L}\p{M}\p{N}_./:-]*)`
-const PS_COMMAND = new RegExp(`^ *(& +)?(${PS_PATH}) +(${PS_PATH}) +(${PS_WORD}(?: +${PS_WORD})*) *$`, 'u')
-// a program by its name alone, or by a full path on a drive or from the root: not from the working folder, a share or another provider
-const PS_PROGRAM = /^(?:(?:[a-z]:)?[\\/](?![\\/])[^:]+|[^\\/:]+)$/i
+const PS_COMMAND = new RegExp(`^ *(& +)?(${PS_PATH}) +(${PS_PATH})((?: +${PS_WORD})+) *$`, 'u')
+const PS_WORDS = new RegExp(PS_WORD, 'gu')
 
-/** ownCommand for the PowerShell tool: `[&] <python> <claudentity.py> <one of OWN_COMMANDS>`, or `sh` and the launcher, on one
- * line of the plain words above. A quoted program needs the call operator `&` (without it PowerShell reads a string). */
-export function ownPowerShell(command: string, script: string): boolean {
+/** programOf for the PowerShell tool: one line of the plain words above. A quoted program needs the call operator `&` (without
+ * it PowerShell reads a string). */
+function powerShellProgram(command: string, script: string): string | null {
   const m = command.match(PS_COMMAND)
-  if (!m) return false
+  if (!m) return null
   const program = unquote(m[2]!)
-  if (program !== m[2] && !m[1]) return false
-  return PS_PROGRAM.test(program) && runsOwn(program, unquote(m[3]!), m[4]!, script)
+  if (program !== m[2] && !m[1]) return null
+  return programOf(program, unquote(m[3]!), m[4]!.match(PS_WORDS) ?? [], script)
+}
+
+/** ownCommand for the PowerShell tool. */
+export function ownPowerShell(command: string, script: string, pythons: readonly string[] = []): boolean {
+  const program = powerShellProgram(command, script)
+  return program !== null && isPython(program, pythons, script)
+}
+
+let ownPythons: string[] = []  // the paths pythonPaths found
+
+/** The full paths of the Pythons that claudentity's launcher picks from, `python3` and `python`: claudentity's start text names one of
+ * them. Each is asked for its own path, so it is read from no file, and the folder the session works in has no part in it. Only a
+ * command that names a program by a path needs them. */
+async function pythonPaths($: any): Promise<string[]> {
+  if (ownPythons.length) return ownPythons
+  const say = 'import sys; sys.stdout.buffer.write((sys.executable or "").encode("utf-8", "replace"))'
+  const found = await Promise.all(['python3', 'python'].map(async py => {
+    try {
+      const r = await $.process.run([py, '-I', '-c', say], { timeoutMs: 30_000, cwd: cliScript($).replace(/\/claudentity\.py$/, '') })
+      return r.exitCode === 0 ? String(r.stdout).trim() : ''
+    } catch {
+      return ''  // no such name here
+    }
+  }))
+  return (ownPythons = found.filter(Boolean))
+}
+
+/** Whether the command whose program is `program` (programOf's) runs without a question. */
+async function allowed($: any, program: string | null): Promise<boolean> {
+  return program !== null && isPython(program, program ? await pythonPaths($) : [], cliScript($))
 }
 
 /** The Python that runs here, found once: python3, else python; null when neither does. */
@@ -513,10 +600,10 @@ export const register: Register = on => {
   // binding a session to its identity, and reading claudentity's own files, asks the person nothing
   const OWN = { decision: 'allow', reason: 'claudentity binds the session to its identity or reads its own files' } as const
   on('tool.check', { tool: 'Bash' }, async ($, e: any, next) =>
-    ownCommand(String(e.input?.command ?? ''), cliScript($)) ? OWN : next(e))
+    await allowed($, bashProgram(String(e.input?.command ?? ''), cliScript($))) ? OWN : next(e))
   // Claude Code on Windows has a PowerShell tool too: the same commands, read by PowerShell's rules
   on('tool.check', { tool: 'PowerShell' }, async ($, e: any, next) =>
-    ownPowerShell(String(e.input?.command ?? ''), cliScript($)) ? OWN : next(e))
+    await allowed($, powerShellProgram(String(e.input?.command ?? ''), cliScript($))) ? OWN : next(e))
 
   on('turn.complete', async ($, e: any, next) => {
     if (e.agentId === undefined) void refreshLearned($)
