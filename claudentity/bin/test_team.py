@@ -1002,6 +1002,30 @@ class TestRemoteErrors(GitBase):
             self.assertIs(type(e), teamgit.TeamError)
             self.assertIn(text.strip(), str(e))
 
+    def test_the_reason_in_an_error_is_what_the_line_has_room_for(self):
+        behind = "fatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n"
+        url = "https://example.invalid/acme/shop.git"
+        for text, want in (
+                ("fatal: unable to access '%s/': Could not resolve host: example.invalid\n" % url, "Could not resolve host: example.invalid"),
+                ("fatal: unable to access '%s/': The requested URL returned error: 403\n" % url, "The requested URL returned error: 403"),
+                ("Warning: Permanently added 'example.invalid' (ED25519) to the list of known hosts.\r\n"
+                 "git@example.invalid: Permission denied (publickey).\r\n" + behind, "git@example.invalid: Permission denied (publickey)."),
+                ("ssh: connect to host example.invalid port 22: Connection timed out\n" + behind,
+                 "ssh: connect to host example.invalid port 22: Connection timed out"),
+                ("ERROR: Repository not found.\n" + behind, "Repository not found."),
+                ("remote: \nremote: ========================\nremote: \nremote: ERROR: The project you were looking for could not be found.\n"
+                 "remote: \n" + behind, "The project you were looking for could not be found."),
+                ("fatal: Authentication failed for '%s/'\n" % url, "Authentication failed for '%s/'" % url),
+                (behind, "Could not read from remote repository.")):
+            self.assertEqual(teamgit.reason(str(self.ssh_says(text))), want, text)
+        # claudentity's own sentences stand as they are, cut at a word
+        for own in ("git took longer than 60 s", "it did not say why"):
+            self.assertEqual(teamgit.reason(own), own)
+        self.assertEqual(teamgit.reason("git fetch failed: it did not say why"), "it did not say why")
+        long = teamgit.reason("the remote refused the push (hook declined): " + "ask the owners " * 20)
+        self.assertTrue(long.startswith("the remote refused the push (hook declined): ask") and long.endswith("..."), long)
+        self.assertLessEqual(len(long), teamgit.REASON_CHARS)
+
     def test_a_time_limit(self):
         self.remote_at("ssh").fetch()  # the repository is made: the limit below is the network's
         real = core.run_timed

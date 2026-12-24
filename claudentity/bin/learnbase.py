@@ -217,11 +217,25 @@ def failure_notice(session):
     return text
 
 
-def lasting_problem(cwd):
-    """What the line above the prompt of a session without an identity, in folder `cwd`, says for as long as it is so, or "":
-    learning fails, and while it does no identity is ever made that could say it. Nothing where nothing is learned."""
+def sync_problem(identity, ident):
+    """(what the line says while the last sync of the team of `identity` (id `ident`) is a failed one, the whole text)."""
+    error = core.user_json(os.path.join(core.team_dir(ident), "status.json")).get("error") if core.team_link(identity) else None
+    if not isinstance(error, str) or not error.strip():
+        return "", ""
+    import teamgit  # only for a team
+    return "team sync failing: %s" % teamgit.reason(error), (
+        "team %s: its last sync failed: %s. Work goes on; what was learned here goes with the next sync that works. "
+        "/claudentity:team status shows it, /claudentity:team sync tries again" % (identity, " ".join(error.split()).rstrip(".")))
+
+
+def lasting_problem(cwd, identity=None, ident=None):
+    """(What the line above the prompt of a session in folder `cwd` says for as long as it is so, the whole text or ""), or
+    ("", ""). With an identity: the sync of its team fails. Without one: learning fails, and while it does no identity is
+    ever made that could say it; nothing where nothing is learned."""
+    if identity:
+        return sync_problem(identity, ident)
     text = failure_text(last_failure())
-    return "" if not text or learning_off(cwd) else text
+    return ("", "") if not text or learning_off(cwd) else (text, "")
 
 
 def take_notice(session):

@@ -12,8 +12,10 @@ export type Learned = {
   /** Of today's facts, those that went to the identity's team (0 without a team). */
   shared?: number
   notice: string
-  /** What stands in the line for as long as it is so (the learning fails); '': nothing. */
+  /** What stands in the line for as long as it is so (the learning fails, the team's sync does); '': nothing. */
   problem?: string
+  /** `problem` in full, for the open line. */
+  detail?: string
   /** `team`: a line of the team's wiki, which a forget takes from every teammate. */
   lines: { text: string; forget: string; removed: boolean; team?: boolean }[]
   memory?: Memory | null

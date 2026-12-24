@@ -519,7 +519,7 @@ class TestSync(TwoHomes):
         self.sync(pulled=0, pushed=0)
         self.assertEqual(len(self.learned()), 2)
         status = self.state("status.json")
-        self.assertEqual((status["error"], status["told"]), (None, False))
+        self.assertIsNone(status["error"])
         self.assertTrue(status["synced"])
 
     def test_pushes_at_the_same_time_lose_nothing(self):

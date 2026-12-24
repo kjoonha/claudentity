@@ -432,44 +432,65 @@ for (const interactive of [true, false]) {
   })
 }
 
-for (const interactive of [true, false]) {
-  test(`a failed team sync is told ${interactive ? 'once, with a person\'s first prompt' : 'to nobody without a person'}`, async ($, on) => {
-    mock.clock(on)
-    mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
-    learnedOut = { ...LEARNED, identity: 'shop' }
-    let status = '{"synced": null, "error": "no access", "told": false}'
-    on('fs.read', (_: any, e: any) => {
-      const p = String(e.path).replace(/\\/g, '/')
-      if (p.endsWith(`C:/home/team/${TOY_ID}/status.json`)) return { value: status }
-      return p.endsWith('sid-1.json') ? { value: `{"identity": "${TOY_ID}"}` } : { deny: 'missing' }
-    })
-    on('fs.stat', () => ({ deny: 'missing' }))
-    const runs: Run[] = []
-    engine(on, runs)
-    const asked = () => runs.filter(r => r.argv[2] === 'hook' && r.argv[3] === 'person').length
-    try {
-      await $.session.start({ cwd: '/', surface: interactive ? 'terminal' : null, isInteractive: interactive } as any)
-      const before = runs.filter(r => r.argv[2] === 'learned').length
-      await $.prompt.submit({ text: 'go' } as any)
-      expect(asked()).toBe(interactive ? 1 : 0)
-      // the line is drawn again: it shows the notice claudentity set
-      expect(runs.filter(r => r.argv[2] === 'learned').length > before).toBe(interactive)
-      status = '{"synced": null, "error": "no access", "told": true}'
-      await $.prompt.submit({ text: 'again' } as any)
-      expect(asked()).toBe(interactive ? 1 : 0)
-    } finally {
-      reset()
-    }
+test('a team sync that keeps failing stands in the line until one works, and opens to the whole text', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
+  const problem = 'team sync failing: Could not resolve host: example.com'
+  const failing = { ...LEARNED, identity: 'shop', problem, problem_detail: 'the last sync failed: git fetch failed: ...: Could not resolve host: example.com' }
+  learnedOut = { ...LEARNED, identity: 'shop' }
+  let status = '{"synced": "t", "error": null}'
+  on('fs.read', (_: any, e: any) => {
+    const p = String(e.path).replace(/\\/g, '/')
+    if (p.endsWith(`C:/home/team/${TOY_ID}/status.json`)) return { value: status }
+    return p.endsWith('sid-1.json') ? { value: `{"identity": "${TOY_ID}"}` } : { deny: 'missing' }
   })
-}
+  on('fs.stat', () => ({ deny: 'missing' }))
+  const runs: Run[] = []
+  engine(on, runs)
+  const hooks = () => runs.filter(r => r.argv[2] === 'hook' && r.argv[3] === 'person').length
+  try {
+    await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true } as any)
+    const ui = await $.ui.mount(BAND)
+    status = '{"synced": "t", "error": "git fetch failed: ..."}'  // the sync the session's start began failed
+    learnedOut = failing
+    await $.prompt.submit({ text: 'go' } as any)
+    await clock.settle()
+    expect(await ui.find({ type: 'Text', text: ` shop · ${problem} · learned 3 today` })).toBeTruthy()
+    for (let i = 0; i < 3; i++) {
+      await $.turn.complete({ ...TURN, reason: 'answer' } as any)
+      await clock.settle()
+      expect(await ui.find({ type: 'Text', text: ` shop · ${problem} · learned 3 today` })).toBeTruthy()
+    }
+    learnedOut = { ...failing, notice: 'a notice' }  // which has the line for one turn, but not alone
+    await $.turn.complete({ ...TURN, reason: 'answer' } as any)
+    await clock.settle()
+    expect(await ui.find({ type: 'Text', text: ` shop · ${problem} · a notice` })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /the last sync failed/ })).toBeFalsy()
+    await ui.press({ key: 'learned' })
+    expect(await ui.find({ type: 'Text', text: failing.problem_detail })).toBeTruthy()
+    learnedOut = { ...LEARNED, identity: 'shop' }  // a sync worked meanwhile: gone with the next prompt
+    await $.prompt.submit({ text: 'go on' } as any)
+    await clock.settle()
+    expect(await ui.find({ type: 'Text', text: ' shop · learned 3 today' })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /sync fail/ })).toBeFalsy()
+    const before = runs.length
+    await $.prompt.submit({ text: 'and on' } as any)  // nothing to tell: a prompt starts no Python again
+    await clock.settle()
+    expect(runs.length).toBe(before)
+    expect(hooks()).toBe(0)  // nothing goes to the model
+    await ui.unmount()
+  } finally {
+    reset()
+  }
+})
 
-test('a repository found public is told with a person\'s first prompt, as a failed sync is', async ($, on) => {
+test('a repository found public is told with a person\'s first prompt', async ($, on) => {
   mock.clock(on)
   mock.env(on, { CLAUDENTITY_HOME: 'C:/home' })
   learnedOut = { ...LEARNED, identity: 'shop' }
   on('fs.read', (_: any, e: any) => {
     const p = String(e.path).replace(/\\/g, '/')
-    if (p.endsWith(`C:/home/team/${TOY_ID}/status.json`)) return { value: '{"synced": "t", "error": null, "told": false, "public": "t", "public_told": false}' }
+    if (p.endsWith(`C:/home/team/${TOY_ID}/status.json`)) return { value: '{"synced": "t", "error": null, "public": "t", "public_told": false}' }
     return p.endsWith('sid-1.json') ? { value: `{"identity": "${TOY_ID}"}` } : { deny: 'missing' }
   })
   on('fs.stat', () => ({ deny: 'missing' }))

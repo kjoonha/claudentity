@@ -147,9 +147,11 @@ def cmd_learned(args):
             out["shared"] = shared_count(mine)  # only with a team: without one the output is as it was
         if args.session:
             out["session_cost"] = learnbase.cost_of_session(args.session)
-        problem = learnbase.lasting_problem(rec.get("cwd")) if args.session and not identity else ""
+        problem, detail = learnbase.lasting_problem(rec.get("cwd"), identity, ids.get(identity)) if args.session else ("", "")
         if problem:  # shown as long as it is there
             out["problem"] = problem
+        if detail:
+            out["problem_detail"] = detail
         notice = (learnbase.take_notice(args.session) or learnbase.failure_notice(args.session)) if args.session and identity else ""
         if notice:  # shown once: the next call finds it gone
             out["notice"] = notice

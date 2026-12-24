@@ -206,14 +206,15 @@ async function refreshLearnedOnce($: any): Promise<void> {
     if (await sessionBound($) || (interactive && await learningFails($))) {
       const out = await cli($, ['learned', '--session', sessionId, '--json', '--limit', String(LEARNED_SHOWN)])
       const problem = typeof out?.problem === 'string' ? out.problem : ''
+      const detail = typeof out?.problem_detail === 'string' ? out.problem_detail : ''
       if (out && !out.identity && problem) {
-        next = { identity: '', today: 0, cost: 0, notice: '', problem, lines: [] }
+        next = { identity: '', today: 0, cost: 0, notice: '', problem, detail, lines: [] }
       } else if (out && typeof out.identity === 'string' && out.identity) {
         if (typeof out.statusline === 'boolean') statusOn = out.statusline
         if (typeof out.icons === 'string') icons = out.icons
         next = {
           identity: out.identity, today: Number(out.today) || 0, cost: Number(out.session_cost) || 0, notice: String(out.notice ?? ''),
-          shared: Number(out.shared) || 0,
+          shared: Number(out.shared) || 0, problem, detail,
           memory: memoryOf(out.memory),
           lines: Array.isArray(out.lines) ? out.lines.map((l: any) => ({ text: String(l?.text ?? ''), forget: String(l?.forget ?? l?.text ?? ''), removed: l?.action === 'remove', team: l?.wiki === 'team' })) : [],
         }
@@ -268,9 +269,9 @@ async function firstRecall($: any, text: string): Promise<string | null> {
 
 /** What only a person is told, once per session, with the first prompt a person typed (not a slash command, not a
  * machine's prompt such as a task notification): the offer to join the team of the session's project, for the model
- * (null when none), and the failed sync of its identity's team, for the learned line. Never under `claude -p` or the SDK.
+ * (null when none), and that the repository of its identity's team went public, for the learned line. Never under `claude -p` or the SDK.
  * Python runs only when there is one: the session start hook kept the offer (`sessions/<id>.offer`), and the team's
- * status.json says its error, or that the repository is public now, was not told. */
+ * status.json says that this was not told; and for the line, when it holds the error of a sync the line does not show yet. */
 async function personNews($: any, e: any): Promise<string | null> {
   if (!sessionId || !interactive || personLooked === sessionId || e.isMeta || e.command) return null
   personLooked = sessionId
@@ -292,8 +293,8 @@ async function personNews($: any, e: any): Promise<string | null> {
     if (ident) {
       try {
         const status = JSON.parse(String(await $.fs.read(nativePath(`${home}/team/${ident}/status.json`))))
-        // a failed sync, or a repository found public (sharing by itself stopped): each told once
-        untold = (Boolean(status?.error) && !status?.told) || (Boolean(status?.public) && !status?.public_told)
+        untold = Boolean(status?.public) && !status?.public_told  // sharing by itself stopped: told once
+        if (status?.error && !(await read($, learned))?.problem) void refreshLearned($)  // the sync this start began failed
       } catch {
         untold = false  // no team, or never synced
       }
@@ -443,22 +444,25 @@ export const register: Register = on => {
     return r
   })
 
-  // a session bound to an identity: one line of what the identity learned today, opening to its last lines. A session
-  // without one: a line only while there is a problem to tell
+  // a session bound to an identity: one line of what the identity learned today, opening to its last lines. A
+  // problem that lasts (`problem`) stands in it as long as it does; a session without an identity has a line for that alone
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const got = await read($, learned)
     if (!got) return next(e)
     const { Box, Text, Button } = $.ui.resolve(e) as any
     const open = await read($, learnedOpen)
+    // what stands comes first: the row is cut at its end
+    const standing = got.problem ? ` ${got.identity || 'claudentity'} · ${got.problem.replace(/\s+/g, ' ')} ·` : ''
     return (
       <Box flexDirection="column">
         <Button key="learned" plain onPress={() => void update($, learnedOpen, v => !v)}>
           <Text dimColor wrap="truncate-end"><Text color="magenta">✦</Text>{got.notice
-            ? ` ${got.notice.replace(/\s+/g, ' ')}`
-            : !got.identity ? ` claudentity · ${String(got.problem).replace(/\s+/g, ' ')}`
-            : ` ${got.identity} · learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)} this session` : ''}`}</Text>
+            ? `${standing} ${got.notice.replace(/\s+/g, ' ')}`
+            : !got.identity ? standing.replace(/ ·$/, '')
+            : `${standing || ` ${got.identity} ·`} learned ${got.today} today${got.shared ? ` · ${got.shared} shared` : ''}${got.cost > 0 ? ` · $${got.cost.toFixed(2)} this session` : ''}`}</Text>
         </Button>
+        {open && got.detail ? <Text dimColor wrap="wrap">{got.detail.replace(/\s+/g, ' ')}</Text> : null}
         {open ? got.lines.slice(-LEARNED_SHOWN).map((l, i) => (
           <Box key={`fact-${i}`}>
             <Text dimColor wrap="truncate-end">{`• ${l.text.replace(/\s+/g, ' ')}`}</Text>
@@ -489,6 +493,7 @@ export const register: Register = on => {
     const found = await firstRecall($, String((e as any).text ?? ''))
     const news = await learnedNews($)
     const offer = await personNews($, e)
+    if ((await read($, learned))?.problem) void refreshLearned($)  // it goes as soon as it is no more
     const extra = [found, news, offer].filter((t): t is string => Boolean(t))
     if (extra.length) return next({ ...e, context: [...((e as any).context ?? []), ...extra] } as any)
     return next(e)

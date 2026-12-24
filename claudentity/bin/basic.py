@@ -333,12 +333,12 @@ def offer_text(offer):
 
 def person_context(session):
     """What a session with a person at the prompt is told once, with its first prompt (the mod calls `hook person` there
-    alone, never under `claude -p` or the SDK): the failed sync of its identity's team, and the offer to join its project's
-    team."""
+    alone, never under `claude -p` or the SDK): that the repository of its identity's team went public, and the offer to join
+    its project's team."""
     ids = core.identities()
     name = core.identity_name((read_session(session) or {}).get("identity"), ids)
     if name and core.team_link(name):
-        tell_sync_error(session, name, ids[name])
+        tell_public(session, name, ids[name])
     offer_context(session)
 
 
@@ -363,36 +363,25 @@ def offer_context(session):
                      ensure_ascii=False))
 
 
-SYNC_ERROR_CHARS = 200  # of a sync's error the learned line's notice holds
-TOLD_WAIT = 1  # seconds a person's first prompt waits for a running sync before it tells its error (else not now)
+TOLD_WAIT = 1  # seconds a person's first prompt waits for a running sync before it tells what one found (else not now)
 
 
-def tell_sync_error(session, name, ident):
-    """What a sync of the team of identity `name` found for the user: the session's learned line says once that the last
-    sync failed (status.json's `told`, for that error), and once that the repository is public now, so nothing is shared
-    by itself any more (`public_told`). Under the team's lock, which a sync holds while it runs: with a sync running,
-    nothing now."""
+def tell_public(session, name, ident):
+    """The session's learned line says once that the repository of identity `name`'s team is public now, so nothing is shared
+    by itself any more (status.json's `public_told`). Under the team's lock, which a sync holds while it runs: with a sync
+    running, nothing now."""
     lock = "team-" + ident
     if not core.wait_lock(lock, TOLD_WAIT):
         return
     try:
         path = os.path.join(core.team_dir(ident), "status.json")
         status = core.user_json(path)
-        error, said, told = status.get("error"), [], {}
-        if status.get("public") and not status.get("public_told"):
-            said.append("team %s: its repository is public now, so facts are not shared by themselves any more: "
-                        "/claudentity:team held shows what waits, `claudentity share` sends it" % name)
-            told["public_told"] = True
-        if isinstance(error, str) and error.strip() and not status.get("told"):
-            said.append("team %s: its last sync failed: %s. Work goes on; what was learned here goes with the next "
-                        "sync. /claudentity:team status shows it, /claudentity:team sync tries again" % (
-                            name, " ".join(error.split())[:SYNC_ERROR_CHARS].rstrip(".")))
-            told["told"] = True
-        if not said:
+        if not status.get("public") or status.get("public_told"):
             return
         import learnbase  # imports this module: not at the top
-        learnbase.set_notice(session, ". ".join(said))
-        core.write_json_atomic(path, dict(status, **told))
+        learnbase.set_notice(session, "team %s: its repository is public now, so facts are not shared by themselves any more: "
+                             "/claudentity:team held shows what waits, `claudentity share` sends it" % name)
+        core.write_json_atomic(path, dict(status, public_told=True))
     finally:
         core.unlock(lock)
 
