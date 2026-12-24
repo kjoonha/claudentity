@@ -89,8 +89,8 @@ def gh(url, *args):
     """What `gh <args>` printed, REPO in them being the repository at `url`; None without gh, when it fails (no login, not its
     kind of host), or after GH_LIMIT. It never asks, and it runs in claudentity's own folder."""
     import teamgit
-    repo, found = teamgit.slug(url), shutil.which("gh")
-    if not GH_REPO.fullmatch(repo) or not found or not os.path.isabs(found):  # not absolute: one that lies in this folder
+    repo, found = teamgit.slug(url), core.find_program("gh")
+    if not GH_REPO.fullmatch(repo) or not found:
         return None
     env = dict(teamgit.git_env(), GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
     env.pop("GH_REPO", None)

@@ -302,7 +302,7 @@ GIT_COMMITS = 400  # commit messages one seed reads at most (newest first)
 def git_text(repo, since=None):
     """(the repository's commit messages, newest first, under `### git log of <name>` and cut at CAP_CHARS; notes).
     Messages only, never diffs, and no merge commits. Raises OSError when `repo` is no git repository."""
-    p = core.run_timed(["git", "-c", "core.quotepath=off", "-C", repo, "log", "--no-merges", "-n", str(GIT_COMMITS),
+    p = core.run_timed([core.program("git", core.EXE), "-c", "core.quotepath=off", "-C", repo, "log", "--no-merges", "-n", str(GIT_COMMITS),
                         "--since=" + (since or GIT_SINCE), "--date=short", "--format=%h %ad %s%n%b%x00"],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if core.timed_out(p) or p.returncode != 0:

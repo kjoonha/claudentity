@@ -201,8 +201,8 @@ class TestRules(Commands):
         link = "https://example.com/acme/shop/pull/new/x"
         self.server_hook("post-receive", "echo 'Create a pull request by visiting:'\necho 'https://evil.example.org/x'\n"
                          "echo '  %s'\n" % link)
-        real = teamcmd.shutil.which
-        with mock.patch.object(teamcmd.shutil, "which", lambda name, *a, **kw: None if name == "gh" else real(name, *a, **kw)):
+        real = teamcmd.core.find_program
+        with mock.patch.object(teamcmd.core, "find_program", lambda name, *a: None if name == "gh" else real(name, *a)):
             self.assertEqual(self.ask("rules", "add", PUSH, "--team")["proposed"]["url"], link)
         self.assertEqual(self.ask("rules", "add", "Another rule", "--team")["proposed"]["url"], link)  # gh is there, not logged in
         os.remove(self.path("srv.git/hooks/post-receive"))

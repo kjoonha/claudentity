@@ -23,7 +23,7 @@ const LEARNED_SHOWN = 5
 let sessionId: string | undefined
 let statusOn = true  // config.json `statusline`: claudentity's row on the status line
 let icons = 'emoji'  // config.json `icons`: emoji, nerd or plain
-let python: string | null = null
+let python: { program: string, cwd?: string } | null = null
 let firstAsked = false  // this process asked for the wiki lines of its first prompt once bound (claudentity keeps it once per session)
 let interactive = false  // a person is at the prompt (session.start's isInteractive): false under `claude -p` and the SDK
 let personLooked: string | undefined  // the session whose news for a person (personNews) was looked for
@@ -148,22 +148,30 @@ export function ownPowerShell(command: string, script: string, pythons: readonly
 }
 
 let ownPythons: string[] = []  // the paths pythonPaths found
+const saidPath = new Map<string, string>()  // what each Python askPython asked said: once a session is enough
 
 /** The full paths of the Pythons that claudentity's launcher picks from, `python3` and `python`: claudentity's start text names one of
  * them. Each is asked for its own path, so it is read from no file, and the folder the session works in has no part in it. Only a
  * command that names a program by a path needs them. */
 async function pythonPaths($: any): Promise<string[]> {
   if (ownPythons.length) return ownPythons
+  const found = await Promise.all(['python3', 'python'].map(py => askPython($, py)))
+  return (ownPythons = found.filter((p): p is string => Boolean(p)))
+}
+
+/** The full path the Python named `py` says it has ('' when it says none); null when it does not run here. It is started in the
+ * plugin's own folder: Windows may look for a bare name in the current folder first, and that is the project's. */
+async function askPython($: any, py: string): Promise<string | null> {
+  if (saidPath.has(py)) return saidPath.get(py)!
   const say = 'import sys; sys.stdout.buffer.write((sys.executable or "").encode("utf-8", "replace"))'
-  const found = await Promise.all(['python3', 'python'].map(async py => {
-    try {
-      const r = await $.process.run([py, '-I', '-c', say], { timeoutMs: 30_000, cwd: cliScript($).replace(/\/claudentity\.py$/, '') })
-      return r.exitCode === 0 ? String(r.stdout).trim() : ''
-    } catch {
-      return ''  // no such name here
-    }
-  }))
-  return (ownPythons = found.filter(Boolean))
+  try {
+    const r = await $.process.run([py, '-I', '-c', say], { timeoutMs: 30_000, cwd: binDir($) })
+    if (r.exitCode !== 0) return null
+    saidPath.set(py, String(r.stdout).trim())
+    return saidPath.get(py)!
+  } catch {
+    return null  // no such name here
+  }
 }
 
 /** Whether the command whose program is `program` (programOf's) runs without a question. */
@@ -171,23 +179,23 @@ async function allowed($: any, program: string | null): Promise<boolean> {
   return program !== null && isPython(program, program ? await pythonPaths($) : [], cliScript($))
 }
 
-/** The Python that runs here, found once: python3, else python; null when neither does. */
-async function findPython($: any): Promise<string | null> {
+/** The Python that runs here, found once: python3, else python, by its full path; null when neither runs. One that names no full
+ * path of this system (an MSYS Python on Windows) is started by its name, from the plugin's own folder (`cwd`). */
+async function findPython($: any): Promise<{ program: string, cwd?: string } | null> {
   if (python) return python
   for (const py of ['python3', 'python']) {
-    try {
-      const r = await $.process.run([py, '-c', '1'], { timeoutMs: 30_000 })
-      if (r.exitCode === 0) return (python = py)
-    } catch {
-      // not on PATH: try the next name
-    }
+    const path = await askPython($, py)
+    if (path === null) continue
+    const full = /^[a-z]:[\\/]/i.test(cliScript($)) ? /^[a-z]:[\\/]/i : /^\//
+    return (python = full.test(path) ? { program: path } : { program: py, cwd: binDir($) })
   }
   return null
 }
 
-/** What `$.process.run` gets beside the argv: `stdin`, when given. */
-function runInit(mine?: { stdin?: string }): any {
+/** What `$.process.run` gets beside the argv: `stdin` and `cwd`, when given. */
+function runInit(mine?: { stdin?: string }, cwd?: string): any {
   const init: any = { timeoutMs: 300_000 }
+  if (cwd) init.cwd = cwd
   if (mine?.stdin !== undefined) init.stdin = mine.stdin
   return init
 }
@@ -195,6 +203,11 @@ function runInit(mine?: { stdin?: string }): any {
 /** The path of `claudentity.py`, with forward slashes. */
 function cliScript($: any): string {
   return fwd(`${$.plugin.root}/bin/claudentity.py`)
+}
+
+/** The folder of `claudentity.py`. */
+function binDir($: any): string {
+  return cliScript($).replace(/\/claudentity\.py$/, '')
 }
 
 /** A path with forward slashes. */
@@ -227,11 +240,11 @@ export function lastJson(stdout: string): any {
 
 /** Run `claudentity.py <args>` and parse its JSON; null when it failed (a timeout, an exit, output that is no JSON). */
 async function cli($: any, args: string[], mine?: { stdin?: string }): Promise<any> {
-  // the name that runs `-c 1`: the Windows Store's python3 stub exits 1
+  // the Windows Store's python3 stub exits 1, and is passed over
   const py = await findPython($)
   if (!py) return null
   try {
-    const r = await $.process.run([py, cliScript($), ...args], runInit(mine))
+    const r = await $.process.run([py.program, cliScript($), ...args], runInit(mine, py.cwd))
     if (r.exitCode !== 0) return null
     try {
       return lastJson(r.stdout)

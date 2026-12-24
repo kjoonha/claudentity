@@ -151,7 +151,7 @@ def run_git(args, env, cwd=None, input=None):
     """`git <args>`'s result; TeamError when git cannot run or takes longer than LIMIT."""
     kw = {"stdin": subprocess.DEVNULL} if input is None else {}
     try:
-        p = core.run_timed(["git"] + args, LIMIT, input=input, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        p = core.run_timed([core.program("git", core.EXE)] + args, LIMIT, input=input, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            cwd=cwd, env=env, **kw)
     except OSError as e:
         raise TeamError("cannot run git: %s" % e)

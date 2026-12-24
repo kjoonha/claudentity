@@ -1854,7 +1854,7 @@ class TestHooks(LearnBase):
             text = f.read()
         self.assertNotIn("\r", text)  # .gitattributes keeps it LF: sh cannot run a CRLF script
         self.assertIn('case "$(command -v python3 2>/dev/null)" in ""|*WindowsApps*) p=python;; esac', text)
-        self.assertIn('exec "$p" "$(dirname "$0")/claudentity.py" "$@"', text)
+        self.assertIn('exec "$p" "$here/claudentity.py" "$@"', text)
         self.assertNotIn("||", text)
         sh = shutil.which("sh")
         if sh:

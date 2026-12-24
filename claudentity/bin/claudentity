@@ -3,6 +3,17 @@
 # claudentity.py with python3, else python. The choice is a PATH lookup that starts no process: the Windows
 # Store's python3 stub (in WindowsApps) took a second to fail on every hook, and it never runs here. exec, so a
 # hook's stdin goes to claudentity.py whole and a failure is never run a second time.
+# Programs are taken from the full folders of PATH: any other entry is the folder the session works in, or lies in it.
+case "$0" in */*) here=${0%/*};; *\\*) here=${0%\\*};; *) here=.;; esac
+case "$PATH" in
+  *\;*) ;;  # a Windows PATH, as it is
+  ""|:*|*:|*::*|[!/]*|*:[!/]*)
+    full=
+    set -f; IFS=:
+    for d in $PATH; do case "$d" in /*) full=$full:$d;; esac; done
+    set +f; unset IFS
+    PATH=${full#:}; PATH=${PATH:-/usr/bin:/bin};;
+esac
 p=python3
 case "$(command -v python3 2>/dev/null)" in ""|*WindowsApps*) p=python;; esac
-exec "$p" "$(dirname "$0")/claudentity.py" "$@"
+exec "$p" "$here/claudentity.py" "$@"

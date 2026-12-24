@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { ICONS, lastJson, ownCommand, ownPowerShell, statusBits, statusRow, withRow } from './register'
 
-type Run = { argv: readonly string[], init?: { env?: Record<string, string>, stdin?: string } }
+type Run = { argv: readonly string[], init?: { env?: Record<string, string>, stdin?: string, cwd?: string } }
 
 let learnedOut: any = { identity: null, today: 0, lines: [] }  // claudentity learned --session <id> --json
 let learnedGate: Promise<void> | null = null  // while set, a claudentity learned answers (as it was asked) only once it resolves
@@ -30,8 +30,8 @@ function sessionFile(on: any) {
 function engine(on: any, runs: Run[]) {
   on('process.run', (_: any, e: Run) => {
     runs.push({ argv: e.argv, init: e.init })
-    if (e.argv[1] === '-I') return { value: { exitCode: 0, stdout: pythons[e.argv[0]!] ?? '', stderr: '' } }
     if (noPython3 && e.argv[0] === 'python3') return { value: { exitCode: 9009, stdout: '', stderr: 'Python was not found' } }
+    if (e.argv[1] === '-I') return { value: { exitCode: 0, stdout: pythons[e.argv[0]!] ?? '', stderr: '' } }
     if (e.argv[2] === 'learned' && learnedOut === 'fail') return { value: { exitCode: 2, stdout: '', stderr: 'boom' } }
     if (e.argv[2] === 'learned' && learnedGate) {
       const stdout = JSON.stringify(learnedOut)
@@ -618,6 +618,34 @@ for (const on_ of [true, false]) {
     }
   })
 }
+
+// [what python3 says its path is, the program claudentity.py runs with, whether it runs in the plugin's own folder]
+for (const [says, want, inBin] of [
+    [{ python3: '/opt/a python/bin/python3\n' }, '/opt/a python/bin/python3', false],
+    // no full path to start: by its name still, but never from the folder the session works in
+    [{ python3: 'tools/python' }, 'python3', true], [{}, 'python3', true]] as [Record<string, string>, string, boolean][])
+  test(`claudentity.py runs with ${want} when python3 says it is ${says.python3?.trim() ?? 'nothing'}, asked in the plugin's own folder`, async ($, on) => {
+    mock.clock(on)
+    mock.env(on, { USERPROFILE: 'C:/Users/u' })
+    reset()
+    const runs: Run[] = []
+    engine(on, runs)
+    sessionFile(on)
+    pythons = says
+    sessionRecord = JSON.stringify({ identity: TOY_ID })
+    learnedOut = LEARNED
+    try {
+      await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+      const asked = runs.filter(r => r.argv[1] === '-I'), own = runs.filter(r => String(r.argv[1]).endsWith('claudentity.py'))
+      expect(runs.length).toBe(asked.length + own.length)
+      expect(asked.every(r => /\/bin$/.test(String(r.init?.cwd)))).toBe(true)
+      expect(own.length > 0).toBe(true)
+      expect(own.map(r => [r.argv[0], /\/bin$/.test(String(r.init?.cwd))])).toEqual(own.map(() => [want, inBin]))
+    } finally {
+      pythons = {}
+      reset()
+    }
+  })
 
 test('a bound session runs claudentity.py with python where python3 does not run', async ($, on) => {
   mock.clock(on)

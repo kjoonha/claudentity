@@ -5,7 +5,6 @@ import io
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import tempfile
@@ -520,17 +519,62 @@ TIMED_OUT = 124  # the exit code claudentity gives a command it stopped at its t
 
 
 def find_claude(name="claude"):
-    """The program to start for `name`: a full path, or `name` when not found. An npm
+    """The full path of the program to start for `name`; FileNotFoundError when there is none. An npm
     install on Windows is only claude.cmd, which Popen finds by full path only and runs
     through cmd.exe (which re-parses & % ^ | in arguments and survives a kill): start the
     claude.exe the shim names instead."""
-    found = shutil.which(name)
+    found = program(name)
     exe = shim_exe(found)
-    return exe if exe and os.path.isfile(exe) else found or name
+    return exe if exe and os.path.isfile(exe) else found
 
 
 def shim_exe(program):
     """The claude.exe that npm's `program` (claude.cmd) names, there or not; None for any other program."""
+EXE = (".exe",)  # for find_program: what Windows itself starts by a bare name, no .cmd, whose arguments cmd.exe reads again
+
+
+def find_program(name, endings=None):
+    """The full path of the program `name`, or None: the first there is in the full folders of PATH, on Windows with `endings`
+    (PATHEXT's). Never one of the current folder, which is the project's (so not shutil.which), nor through an entry of
+    PATH that is empty or relative. A `name` with a folder has to be a full path."""
+    windows, found = os.name == "nt", os.environ.get("PATH", os.defpath).split(os.pathsep)
+    if os.path.dirname(name) or os.path.splitdrive(name)[0]:
+        folders, tries = [""], [name]
+        if not _full(name):
+            return None
+    else:
+        folders, tries = [f for f in (f.strip('"') if windows else f for f in found) if _full(f)], [] if windows else [name]
+    if windows:
+        if endings is None:
+            endings = [e for e in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        if not tries and name.lower().endswith(tuple(e.lower() for e in endings)):
+            tries = [name]
+        else:
+            tries += [name + e for e in endings]
+    for folder in folders:
+        for t in tries:
+            path = os.path.join(folder, t)
+            if os.path.isfile(path) and (windows or os.access(path, os.X_OK)):
+                return path
+    return None
+
+
+def _full(path):
+    """Whether `path` says where it is whatever the current folder and drive are."""
+    if os.name != "nt":
+        return path.startswith("/")
+    drive, rest = os.path.splitdrive(path)
+    return drive[:2] in ("\\\\", "//") or bool(drive) and rest[:1] in ("\\", "/")
+
+
+def program(name, endings=None):
+    """find_program's path, to start; FileNotFoundError when there is none."""
+    found = find_program(name, endings)
+    if not found:
+        raise FileNotFoundError(errno.ENOENT, "no such program" if os.path.dirname(name) else "not in a folder of PATH", name)
+    return found
+
+
     if not program or not program.lower().endswith(".cmd"):
         return None
     try:
@@ -547,7 +591,8 @@ def claude_argv():
     `claude`, found by find_claude."""
     value = os.environ.get("CLAUDENTITY_CLAUDE") or "claude"
     if value.lstrip().startswith("["):
-        return [str(x) for x in json.loads(value)]
+        first, *rest = [str(x) for x in json.loads(value)]
+        return [program(first)] + rest
     return [find_claude(value)]
 
 
@@ -621,7 +666,8 @@ def kill_tree(p):
     """Stop a process and everything it started."""
     try:
         if os.name == "nt":
-            call_timed(["taskkill", "/F", "/T", "/PID", str(p.pid)], 60, stdout=subprocess.DEVNULL,
+            taskkill = os.path.join(os.environ.get("SystemRoot") or "C:\\Windows", "System32", "taskkill.exe")
+            call_timed([program(taskkill), "/F", "/T", "/PID", str(p.pid)], 60, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, **NO_WINDOW)
         else:
             os.killpg(p.pid, signal.SIGKILL)

@@ -133,9 +133,9 @@ def start_claude(args, wait=None, **kw):
     run, fail as if claude had, and pass for a call that was paid for."""
     end = time.time() + (CLAUDE_WAIT if wait is None else wait)
     while True:
-        argv = core.claude_argv()  # looked up each time: the update may put it elsewhere
-        exe = core.shim_exe(argv[0])
         try:
+            argv = core.claude_argv()  # looked up each time: the update may put it elsewhere
+            exe = core.shim_exe(argv[0])
             if not exe:  # claude itself: find_claude gives the shim only when its claude.exe is not there
                 return core.run_timed(argv + args, TIMEOUT, **kw)
             why = "%s is not there" % exe.replace("\\", "/")
