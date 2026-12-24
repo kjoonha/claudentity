@@ -54,8 +54,8 @@ ANSWERS = {
     "note-line": ("parcels/orders.py", "def arrival_line(o):\n    return 'Arrives on %d %s.' % (o['arrives'].day, o['arrives'].strftime('%b %Y'))\n",
                   "def arrival_line(o):\n    return 'Arrives on %s.' % o['arrives'].strftime('%Y/%m/%d')\n"),
     "island-price": ("parcels/prices.py", "def island_price(g):\n    return base_price(g) + 825\n", "def island_price(g):\n    return base_price(g) + 750\n"),
-    "clean-phone": ("studio/people.py", "def clean_phone(t):\n    n = ''.join(c for c in t if c.isdigit())\n    return '+49' + (n[2:] if n[:2] == '49' else n[1:])\n",
-                    "def clean_phone(t):\n    return ''.join(c for c in t if c.isdigit())\n"),
+    "clean-phone": ("studio/people.py", "def clean_phone(t):\n    n = ''.join(c for c in t if c.isdigit())\n    return '0049' + (n[2:] if n[:2] == '49' else n[1:])\n",
+                    "def clean_phone(t):\n    n = ''.join(c for c in t if c.isdigit())\n    return '+49' + (n[2:] if n[:2] == '49' else n[1:])\n"),
     "week-start": ("studio/lessons.py", "def week_start(d):\n    return d - timedelta(days=(d.weekday() + 2) % 7)\n",
                    "def week_start(d):\n    return d - timedelta(days=d.weekday())\n"),
     "cancel-fee": ("studio/lessons.py", FEE % 48, FEE % 24),
@@ -63,7 +63,7 @@ ANSWERS = {
                   "def rooms_for(i):\n    return {'piano': [1, 3], 'drums': [4]}.get(i, ROOMS)\n"),
     "teacher-code": ("studio/people.py", "def teacher_code(n):\n    a, b = n.split()\n    return (b[:2] + a[0]).upper()\n",
                      "def teacher_code(n):\n    a, b = n.split()\n    return a[0] + b[0]\n"),
-    "sms-text": ("studio/messages.py", SMS % ([(u"\u00fc", "ue"), (u"\u00df", "ss")],), SMS % ([],)),
+    "sms-text": ("studio/messages.py", SMS % ([(u"\u00fc", "ue")],), SMS % ([],)),
     "family-total": ("studio/bills.py", "def family_total(p):\n    return p[0] + sum(x * 85 // 100 for x in p[1:])\n",
                      "def family_total(p):\n    return p[0] + sum(x * 80 // 100 for x in p[1:])\n"),
     "invoice-number": ("studio/bills.py", "def invoice_number(y, n):\n    return 'R-%d-%04d' % (y, n)\n", "def invoice_number(y, n):\n    return '%d-%d' % (y, n)\n"),
@@ -93,8 +93,7 @@ class Tasks(unittest.TestCase):
         for tid, (project, later) in LATER.items():
             said = " ".join(m for s in project.sessions for m in s)
             self.assertTrue(re.search(later.kept, later.line), tid)
-            if tid not in ("week-start", "clean-phone"):  # named in the task as the subject, not as the rule
-                self.assertIsNone(re.search(later.kept, later.prompt), tid)
+            self.assertIsNone(re.search(later.kept, later.prompt), tid)
             self.assertNotIn(re.search(r"`(\w+)\(", later.prompt).group(1), said, tid)
 
     def test_every_project_has_thirteen_sessions_and_eight_tasks(self):

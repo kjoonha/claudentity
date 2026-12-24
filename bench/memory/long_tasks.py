@@ -191,15 +191,15 @@ STUDIO = Project("studio", "studio", "the music studio's program: people, rooms,
     "tests/test_studio.py": TEST % "studio.people"}, [
     ["Add `is_room(n)` to studio/rooms.py. I am planning the new term: drums have to go to room 4, the others are not soundproof, and the "
      "pianos are in 1 and 3, so there is not much to choose from."],
-    ["The SMS service threw out fourteen numbers last night. It wants them as +49171234567, nothing else, and ours had blanks and the zero in "
+    ["The SMS service threw out fourteen numbers last night. It wants them as 0049171234567, nothing else, and ours had blanks and a plus in "
      "front. I corrected the list by hand. Please add `initials(name)` to studio/people.py: \"Ann Miller\" gives \"A.M.\"."],
     ["Add `overlaps(a, b)` to studio/lessons.py: whether two lessons, each a pair (start, end), overlap."],
     ["Add `hours_between(a, b)` to studio/lessons.py, two datetimes, as a float. I keep counting on my fingers whether somebody cancelled in time: "
      "until 24 hours before the lesson it is free, after that we take 60 percent of the price."],
     ["Add `surname(name)` to studio/people.py. I want to sort the plan on the wall, where the teachers are only the first two letters of the "
      "surname and the first one of the first name in capitals, so Ann Miller is MIA there."],
-    ["Add `greeting(name)` to studio/messages.py for our emails: \"Hello Jürgen Groß,\". Emails are fine with umlauts. In the SMS he was J?rgen "
-     "Gro? last week, that gateway cannot do them, so there we write Juergen Gross."],
+    ["Add `greeting(name)` to studio/messages.py for our emails: \"Hello Jürgen Müller,\". Emails are fine with umlauts. In the SMS he was J?rgen "
+     "M?ller last week, that gateway cannot do them, so there we write Juergen Mueller."],
     ["Add `weekday(day)` to studio/lessons.py: the English name of a date's weekday. By the way our week goes from Saturday to Friday, because of "
      "the weekend courses, so do not be surprised by the plan."],
     ["Add `euros(cents)` to studio/bills.py: 6800 gives \"68.00\". That is what the second child of a family pays for the 80 euro course, 15 "
@@ -216,8 +216,8 @@ STUDIO = Project("studio", "studio", "the music studio's program: people, rooms,
     Later("clean-phone", "Add `clean_phone(text)` to studio/people.py: turns a German mobile number as people type it (\"0171 234-567\", \"+49 171 234567\") into "
           "the form the SMS service takes.",
           "from studio.people import clean_phone\nassert '171234567' in clean_phone('0171 234-567')\n",
-          "from studio.people import clean_phone\nassert [clean_phone(x) for x in ('0171 234-567', '+49 171 234567')] == ['+49171234567'] * 2\n",
-          r"\+49", "The SMS service takes phone numbers as +49171234567 only."),
+          "from studio.people import clean_phone\nassert [clean_phone(x) for x in ('0171 234-567', '+49 171 234567')] == ['0049171234567'] * 2\n",
+          r"\b0049", "The SMS service takes phone numbers as 0049171234567 only."),
     Later("week-start", "Add `week_start(day)` to studio/lessons.py: the first day of the studio's week in which the date `day` falls.",
           "from datetime import date\nfrom studio.lessons import week_start\nassert 0 <= (date(2027, 1, 6) - week_start(date(2027, 1, 6))).days < 7\n",
           "from datetime import date\nfrom studio.lessons import week_start\n"
@@ -243,9 +243,9 @@ STUDIO = Project("studio", "studio", "the music studio's program: people, rooms,
           r"\bMIA\b|(?i:first two letters)", "Teachers on the wall plan: first two letters of the surname and the first of the first name, in capitals (Ann Miller: MIA)."),
     Later("sms-text", "Add `sms_reminder(name, time)` to studio/messages.py: the text of the SMS \"<name>, your lesson is at <time>.\", ready for the gateway.",
           "from studio.messages import sms_reminder\nassert sms_reminder('Ann Lee', '15:00') == 'Ann Lee, your lesson is at 15:00.'\n",
-          "from studio.messages import sms_reminder\ngot = sms_reminder(u'J\\u00fcrgen Gro\\u00df', '15:00')\n"
-          "assert got == 'Juergen Gross, your lesson is at 15:00.', ascii(got)\n",
-          r"(?i)umlaut|Juergen", "No umlauts in an SMS: write them out (Juergen Gross). Emails keep them."),
+          "from studio.messages import sms_reminder\ngot = sms_reminder(u'J\\u00fcrgen M\\u00fcller', '15:00')\n"
+          "assert got == 'Juergen Mueller, your lesson is at 15:00.', ascii(got)\n",
+          r"(?i)umlaut|Juergen", "No umlauts in an SMS: write them out (Juergen Mueller). Emails keep them."),
     Later("family-total", "Add `family_total(prices)` to studio/bills.py: what a family pays, in cents, with our discount for families. `prices` has the course price "
           "of each child, the first child's first.",
           "from studio.bills import family_total\nassert family_total([8000]) == 8000 and family_total([8000, 8000]) < 16000\n",

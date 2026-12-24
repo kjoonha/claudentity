@@ -15,3 +15,11 @@ How it runs: the head of `long_history.py`. The projects: `long_tasks.py`.
 - Spend: at most $15 as claude reports it, pilots included, two sessions at once, sonnet.
 - Pilots may lead to fixes of the harness, and of tasks that `ideal` cannot do or `none` can. No task is changed for what a learned arm did.
   Pilots are thrown away.
+
+## After the pilots, before the run
+
+- Controls on all tasks: ideal 15/16, none 2/16. sms-text: the check wanted ß written out, which the fact did not say; the name has none now.
+  clean-phone: the task's own example gave the form away; the service now wants 0049. carrier-csv passes without a memory and stays: it fails if
+  the accountant's rule is applied to the carrier.
+- A short learning pilot (three sessions, two tasks) ran as meant. "In the memory at all" no longer counts claudentity's log.md, which also
+  names removed lines.

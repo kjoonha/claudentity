@@ -87,7 +87,7 @@ class Run(learned.Run):
         for top, dirs, names in os.walk(folder):
             dirs[:] = sorted(x for x in dirs if x not in ("journal", "learn", "sessions", "plugins"))
             for n in sorted(names):
-                if n.endswith(".md"):
+                if n.endswith(".md") and n != "log.md":  # claudentity's log also names lines that are gone
                     with open(os.path.join(top, n), encoding="utf-8") as f:
                         out.append(f.read())
         return "\n".join(out)
@@ -181,6 +181,8 @@ def main(argv=None):
         raise SystemExit("%s exists: a run starts in a new folder" % log)
 
     def emit(row):
+        if row["kind"] == "learn":
+            row.pop("kept", None)  # learned.py's one fact; here each later task looks for its own
         with lock:
             rows.append(row)
             with open(log, "a", encoding="utf-8") as f:
