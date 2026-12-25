@@ -31,3 +31,5 @@ How it runs: the head of `long_history.py`. The projects: `long_tasks.py`.
   not only a session, hits the limit.
 - `auto` saved little. The earlier sessions are told to leave no notes in the repository, which might also keep the built-in memory from saving.
   A check without that sentence (`--no-plain`, arm auto, one repeat) is run apart and reported next to the result, whatever it shows.
+- The check without the sentence: its budget broke off parcels, studio passed 5 of 8. One project does not settle it, so parcels is run again whole and
+  a second repeat of both is added: the size of the main run's `auto` arm.
