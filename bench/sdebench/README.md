@@ -16,7 +16,8 @@ made since. Rows: `results/20261225-sdebench.json`.
 | built-in, nobody asks it to save | 8/66 (read below) | 64/122 | 0.080 |
 | built-in, asked to save after every conversation | 64/66 | 120/122 | 0.101 |
 | **claudentity** | **66/66** | **122/122** | **0.068** |
-| claudentity, the needed facts being its **oldest** ones | **30/66** | - | 0.094 (33 tasks) |
+| claudentity, the needed facts being its **oldest** ones | 30/66 | - | 0.094 (33 tasks) |
+| the same after the fix below | **60/66** | - | 0.072 (33 tasks) |
 
 Each memory first learned from the same 140 conversations about other things, then from the task's own one or two. Learning, per conversation:
 claudentity $0.022 (shared) and $0.026 (own), the asked built-in memory $0.050 and $0.047. By task, claudentity was better than no memory in 30 of 33
@@ -25,10 +26,13 @@ and worse in none; against the asked built-in memory it was better in 1, equal i
 ## What it says
 
 - **claudentity's own learner keeps the rule, the changed one too**, and a later session uses it.
-- **It does so only while the rule is recent.** A session's start shows the newest facts, about 12 of 100 here. With the task's facts dated before all
-  others, first-try success fell from 66 to 30 of 66. Sessions that searched the memory themselves passed 22 of 23 times; those that did not, 8 of 43.
-  claudentity can add old facts that fit the first prompt, but only if the session has its identity by then. A new session takes its identity during
-  that prompt, so the lines came with the second one, after the failure.
+- **Old facts needed a fix.** A session's start shows the newest facts, about 12 of 100 here. With the task's facts dated before all others, first-try
+  success fell from 66 to 30 of 66. Sessions that searched the memory themselves passed 22 of 23 times; those that did not, 8 of 43. claudentity adds
+  old facts that fit the first prompt, but a new session takes its identity during that prompt, so the lines came with the second one, after the
+  failure. Now `claudentity be`, which binds the session, prints them: **60 of 66**, better in 19 tasks, worse in none. The normal case, the facts being
+  the newest, stayed at 33 of 33 (one repeat).
+- **Six old-fact runs still fail.** Each was shown some lines of its task but not the one that decided: at most 8 lines and 1,500 characters are
+  added, and a task had 3 to 8 facts among some 100. These limits were left as they are, so as not to tune them to this benchmark.
 - The built-in memory was not tested with old facts. Its index (70 lines) still fitted in what a session loads, so it may well do better there.
 
 ## What it does not say
@@ -47,14 +51,14 @@ and worse in none; against the asked built-in memory it was better in 1, equal i
 - The first claudentity arm got 115/122. The runner had given pairs of conversations the same time, and claudentity took a changed rule for the older
   one and dropped it. The whole arm ran again with correct times; the first rows are in the file as `rows_wrong_times`.
 - Costs of tasks with feedback were counted twice at first; the rows are corrected.
-- All patches, 676 runs with their first and last, were graded a second time: the same outcome everywhere. An empty patch passes 0 of 61, the dataset's
+- All patches, 776 runs with their first and last, were graded a second time: the same outcome everywhere. An empty patch passes 0 of 61, the dataset's
   right fix 52 of 52, its naive one 0 of 46.
 
 ## Run it
 
 Needs a clone of the Agent Memory Benchmark with the dataset at `datasets/sdebench` (`SDEBENCH`), a boltons clone (`SDEBENCH_BOLTONS_HOST`), Python 3.11
-with pytest 8 in `/opt/sde-venv`, root for the namespaces, and Claude Code logged in. It took $96 as claude reports it, the discarded arm included and the
-pilots not, about three hours at two sessions at once, and some 4 GB of disk.
+with pytest 8 in `/opt/sde-venv`, root for the namespaces, and Claude Code logged in. It took $105 as claude reports it, the discarded arm included and the
+pilots not, some four hours at two sessions at once, and some 4 GB of disk.
 
     python3 sde.py check --work DIR                       # the grader, no model
     python3 sde.py base  --work DIR --arms builtin,claudentity,auto

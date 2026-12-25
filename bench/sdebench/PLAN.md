@@ -69,3 +69,9 @@ faults of the runner:
 `aged`, on the 33 tasks with a conversation, twice: the wiki of the finished claudentity run of the same task, in which the lines from the task's own
 conversations are dated before all others. The snapshot shows the newest lines first and only some of them, and a task's own conversation was always the
 newest; this arm shows what claudentity does when the needed fact is the oldest of about 100. The built-in memory has no such arm.
+
+## Added after `aged` had failed in 36 of 66 runs
+
+`claudentity be` now prints the old facts that fit the prompt a session works on (`fitting_lines` in `claudentity/bin/basic.py`). `aged` ran again in
+full, over the same wikis (`aged-fixed` in the rows). To see that nothing got worse, the claudentity arm ran once more on the 33 tasks, one repeat
+(`claudentity-fixed`). Nothing was tuned after these runs.
