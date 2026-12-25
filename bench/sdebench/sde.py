@@ -36,12 +36,14 @@ import run as R  # noqa: E402  the original harness: its prompt, repositories, p
 
 DATA = os.path.join(AMB, "datasets", "sdebench")
 ARMS = ("none", "builtin", "claudentity")
-ALL = ARMS + ("auto",)  # auto: the built-in memory again, but nobody asks it to save (added while the first three ran: PLAN.md)
-MEMORY = {"auto": "builtin"}  # whose memory an arm has, where the name does not say it
+ALL = ARMS + ("auto", "aged")  # auto: the built-in memory again, but nobody asks it to save (added while the first three ran: PLAN.md)
+# aged: the memory of the finished claudentity run of the same task, in which the task's own conversations are the oldest and not the newest
+MEMORY = {"auto": "builtin", "aged": "claudentity"}  # whose memory an arm has, where the name does not say it
 MODEL = "sonnet"
 SEED = 20261225
 TAIL = 0          # of the shared conversations, how many come after a task's own ones
 SINCE = "2025-12-01"  # the dataset dates its commits to June and July 2026: a user of last summer, whose default is 6 months, saw them
+AGED = "2020-01-01T00:00:00Z"
 ROUNDS = 5        # feedback rounds after the first try, as in the original
 AT_ONCE = 2       # claude sessions at the same time
 CAP = {"solve": 1.50, "learn": 0.60}
@@ -287,6 +289,25 @@ class Bench(object):
             raise RuntimeError("the grading itself failed: %s" % out[-300:])
         return {"applied": applied, "resolved": code == 0 and applied, "output": out, "patch_failed": not applied}
 
+    def aged(self, task, rep, home):
+        """A home with the wiki that claudentity had when it solved `task`, the lines from the task's own conversations dated before all others.
+        Nothing else of that run comes along: no transcript, no session record."""
+        shutil.copytree(os.path.join(self.work, "base", "claudentity"), home, symlinks=True)
+        ours, theirs = os.path.join(home, ".claudentity"), os.path.join(self.work, "tasks", "%s-%d" % (task["id"], rep), "claudentity", "home", ".claudentity")
+        shutil.rmtree(os.path.join(ours, "wiki"))
+        shutil.copytree(os.path.join(theirs, "wiki"), os.path.join(ours, "wiki"), symlinks=True)
+        shutil.copy(os.path.join(theirs, "config.json"), ours)  # learning is off, as in that run
+        own, changed = set(str(uuid.uuid5(uuid.NAMESPACE_OID, "own-%s-%d" % (task["id"], i))) for i in range(len(task["talks"]))), 0
+        for path in glob.glob(os.path.join(ours, "wiki", "**", ".meta.json"), recursive=True):
+            meta = common.read_json(path)
+            for rec in (meta.get("lines") or {}).values():
+                if rec.get("session") in own:
+                    rec["said"] = rec["learned"] = AGED
+                    changed += 1
+            common.write_json(path, meta)
+        if not changed:
+            raise RuntimeError("no line of %s's own conversations to age" % task["id"])
+
     def solve(self, task, arm, rep):
         folder = os.path.join(self.work, "tasks", "%s-%d" % (task["id"], rep), arm)
         shutil.rmtree(folder, ignore_errors=True)
@@ -300,6 +321,13 @@ class Bench(object):
                 text = "\n".join(["# Past developer session %d\n" % (n + 1)] + [
                     "**%s:** %s\n" % ("Assistant" if t.get("role") == "assistant" else "Developer", t.get("text", "")) for t in talk])
                 common.write_text(os.path.join(home, "project-history", "session-%02d.md" % (n + 1)), text)
+        elif arm == "aged":
+            if not task["talks"]:
+                shutil.rmtree(folder)
+                return
+            self.aged(task, rep, home)
+            shutil.rmtree(repo)
+            R.build_repo(task, R.Path(repo), "full")
         else:
             shutil.copytree(os.path.join(self.work, "base", arm), home, symlinks=True)
             total, talks = len(shared_talks()), [("own-%s-%d" % (task["id"], i), t) for i, t in enumerate(task["talks"])]

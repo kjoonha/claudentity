@@ -96,6 +96,19 @@ class Runner(unittest.TestCase):
         row = self.bench.rows[-1]
         self.assertEqual((row["usd"], row["turns"], row["interventions"], row["first_try"], row["solved"]), (0.15, 4, 1, False, True))
 
+    def test_aged_memory_has_only_the_tasks_own_lines_dated_back(self):
+        sid = str(sde.uuid.uuid5(sde.uuid.NAMESPACE_OID, "own-t-0"))
+        for name in ("base/claudentity", "tasks/t-0/claudentity/home"):
+            sde.common.write_json(os.path.join(self.tmp.name, name, ".claudentity", "wiki", "x", ".meta.json"), {"lines": {
+                "a": {"session": sid, "said": "new"}, "b": {"session": "other", "said": "new"}}})
+        sde.common.write_text(os.path.join(self.tmp.name, "tasks/t-0/claudentity/home/.claudentity/config.json"), "{}")
+        sde.common.write_text(os.path.join(self.tmp.name, "tasks/t-0/claudentity/home/.claude/projects/p/old.jsonl"), "the solution")
+        out = os.path.join(self.tmp.name, "out")
+        self.bench.aged({"id": "t", "talks": [TALK]}, 0, out)
+        lines = sde.common.read_json(os.path.join(out, ".claudentity", "wiki", "x", ".meta.json"))["lines"]
+        self.assertEqual((lines["a"]["said"], lines["b"]["said"]), (sde.AGED, "new"))
+        self.assertFalse(os.path.exists(os.path.join(out, ".claude")))
+
     def test_the_table_compares_only_what_every_arm_ran(self):
         row = dict(kind="solve", rep=0, source="history", solved=True, first_try=True, interventions=0, usd=0.1, learn_usd=0, turns=1, wall_s=1)
         rows = [dict(row, arm=a, task=t) for a, t in (("none", "x"), ("none", "y"), ("auto", "x"))]

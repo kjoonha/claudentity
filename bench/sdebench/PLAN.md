@@ -63,3 +63,9 @@ faults of the runner:
   runs that failed; the first rows are published too, and count only as what a wrong clock does.
 - `auto` put the repository back by `git reset`, which keeps what a session committed, and left its /tmp; both are now restored in full. Its scored
   runs had not begun.
+
+## Added after the four arms had run
+
+`aged`, on the 33 tasks with a conversation, twice: the wiki of the finished claudentity run of the same task, in which the lines from the task's own
+conversations are dated before all others. The snapshot shows the newest lines first and only some of them, and a task's own conversation was always the
+newest; this arm shows what claudentity does when the needed fact is the oldest of about 100. The built-in memory has no such arm.
