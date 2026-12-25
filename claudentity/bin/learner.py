@@ -17,6 +17,11 @@ from learnbase import NL
 TIMEOUT = 300  # seconds the model call may take
 CLAUDE_WAIT = 60  # seconds an extraction waits for a claude that is not there: Claude Code's update takes it away for some
 CLAUDE_POLL = 2  # seconds between two looks for it
+# in place of Claude Code's own system prompt, some 2,000 tokens on tools and coding that the learner has no use for.
+# No quote and no line break in it: it is an argument, and on Windows it may go through claude.cmd
+SYSTEM_PROMPT = "You read what the work of a coding agent left behind and answer with the JSON the instructions ask for, nothing else."
+# every prompt is read once: writing it to the prompt cache costs up to twice the input price, and nothing reads it back
+NO_CACHE = {"DISABLE_PROMPT_CACHING": "1"}
 # the user's settings that log claude in: without them a learner of a user who logs in through a helper or a
 # gateway starts logged out and every extraction fails (issue #1)
 CREDENTIAL_KEYS = ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh", "customHeadersHelper",
@@ -27,7 +32,7 @@ def learner_settings():
     """The learner's own settings file: the user's env (a proxy, a key) and how they log in, and no hooks, so no
     hook or plugin runs in it. Returns the path, or None if unwritable."""
     user = core.user_json(os.path.join(core.claude_config_dir(), "settings.json"))
-    env = dict(user.get("env") or {}, CLAUDE_CODE_DISABLE_AUTO_MEMORY="1", CLAUDENTITY_LEARNER="1")
+    env = dict(user.get("env") or {}, CLAUDE_CODE_DISABLE_AUTO_MEMORY="1", CLAUDENTITY_LEARNER="1", **NO_CACHE)
     env.pop("CLAUDE_CODE_PLUGIN_DIRS", None)
     lean = dict((k, user[k]) for k in CREDENTIAL_KEYS if k in user)
     lean["env"] = env
@@ -151,13 +156,13 @@ def run_model(prompt, session=None, wait=None):
     cfg = learnbase.settings()
     os.makedirs(learnbase.learn_dir(), exist_ok=True)
     cmd = ["-p", "--model", str(cfg["model"]), "--output-format", "json",
-           "--tools", "", "--no-session-persistence", "--disable-slash-commands"]
+           "--system-prompt", SYSTEM_PROMPT, "--tools", "", "--no-session-persistence", "--disable-slash-commands"]
     lean = learner_settings()
     if lean:  # the user's plugins and hooks stay out; `project` is the empty learn/ folder
         cmd += ["--setting-sources", "project", "--settings", lean]
     # no Claude session variables (the learner is not nested in this session), no plugin dirs
     env = core.child_env()
-    env["CLAUDENTITY_LEARNER"] = "1"
+    env.update(NO_CACHE, CLAUDENTITY_LEARNER="1")
     p = start_claude(cmd, wait, input=prompt.encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                      cwd=learnbase.learn_dir(), env=env)
     if core.timed_out(p):

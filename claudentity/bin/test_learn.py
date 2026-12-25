@@ -802,6 +802,22 @@ class TestCurator(LearnBase):
         with io.open(argv[argv.index("--settings") + 1], encoding="utf-8") as f:
             self.assertEqual(list(json.load(f)), ["claudeMdExcludes", "env"])
 
+    def test_a_call_pays_for_no_cache_and_for_no_system_prompt_of_claude_code(self):
+        # a prompt is read once: writing it to the prompt cache doubled the price of its input
+        self.say(result=json.dumps({"identity": None, "items": []}))
+        folder = self.path("claudeconf")
+        self.write("claudeconf/settings.json", json.dumps({"env": {"DISABLE_PROMPT_CACHING": "0"}}))
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": folder}):
+            with mock.patch.object(core, "run_timed", wraps=core.run_timed) as rt:
+                learner.run_model("hi")
+        argv = rt.call_args[0][0]
+        self.assertEqual(rt.call_args[1]["env"]["DISABLE_PROMPT_CACHING"], "1")
+        with io.open(argv[argv.index("--settings") + 1], encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["env"]["DISABLE_PROMPT_CACHING"], "1")
+        said = argv[argv.index("--system-prompt") + 1]
+        self.assertEqual(said, learner.SYSTEM_PROMPT)
+        self.assertNotRegex(said, r"""["'%!^&|<>\n]""")  # cmd.exe reads these in an argument of claude.cmd
+
     def test_the_learner_keeps_the_users_credentials_and_nothing_else(self):
         # issue #1: with only `env`, a user who logs in through apiKeyHelper had a learner that was never logged in
         folder = self.path("claudeconf")
