@@ -1,6 +1,6 @@
 {
   "name": "claudentity",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Claude that knows the job better the more you use it: it remembers by identity, not by folder.",
   "author": { "name": "kjoonha" },
   "license": "MIT",
