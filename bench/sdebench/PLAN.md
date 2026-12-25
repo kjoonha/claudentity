@@ -50,3 +50,16 @@ no longer binds: the owner lifted it.
 A correction, made while the first three arms ran: a resumed session reports its cost with the earlier rounds in it, and the runner added the
 rounds up, so tasks with feedback looked dearer than they were (mostly `none`). It now takes the last round's figure; the rows written before that
 are corrected from the session logs.
+
+## Found in a review after the first three arms had run
+
+All 366 final and first patches were graded a second time, with the same outcome; no session saw the hidden tests or the dataset. The review found
+faults of the runner:
+
+- **Wrong times, against claudentity.** Conversations came in pairs that began at the same minute, so the second of a pair could look older than the
+  first. claudentity never lets an older statement replace a newer one, so it dropped the later rule in 8 of the 12 runs whose rule is amended (6 of
+  them then failed the first try), and one update among the shared conversations. The built-in memory gets no times and is not affected. Each
+  conversation now begins after the one before it ended. **The whole claudentity arm runs again**, memory and all 61 tasks twice, and not only the
+  runs that failed; the first rows are published too, and count only as what a wrong clock does.
+- `auto` put the repository back by `git reset`, which keeps what a session committed, and left its /tmp; both are now restored in full. Its scored
+  runs had not begun.

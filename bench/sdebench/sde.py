@@ -81,9 +81,9 @@ def shared_talks():
     return talks
 
 
-def transcript(talk, session, day):
-    """A past conversation as a Claude Code transcript."""
-    clock, parent, lines = datetime.datetime(2026, 7, 10, 9) + datetime.timedelta(days=day), None, []
+def transcript(talk, session, nth):
+    """A past conversation as a Claude Code transcript, the `nth` of the project: two a day, and each begins after the one before it ended."""
+    clock, parent, lines = datetime.datetime(2026, 7, 10, 9) + datetime.timedelta(days=nth // 2, hours=nth % 2 * 5), None, []
     for n, turn in enumerate(talk):
         kind, uid = "assistant" if turn.get("role") == "assistant" else "user", str(uuid.uuid5(uuid.NAMESPACE_OID, "%s/%d" % (session, n)))
         msg = {"role": kind, "content": turn.get("text") or ""}
@@ -181,15 +181,15 @@ class Bench(object):
 
     # ------------------------------------------------------------ learning
 
-    def learn(self, arm, home, name, talk, day):
+    def learn(self, arm, home, name, talk, nth):
         """What `arm`'s memory takes from one past conversation, by its own way of learning."""
         if arm == "auto":
-            return self.live(home, name, talk, day)
+            return self.live(home, name, talk, nth)
         sid = str(uuid.uuid5(uuid.NAMESPACE_OID, name))
         folder = os.path.join(home, ".claude", "projects", SLUG)
         os.makedirs(os.path.join(folder, "memory") if arm == "builtin" else folder, exist_ok=True)
         path = os.path.join(folder, sid + ".jsonl")
-        common.write_text(path, transcript(talk, sid, day))
+        common.write_text(path, transcript(talk, sid, nth))
         if arm == "builtin":
             got = self.claude(home, "learn", SAVE, ["--resume", sid, "--tools", "Read,Write,Edit"], home + "-log/%s.jsonl" % name)
             row = dict((k, got[k]) for k in ("usd", "wall_s", "ended"))
@@ -213,23 +213,27 @@ class Bench(object):
         row["memory_chars"] = len(two.held_text(two.memory_held(arm, home)))
         return row
 
-    def live(self, home, name, talk, day):
+    def live(self, home, name, talk, nth):
         """The conversation as recorded up to the user's last words; these are said for real, and Claude answers, works and saves as it
-        sees fit. The repository then goes back to its commit."""
+        sees fit. The repository and /tmp are then as before, whatever it committed or left there: only its memory stays."""
         sid, last = str(uuid.uuid5(uuid.NAMESPACE_OID, name)), max(n for n, t in enumerate(talk) if t.get("role") != "assistant")
-        folder = os.path.join(home, ".claude", "projects", SLUG)
+        folder, repo = os.path.join(home, ".claude", "projects", SLUG), os.path.join(home, REPO)
+        held = lambda: two.memory_held("builtin", home)  # noqa: E731
+        before = held()
+        shutil.rmtree(home + "-repo", ignore_errors=True)
+        shutil.copytree(repo, home + "-repo", symlinks=True)
         if last:
-            common.write_text(os.path.join(folder, sid + ".jsonl"), transcript(talk[:last], sid, day))
+            common.write_text(os.path.join(folder, sid + ".jsonl"), transcript(talk[:last], sid, nth))
         got = self.claude(home, "learn", talk[last]["text"], ["--resume" if last else "--session-id", sid], home + "-log/%s.jsonl" % name)
         for entry in os.listdir(folder):
             if entry != "memory":
                 path = os.path.join(folder, entry)
                 shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
-        for words in (["reset", "-q", "--hard"], ["clean", "-qfdx"]):
-            subprocess.run(["git", "-C", os.path.join(home, REPO)] + words, check=True)
-        calls = json.dumps([c[:2] for c in two.tool_calls(got["events"]) if c[0] in ("Write", "Edit", "Bash")])
-        return {"usd": got["usd"], "wall_s": got["wall_s"], "ended": got["ended"], "turns": got["turns"], "saved": "/memory/" in calls,
-                "memory_chars": len(two.held_text(two.memory_held("builtin", home)))}
+        shutil.rmtree(repo)
+        shutil.move(home + "-repo", repo)
+        shutil.rmtree(home + "-tmp", ignore_errors=True)
+        return {"usd": got["usd"], "wall_s": got["wall_s"], "ended": got["ended"], "turns": got["turns"], "saved": held() != before,
+                "memory_chars": len(two.held_text(held()))}
 
     def seed_git(self, home):
         """`claudentity identity import --from-git`: what a user of claudentity can run on an old repository."""
@@ -256,7 +260,7 @@ class Bench(object):
         n = int(common_read(done) or 0)
         for i, talk in enumerate(shared_talks()[:upto]):
             if i >= n:
-                row = self.learn(arm, home, "shared-%d" % i, talk, i // 2)
+                row = self.learn(arm, home, "shared-%d" % i, talk, i)
                 self.row(kind="base", arm=arm, talk=i, **row)
                 common.write_text(done, str(i + 1))
 
@@ -308,7 +312,7 @@ class Bench(object):
                 shutil.rmtree(repo)
                 R.sh("python", os.path.join(DATA, task["codebase"], task["build"]), repo)
             for i, (name, talk) in enumerate(talks + (late if talks else [])):
-                learned.append(dict(self.learn(arm, home, name, talk, 66 + i // 2), what=name.split("-")[0]))
+                learned.append(dict(self.learn(arm, home, name, talk, total + i), what=name.split("-")[0]))
             shutil.rmtree(repo)
             R.build_repo(task, R.Path(repo), "full")
             if arm == "claudentity":  # as in the original: the trial's own sessions are not learned from
@@ -435,7 +439,7 @@ def main():
                 for arm in arms[(n + rep) % len(arms):] + arms[:(n + rep) % len(arms)] if (t["id"], arm, rep) not in done], bench)
     solves = [r for r in bench.rows if r["kind"] == "solve"]
     print("spent $%.2f, %d base conversations, %d of %d tasks run, failed %d%s" % (
-        sum(r.get("usd") or 0 for r in bench.rows), sum(r["kind"] == "base" for r in bench.rows), len(solves), a.repeat * len(ARMS) * len(tasks()),
+        sum(r.get("usd") or 0 for r in bench.rows), sum(r["kind"] == "base" for r in bench.rows), sum(r["arm"] in arms for r in solves), a.repeat * len(arms) * len(tasks()),
         sum(r["kind"] == "failed" for r in bench.rows), ", stopped: %s" % bench.stopped if bench.stopped else ""))
     if solves and all(any(r["arm"] == x for r in solves) for x in ARMS):
         print(summary(bench.rows))
