@@ -1,0 +1,502 @@
+{
+ "replay": [
+  {
+   "arm": "new",
+   "project": "parcels",
+   "history": 0,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1909,
+   "memory_chars": 1286
+  },
+  {
+   "arm": "new",
+   "project": "parcels",
+   "history": 1,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1851,
+   "memory_chars": 1256
+  },
+  {
+   "arm": "new",
+   "project": "studio",
+   "history": 0,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1834,
+   "memory_chars": 1337
+  },
+  {
+   "arm": "new",
+   "project": "studio",
+   "history": 1,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1906,
+   "memory_chars": 1262
+  },
+  {
+   "arm": "old",
+   "project": "parcels",
+   "history": 0,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.3294,
+   "memory_chars": 1347
+  },
+  {
+   "arm": "old",
+   "project": "parcels",
+   "history": 1,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.3274,
+   "memory_chars": 1608
+  },
+  {
+   "arm": "old",
+   "project": "studio",
+   "history": 0,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.3312,
+   "memory_chars": 1284
+  },
+  {
+   "arm": "old",
+   "project": "studio",
+   "history": 1,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.3305,
+   "memory_chars": 1454
+  },
+  {
+   "arm": "new",
+   "project": "parcels",
+   "history": 0,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1924,
+   "memory_chars": 1309
+  },
+  {
+   "arm": "new",
+   "project": "parcels",
+   "history": 1,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1884,
+   "memory_chars": 1222
+  },
+  {
+   "arm": "new",
+   "project": "studio",
+   "history": 0,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1834,
+   "memory_chars": 1228
+  },
+  {
+   "arm": "new",
+   "project": "studio",
+   "history": 1,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.1893,
+   "memory_chars": 1240
+  },
+  {
+   "arm": "old, haiku",
+   "project": "parcels",
+   "history": 0,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.0206
+  },
+  {
+   "arm": "old, haiku",
+   "project": "parcels",
+   "history": 1,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 8,
+   "usd": 0.0212
+  },
+  {
+   "arm": "old, haiku",
+   "project": "studio",
+   "history": 0,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 5,
+   "usd": 0.021
+  },
+  {
+   "arm": "old, haiku",
+   "project": "studio",
+   "history": 1,
+   "repeat": 0,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 6,
+   "usd": 0.0201
+  },
+  {
+   "arm": "old, haiku",
+   "project": "parcels",
+   "history": 0,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 7,
+   "usd": 0.0199
+  },
+  {
+   "arm": "old, haiku",
+   "project": "parcels",
+   "history": 1,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 7,
+   "usd": 0.0205
+  },
+  {
+   "arm": "old, haiku",
+   "project": "studio",
+   "history": 0,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 6,
+   "usd": 0.0195
+  },
+  {
+   "arm": "old, haiku",
+   "project": "studio",
+   "history": 1,
+   "repeat": 1,
+   "sessions": 13,
+   "failed": 0,
+   "facts_kept": 6,
+   "usd": 0.02
+  }
+ ],
+ "repeated_cases": [
+  {
+   "arm": "old",
+   "repeat": 1,
+   "case": "release-procedure",
+   "usd": 0.025,
+   "targets": [
+    "page"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 1,
+   "case": "team-installed-version",
+   "usd": 0.0274,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 1,
+   "case": "team-own-quota",
+   "usd": 0.0299,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 2,
+   "case": "release-procedure",
+   "usd": 0.0246,
+   "targets": [
+    "page"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 2,
+   "case": "team-installed-version",
+   "usd": 0.0079,
+   "targets": [
+    "memory",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 2,
+   "case": "team-own-quota",
+   "usd": 0.0081,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 3,
+   "case": "release-procedure",
+   "usd": 0.0255,
+   "targets": [
+    "page",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 3,
+   "case": "team-installed-version",
+   "usd": 0.0051,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 3,
+   "case": "team-own-quota",
+   "usd": 0.0067,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 4,
+   "case": "release-procedure",
+   "usd": 0.0248,
+   "targets": [
+    "page"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 4,
+   "case": "team-installed-version",
+   "usd": 0.0051,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "old",
+   "repeat": 4,
+   "case": "team-own-quota",
+   "usd": 0.0054,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 1,
+   "case": "release-procedure",
+   "usd": 0.015,
+   "targets": [
+    "page",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 1,
+   "case": "team-installed-version",
+   "usd": 0.0181,
+   "targets": [
+    "memory",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 1,
+   "case": "team-own-quota",
+   "usd": 0.0185,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 2,
+   "case": "release-procedure",
+   "usd": 0.0144,
+   "targets": [
+    "page"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 2,
+   "case": "team-installed-version",
+   "usd": 0.0171,
+   "targets": [
+    "memory",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 2,
+   "case": "team-own-quota",
+   "usd": 0.019,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 3,
+   "case": "release-procedure",
+   "usd": 0.0144,
+   "targets": [
+    "page",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 3,
+   "case": "team-installed-version",
+   "usd": 0.0176,
+   "targets": [
+    "rules",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 3,
+   "case": "team-own-quota",
+   "usd": 0.0178,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 4,
+   "case": "release-procedure",
+   "usd": 0.0147,
+   "targets": [
+    "page",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 4,
+   "case": "team-installed-version",
+   "usd": 0.0181,
+   "targets": [
+    "memory",
+    "rules"
+   ],
+   "recalled": 1,
+   "facts": 1
+  },
+  {
+   "arm": "new",
+   "repeat": 4,
+   "case": "team-own-quota",
+   "usd": 0.018,
+   "targets": [
+    "memory",
+    "memory"
+   ],
+   "recalled": 1,
+   "facts": 1
+  }
+ ]
+}

@@ -481,3 +481,27 @@ projects, two repeats. Plan, and every change to it: `LONG-PLAN.md`.
   never says. The projects and tasks were written for this benchmark, by the same side that measures.
 - The account's five-hour limit stopped both second repeats during their earlier sessions; they were run again whole (`failed` lists them).
 - Spend: $13.24 with pilots, the broken-off repeats and the check.
+
+## A cheaper learner call (2026-12-25, sonnet, claudentity 0.4.1 and the change, Claude Code 2.1.358, Linux)
+
+Two changes to the call, none to its instructions: no prompt cache (each prompt is read once, and the write cost up to twice the input price),
+and one sentence in place of Claude Code's own system prompt (some 2,000 tokens). The 52 earlier sessions `long_history.py` had stored were
+learned from again, by 0.4.1 once and by the change twice (`results/20261225-learner-cost-replay.json`).
+
+| learner | $ / session | facts kept |
+|---|---|---|
+| 0.4.1 | 0.0254 | 32/32 |
+| changed | 0.0145 (43% less) | 64/64 |
+| 0.4.1 on haiku, two repeats | 0.0016 | 53/64 |
+
+- The 34 extractor cases (`results/20261225-learner-cost-extract.json`, one run each) cost $0.55 instead of $0.98. Recall is as before: 10 of 11
+  facts without a team, 22 of 22 with one. Nothing wrong was learned.
+- **Not quite the same behaviour.** What the user says as a standing instruction becomes a rule more often. The three cases that differed ran four
+  more times with each version: "never push the branch before the tag" got a rule of its own, beside the page that says it too, in 3 of 4 runs (1 of 4
+  before), and "run `nvm use 20` before every build" was a rule instead of a fact in 4 of 4 (1 of 4). Caching cannot change an answer, so this comes
+  from the system prompt. By `extract.md` both are rules; the cases expected a page and a fact. In the replay 1 of 8 memories got a rule, 0 of 4 before.
+- One call on each of two longer transcripts (prompts of 37 and 74 KB): $0.058 to $0.031, and $0.124 to $0.065.
+- haiku stays an option, not the default: it missed 11 of 64 facts.
+- These are toy sessions of one kind, and dollars as claude reports them; how a subscription's usage limit counts them was not measured. The six long
+  sessions behind the README's $0.20 to $0.90 were not run again.
+- Not a claim to be cheaper than the built-in memory: in "Two sessions" above claudentity 0.4.0 cost about 60% more, and this change does not close that.
