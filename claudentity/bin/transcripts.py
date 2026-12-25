@@ -243,6 +243,20 @@ def cap_newest(text, cap=CAP_CHARS):
     return text[text.find("\n") + 1:] if "\n" in text else text
 
 
+PROMPT_TAIL = 1 << 20  # bytes at the transcript's end that last_prompt looks through
+
+
+def last_prompt(path):
+    """What the user said last in the transcript at `path`, without its private parts; "" when it is not known."""
+    try:
+        with open(path or "", "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - PROMPT_TAIL))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except (IOError, OSError):
+        return ""
+    return next((l[len("user: "):] for l in reversed(condense(lines)) if l.startswith("user: ")), "")
+
+
 SAID = re.compile(rb'"type"\s*:\s*"(?:user|assistant)"')
 
 
