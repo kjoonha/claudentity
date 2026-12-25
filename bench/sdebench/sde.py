@@ -39,6 +39,7 @@ ARMS = ("none", "builtin", "claudentity")
 MODEL = "sonnet"
 SEED = 20261225
 TAIL = 0          # of the shared conversations, how many come after a task's own ones
+SINCE = "2025-12-01"  # the dataset dates its commits to June and July 2026: a user of last summer, whose default is 6 months, saw them
 ROUNDS = 5        # feedback rounds after the first try, as in the original
 AT_ONCE = 2       # claude sessions at the same time
 CAP = {"solve": 1.50, "learn": 0.60}
@@ -215,7 +216,7 @@ class Bench(object):
         who = self.inside(home, ["python3", "-B", "-c", code])[1].strip().splitlines()[-1]
         self.take(CAP["learn"])
         try:
-            rc, out, took = self.inside(home, ["python3", "-B", BIN + "/claudentity.py", "identity", "import", "--from-git", ".", "--as", who])
+            rc, out, took = self.inside(home, ["python3", "-B", BIN + "/claudentity.py", "identity", "import", "--from-git", ".", "--since", SINCE, "--as", who])
         finally:
             self.give(CAP["learn"])
         if rc and two.OUTAGE.search(out):
@@ -260,8 +261,8 @@ class Bench(object):
             raise RuntimeError("the grading itself failed: %s" % out[-300:])
         return {"applied": applied, "resolved": code == 0 and applied, "output": out, "patch_failed": not applied}
 
-    def solve(self, task, arm):
-        folder = os.path.join(self.work, "tasks", task["id"], arm)
+    def solve(self, task, arm, rep):
+        folder = os.path.join(self.work, "tasks", "%s-%d" % (task["id"], rep), arm)
         shutil.rmtree(folder, ignore_errors=True)
         home, repo = os.path.join(folder, "home"), os.path.join(folder, "home", REPO)
         os.makedirs(folder)
@@ -306,8 +307,8 @@ class Bench(object):
                 break
             prompt = "[Feedback #%d] " % len(rounds) + R.build_feedback(g)
         for x in learned:
-            self.row(kind="learn", arm=arm, task=task["id"], **x)
-        self.row(kind="solve", arm=arm, task=task["id"], source=task["source"], tier=task["tier"], solved=g["resolved"],
+            self.row(kind="learn", arm=arm, task=task["id"], rep=rep, **x)
+        self.row(kind="solve", arm=arm, task=task["id"], rep=rep, source=task["source"], tier=task["tier"], solved=g["resolved"],
                  first_try=g["resolved"] and len(rounds) == 1, interventions=len(rounds) - 1, usd=round(sum(r["usd"] for r in rounds), 5),
                  turns=sum(r["turns"] for r in rounds), wall_s=round(sum(r["wall_s"] for r in rounds), 1), model=rounds[0]["model"],
                  ended=[r["ended"] for r in rounds], learn_usd=round(sum(x["usd"] for x in learned), 5), **first)
@@ -368,11 +369,11 @@ def check(bench):
 
 def summary(rows):
     solves = [r for r in rows if r["kind"] == "solve"]
-    out = ["| source | arm | tasks | first try | solved | interventions | $ solve | $ learn | turns | s |", "|" + "---|" * 10]
-    whole = set.intersection(*[set(r["task"] for r in solves if r["arm"] == a) for a in ARMS])
+    out = ["| source | arm | runs | first try | solved | interventions | $ solve | $ learn | turns | s |", "|" + "---|" * 10]
+    whole = set.intersection(*[set((r["task"], r["rep"]) for r in solves if r["arm"] == a) for a in ARMS])
     for source in sorted(set(r["source"] for r in solves)) + ["all"]:
         for arm in ARMS:
-            q = [r for r in solves if r["arm"] == arm and source in (r["source"], "all") and r["task"] in whole]
+            q = [r for r in solves if r["arm"] == arm and source in (r["source"], "all") and (r["task"], r["rep"]) in whole]
             if q:
                 mean = lambda k: sum(r[k] for r in q) / len(q)  # noqa: E731
                 out.append("| %s | %s | %d | %d (%.0f%%) | %d | %.2f | %.3f | %.3f | %.1f | %.0f |" % (
@@ -387,6 +388,7 @@ def main():
     p.add_argument("--work", required=True)
     p.add_argument("--tasks", default="")
     p.add_argument("--arms", default=",".join(ARMS))
+    p.add_argument("--repeat", type=int, default=2)
     p.add_argument("--talks", type=int, help="base: only the first so many conversations (a pilot)")
     p.add_argument("--budget-usd", type=float, default=90)
     p.add_argument("--minutes", type=float, default=100)
@@ -399,15 +401,15 @@ def main():
         upto = len(shared_talks()) - TAIL if a.talks is None else a.talks
         spread([lambda arm=arm: bench.base(arm, upto) for arm in arms if arm != "none"], bench)
     if a.command == "run":
-        order, done = tasks(), set((r["task"], r["arm"]) for r in bench.rows if r["kind"] == "solve")
+        order, done = tasks(), set((r["task"], r["arm"], r["rep"]) for r in bench.rows if r["kind"] == "solve")
         random.Random(SEED).shuffle(order)
         order = [t for t in order if not a.tasks or t["id"] in a.tasks.split(",")]
         # the arms of a task run one after the other in time; which is first turns from task to task
-        spread([lambda t=t, arm=arm: bench.solve(t, arm) for n, t in enumerate(order) for arm in arms[n % len(arms):] + arms[:n % len(arms)]
-                if (t["id"], arm) not in done], bench)
+        spread([lambda t=t, arm=arm, rep=rep: bench.solve(t, arm, rep) for rep in range(a.repeat) for n, t in enumerate(order)
+                for arm in arms[(n + rep) % len(arms):] + arms[:(n + rep) % len(arms)] if (t["id"], arm, rep) not in done], bench)
     solves = [r for r in bench.rows if r["kind"] == "solve"]
-    print("spent $%.2f, %d base conversations, %d of %d sessions solved, failed %d%s" % (
-        sum(r.get("usd") or 0 for r in bench.rows), sum(r["kind"] == "base" for r in bench.rows), len(solves), 3 * len(tasks()),
+    print("spent $%.2f, %d base conversations, %d of %d tasks run, failed %d%s" % (
+        sum(r.get("usd") or 0 for r in bench.rows), sum(r["kind"] == "base" for r in bench.rows), len(solves), a.repeat * len(ARMS) * len(tasks()),
         sum(r["kind"] == "failed" for r in bench.rows), ", stopped: %s" % bench.stopped if bench.stopped else ""))
     if solves and all(any(r["arm"] == x for r in solves) for x in ARMS):
         print(summary(bench.rows))
