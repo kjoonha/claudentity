@@ -350,3 +350,32 @@ transcripts, then the task in a fresh session. Eight tasks, three repeats. Plan 
 - The built-in memory was asked to save after every session. By itself it saves when it sees fit; that is not measured.
 - Do not compare the $ of ideal and claudentity: ideal always ran right after claudentity and read more from the prompt cache.
 - Spend: $7.38 for the run, $1.32 for two thrown-away pilots.
+
+## Trap tasks over a long history (`long_history.py`, `results/20261224-long-r2.json`, sonnet, Claude Code 2.1.358, Linux)
+
+One memory per project, grown over 13 real earlier sessions in which the user mentions facts in passing; then eight tasks that need them. Two
+projects, two repeats. Plan, and every change to it: `LONG-PLAN.md`.
+
+| arm | pass | fact in memory | shown at the start | turns | $ / task | memory, chars | learning: $ / session, s |
+|---|---|---|---|---|---|---|---|
+| none (one repeat) | 1/16 | - | - | 3.2 | 0.016 | - | - |
+| auto: the built-in memory, saving when it sees fit | 11/32 | 11/32 | 9/32 | 3.5 | 0.029 | 1616 | part of the session |
+| asked: the built-in memory, asked after each session | 32/32 | 32/32 | 31/32 | 3.9 | 0.033 | 7791 | 0.041, 9 s |
+| claudentity | 32/32 | 32/32 | 32/32 | 3.2 | 0.017 | 1246 | 0.025, 3 s |
+| ideal: every fact by hand (one repeat) | 16/16 | 16/16 | 16/16 | 3.1 | 0.015 | 690 | - |
+
+- claudentity against auto: 21 of 32 pairs differ, all for claudentity (p < 0.0001). The pairs share four memories: by project and repeat it
+  is 8 to 4, 8 to 4, 8 to 0, 8 to 3.
+- **This gap is partly the harness.** The earlier sessions are told to leave no notes in the repository, and that also keeps the built-in memory from
+  saving. Without the sentence (`results/20261224-long-auto-noplain.json`) studio passes 9 of 16 instead of 3 of 16. The parcels runs of that check
+  were broken off by its budget before their last tasks, three times, so the file leaves them out; their earlier sessions were complete. Over all
+  its memories, broken-off ones included, 19 of 40 facts were kept (11 of 32 with the sentence), and 17 of the 32 tasks that ran passed. So: the
+  built-in memory by itself keeps about half of such facts, claudentity all of them.
+- claudentity against asked: no pair differs. Both are at the ceiling again. The difference is in the cost: asked spends 1.7 times as much on
+  learning, twice as much per later task, and keeps six times the text.
+- auto lost facts by not saving them, hardly by not finding them: it passed as many tasks as it had facts.
+- Both learners followed all four changed facts, and neither took a one-off exception for a rule.
+- Not tested: how the built-in memory does in interactive use (`claude -p` here), memories of hundreds of facts, choosing the identity, and facts the user
+  never says. The projects and tasks were written for this benchmark, by the same side that measures.
+- The account's five-hour limit stopped both second repeats during their earlier sessions; they were run again whole (`failed` lists them).
+- Spend: $13.24 with pilots, the broken-off repeats and the check.

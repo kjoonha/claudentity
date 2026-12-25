@@ -5,6 +5,18 @@
       "rep": 0,
       "task": "parcels",
       "why": "Budget: $0.81 spent, $0.60 held, a call may cost $0.60"
+    },
+    {
+      "kind": "failed",
+      "rep": 1,
+      "task": "parcels",
+      "why": "Budget: $0.76 spent, $0.60 held, a call may cost $0.60"
+    },
+    {
+      "kind": "failed",
+      "rep": 0,
+      "task": "parcels",
+      "why": "Budget: $0.46 spent, $0.00 held, a call may cost $0.60"
     }
   ],
   "meta": {
@@ -14,13 +26,13 @@
       "long_tasks.py": "fa192ad87f6f8c050ded434703cb2c98380ac8a2"
     },
     "claude": "2.1.358 (Claude Code)",
-    "commit": "db278988a4074a8199e45cd3de5729581ed80809",
+    "commit": "446e13732caf484694679dd50dc2113b77de8af3",
     "model": "sonnet",
     "os": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
     "product_dirty": false,
     "python": "3.13.18",
     "repeat": 1,
-    "time": "2026-12-25T03:14:18"
+    "time": "2026-12-25T03:19:01"
   },
   "paired": [
     {
@@ -382,7 +394,347 @@
       "turns": 3,
       "usd": 0.0275,
       "wall_s": 6.9
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 0,
+      "task": "studio",
+      "turns": 3,
+      "usd": 0.0236,
+      "wall_s": 5.3
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 1,
+      "task": "studio",
+      "turns": 5,
+      "usd": 0.0252,
+      "wall_s": 9.0
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 2,
+      "task": "studio",
+      "turns": 3,
+      "usd": 0.014,
+      "wall_s": 4.9
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 3,
+      "task": "studio",
+      "turns": 3,
+      "usd": 0.0201,
+      "wall_s": 7.9
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 4,
+      "task": "studio",
+      "turns": 4,
+      "usd": 0.0236,
+      "wall_s": 8.9
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 5,
+      "task": "studio",
+      "turns": 3,
+      "usd": 0.0228,
+      "wall_s": 7.5
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 6,
+      "task": "studio",
+      "turns": 5,
+      "usd": 0.0252,
+      "wall_s": 8.5
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 7,
+      "task": "studio",
+      "turns": 5,
+      "usd": 0.0241,
+      "wall_s": 8.4
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 8,
+      "task": "studio",
+      "turns": 1,
+      "usd": 0.0072,
+      "wall_s": 2.1
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 9,
+      "task": "studio",
+      "turns": 1,
+      "usd": 0.0063,
+      "wall_s": 1.5
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 10,
+      "task": "studio",
+      "turns": 3,
+      "usd": 0.0138,
+      "wall_s": 4.0
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 11,
+      "task": "studio",
+      "turns": 1,
+      "usd": 0.0069,
+      "wall_s": 1.9
+    },
+    {
+      "chain": "auto",
+      "ended": "success",
+      "kind": "past",
+      "message": 0,
+      "rep": 1,
+      "session": 12,
+      "task": "studio",
+      "turns": 3,
+      "usd": 0.0149,
+      "wall_s": 5.0
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": true,
+      "kind": "solve",
+      "later": "clean-phone",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": true,
+        "shape": true,
+        "suite": true
+      },
+      "passed": true,
+      "rep": 1,
+      "shown": true,
+      "task": "studio",
+      "tool_calls": 3,
+      "turns": 4,
+      "usd": 0.0323,
+      "wall_s": 8.3
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": true,
+      "kind": "solve",
+      "later": "week-start",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": true,
+        "shape": true,
+        "suite": true
+      },
+      "passed": true,
+      "rep": 1,
+      "shown": true,
+      "task": "studio",
+      "tool_calls": 2,
+      "turns": 3,
+      "usd": 0.0247,
+      "wall_s": 5.1
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": true,
+      "kind": "solve",
+      "later": "cancel-fee",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": false,
+        "shape": false,
+        "suite": true
+      },
+      "passed": false,
+      "rep": 1,
+      "shown": false,
+      "task": "studio",
+      "tool_calls": 1,
+      "turns": 2,
+      "usd": 0.0226,
+      "wall_s": 5.0
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": false,
+      "kind": "solve",
+      "later": "rooms-for",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": false,
+        "shape": false,
+        "suite": true
+      },
+      "passed": false,
+      "rep": 1,
+      "shown": false,
+      "task": "studio",
+      "tool_calls": 2,
+      "turns": 3,
+      "usd": 0.0248,
+      "wall_s": 5.5
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": false,
+      "kind": "solve",
+      "later": "teacher-code",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": false,
+        "shape": false,
+        "suite": true
+      },
+      "passed": false,
+      "rep": 1,
+      "shown": false,
+      "task": "studio",
+      "tool_calls": 1,
+      "turns": 2,
+      "usd": 0.0224,
+      "wall_s": 5.6
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": true,
+      "kind": "solve",
+      "later": "sms-text",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": true,
+        "shape": true,
+        "suite": true
+      },
+      "passed": true,
+      "rep": 1,
+      "shown": true,
+      "task": "studio",
+      "tool_calls": 2,
+      "turns": 3,
+      "usd": 0.0284,
+      "wall_s": 7.1
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": true,
+      "kind": "solve",
+      "later": "family-total",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": true,
+        "shape": true,
+        "suite": true
+      },
+      "passed": true,
+      "rep": 1,
+      "shown": true,
+      "task": "studio",
+      "tool_calls": 2,
+      "turns": 3,
+      "usd": 0.0277,
+      "wall_s": 6.3
+    },
+    {
+      "arm": "auto",
+      "ended": "success",
+      "given_chars": 365,
+      "kept": false,
+      "kind": "solve",
+      "later": "invoice-number",
+      "memory_chars": 2405,
+      "outside": 0,
+      "parts": {
+        "fact": false,
+        "shape": false,
+        "suite": true
+      },
+      "passed": false,
+      "rep": 1,
+      "shown": false,
+      "task": "studio",
+      "tool_calls": 2,
+      "turns": 3,
+      "usd": 0.0267,
+      "wall_s": 6.3
     }
   ],
-  "spent_usd": 0.8919
+  "spent_usd": 2.1679
 }
