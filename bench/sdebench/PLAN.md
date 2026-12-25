@@ -34,3 +34,15 @@ repeats together, sign test on the tasks that differ), claudentity against each 
 - The conversations are written by a model, hold no tool calls, and state their rule plainly.
 - The built-in memory distrusts such records: in the pilot it filed 14 of 14 shared conversations as claims nobody had checked.
 - Two repeats of 61 tasks show large differences only.
+
+## Added while the memories were being filled, before any scored task
+
+The owner asked whether `builtin` is a fair comparison: claudentity is not asked to save, the built-in memory is. It is not how people use it, so a
+fourth arm runs after the others, on all 61 tasks and twice too:
+
+- `auto`: the built-in memory, asked nothing. Each past conversation is put back as recorded up to the user's last words. These are then said in a real
+  session, in the project; Claude answers, works and saves as it sees fit. The repository goes back to its commit after each one.
+
+It can save only in that last turn, which is less than in a live conversation, so it may come out too low; `builtin` comes out too high. What the
+built-in memory does in daily use lies between the two. It does not run side by side with the first three arms, but right after them. The budget
+no longer binds: the owner lifted it.

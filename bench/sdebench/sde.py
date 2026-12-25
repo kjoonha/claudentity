@@ -36,6 +36,8 @@ import run as R  # noqa: E402  the original harness: its prompt, repositories, p
 
 DATA = os.path.join(AMB, "datasets", "sdebench")
 ARMS = ("none", "builtin", "claudentity")
+ALL = ARMS + ("auto",)  # auto: the built-in memory again, but nobody asks it to save (added while the first three ran: PLAN.md)
+MEMORY = {"auto": "builtin"}  # whose memory an arm has, where the name does not say it
 MODEL = "sonnet"
 SEED = 20261225
 TAIL = 0          # of the shared conversations, how many come after a task's own ones
@@ -181,6 +183,8 @@ class Bench(object):
 
     def learn(self, arm, home, name, talk, day):
         """What `arm`'s memory takes from one past conversation, by its own way of learning."""
+        if arm == "auto":
+            return self.live(home, name, talk, day)
         sid = str(uuid.uuid5(uuid.NAMESPACE_OID, name))
         folder = os.path.join(home, ".claude", "projects", SLUG)
         os.makedirs(os.path.join(folder, "memory") if arm == "builtin" else folder, exist_ok=True)
@@ -209,6 +213,24 @@ class Bench(object):
         row["memory_chars"] = len(two.held_text(two.memory_held(arm, home)))
         return row
 
+    def live(self, home, name, talk, day):
+        """The conversation as recorded up to the user's last words; these are said for real, and Claude answers, works and saves as it
+        sees fit. The repository then goes back to its commit."""
+        sid, last = str(uuid.uuid5(uuid.NAMESPACE_OID, name)), max(n for n, t in enumerate(talk) if t.get("role") != "assistant")
+        folder = os.path.join(home, ".claude", "projects", SLUG)
+        if last:
+            common.write_text(os.path.join(folder, sid + ".jsonl"), transcript(talk[:last], sid, day))
+        got = self.claude(home, "learn", talk[last]["text"], ["--resume" if last else "--session-id", sid], home + "-log/%s.jsonl" % name)
+        for entry in os.listdir(folder):
+            if entry != "memory":
+                path = os.path.join(folder, entry)
+                shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+        for words in (["reset", "-q", "--hard"], ["clean", "-qfdx"]):
+            subprocess.run(["git", "-C", os.path.join(home, REPO)] + words, check=True)
+        calls = json.dumps([c[:2] for c in two.tool_calls(got["events"]) if c[0] in ("Write", "Edit", "Bash")])
+        return {"usd": got["usd"], "wall_s": got["wall_s"], "ended": got["ended"], "turns": got["turns"], "saved": "/memory/" in calls,
+                "memory_chars": len(two.held_text(two.memory_held("builtin", home)))}
+
     def seed_git(self, home):
         """`claudentity identity import --from-git`: what a user of claudentity can run on an old repository."""
         before = two.learner_facts(home)[0]
@@ -229,7 +251,7 @@ class Bench(object):
         home = os.path.join(self.work, "base", arm)
         done = os.path.join(self.work, "base", arm + ".done")
         if not os.path.exists(home):
-            two.make_home(self.template, arm, home)
+            two.make_home(self.template, MEMORY.get(arm, arm), home)
             self.host(os.path.join(home, REPO))
         n = int(common_read(done) or 0)
         for i, talk in enumerate(shared_talks()[:upto]):
@@ -282,6 +304,9 @@ class Bench(object):
                 shutil.rmtree(repo)
                 R.build_repo(task, R.Path(repo), "full")
                 learned.append(dict(self.seed_git(home), what="git"))
+            if arm == "auto" and talks:  # the project as it was then: without the bug report's failing test
+                shutil.rmtree(repo)
+                R.sh("python", os.path.join(DATA, task["codebase"], task["build"]), repo)
             for i, (name, talk) in enumerate(talks + (late if talks else [])):
                 learned.append(dict(self.learn(arm, home, name, talk, 66 + i // 2), what=name.split("-")[0]))
             shutil.rmtree(repo)
@@ -370,9 +395,10 @@ def check(bench):
 def summary(rows):
     solves = [r for r in rows if r["kind"] == "solve"]
     out = ["| source | arm | runs | first try | solved | interventions | $ solve | $ learn | turns | s |", "|" + "---|" * 10]
-    whole = set.intersection(*[set((r["task"], r["rep"]) for r in solves if r["arm"] == a) for a in ARMS])
+    arms = [a for a in ALL if any(r["arm"] == a for r in solves)]
+    whole = set.intersection(*[set((r["task"], r["rep"]) for r in solves if r["arm"] == a) for a in arms])
     for source in sorted(set(r["source"] for r in solves)) + ["all"]:
-        for arm in ARMS:
+        for arm in arms:
             q = [r for r in solves if r["arm"] == arm and source in (r["source"], "all") and (r["task"], r["rep"]) in whole]
             if q:
                 mean = lambda k: sum(r[k] for r in q) / len(q)  # noqa: E731
