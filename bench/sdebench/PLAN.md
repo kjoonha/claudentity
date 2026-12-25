@@ -46,3 +46,7 @@ fourth arm runs after the others, on all 61 tasks and twice too:
 It can save only in that last turn, which is less than in a live conversation, so it may come out too low; `builtin` comes out too high. What the
 built-in memory does in daily use lies between the two. It does not run side by side with the first three arms, but right after them. The budget
 no longer binds: the owner lifted it.
+
+A correction, made while the first three arms ran: a resumed session reports its cost with the earlier rounds in it, and the runner added the
+rounds up, so tasks with feedback looked dearer than they were (mostly `none`). It now takes the last round's figure; the rows written before that
+are corrected from the session logs.

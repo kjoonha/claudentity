@@ -334,7 +334,7 @@ class Bench(object):
         for x in learned:
             self.row(kind="learn", arm=arm, task=task["id"], rep=rep, **x)
         self.row(kind="solve", arm=arm, task=task["id"], rep=rep, source=task["source"], tier=task["tier"], solved=g["resolved"],
-                 first_try=g["resolved"] and len(rounds) == 1, interventions=len(rounds) - 1, usd=round(sum(r["usd"] for r in rounds), 5),
+                 first_try=g["resolved"] and len(rounds) == 1, interventions=len(rounds) - 1, usd=max(r["usd"] for r in rounds),
                  turns=sum(r["turns"] for r in rounds), wall_s=round(sum(r["wall_s"] for r in rounds), 1), model=rounds[0]["model"],
                  ended=[r["ended"] for r in rounds], learn_usd=round(sum(x["usd"] for x in learned), 5), **first)
         shutil.rmtree(repo, ignore_errors=True)
