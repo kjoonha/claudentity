@@ -167,6 +167,9 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--work", required=True)
     p.add_argument("--repeat", type=int, default=2)
+    p.add_argument("--only-repeat", type=int, help="only this repeat, counted from 0: one that a usage limit broke off")
+    p.add_argument("--add", help="a result file whose rows are counted too")
+    p.add_argument("--no-plain", action="store_true", help="do not tell the earlier sessions to leave no notes in the repo")
     p.add_argument("--projects", default="")
     p.add_argument("--arms", default=",".join(ARMS))
     p.add_argument("--sessions", default="", help="only these earlier sessions, by number (a pilot)")
@@ -175,6 +178,8 @@ def main(argv=None):
     p.add_argument("--out")
     a = p.parse_args(argv)
     pick = lambda s: [x for x in s.split(",") if x]  # noqa: E731
+    if a.no_plain:
+        learned.PLAIN = "Change only what the user asks for."
     os.makedirs(a.work, exist_ok=True)
     log, rows, lock, ledger = os.path.join(a.work, "rows.jsonl"), [], threading.Lock(), learned.Ledger(a.budget_usd)
     if os.path.exists(log):
@@ -188,6 +193,8 @@ def main(argv=None):
             with open(log, "a", encoding="utf-8") as f:
                 f.write(json.dumps(row) + "\n")
             print(json.dumps(row), flush=True)
+        if row.get("ended") == "api_error":  # the account's limit, or the service: a memory with a hole must not be judged
+            raise RuntimeError("a %s call ended with api_error" % row["kind"])
 
     def one(job):
         project, rep = job
@@ -197,12 +204,17 @@ def main(argv=None):
         except Exception as e:  # noqa: BLE001 - the budget or an error: this project-and-repeat does not count, the others go on
             emit({"kind": "failed", "task": project.id, "rep": rep, "why": "%s: %s" % (type(e).__name__, str(e)[:300])})
     with cf.ThreadPoolExecutor(learned.AT_ONCE) as ex:
-        list(ex.map(one, [(t, r) for r in range(a.repeat) for t in long_tasks.PROJECTS if not a.projects or t.id in pick(a.projects)]))
+        list(ex.map(one, [(t, r) for r in ([a.only_repeat] if a.only_repeat is not None else range(a.repeat)) for t in long_tasks.PROJECTS if not a.projects or t.id in pick(a.projects)]))
     whole = set((r["task"], r["rep"]) for r in rows if r["kind"] == "done")
     counted = [r for r in rows if (r["task"], r["rep"]) in whole and r["kind"] in ("past", "learn", "solve")]
+    earlier = {"rows": [], "failed": [], "spent_usd": 0}
+    if a.add:
+        with open(a.add, encoding="utf-8") as f:
+            earlier = json.load(f)
+    counted = earlier["rows"] + counted
     pairs = [paired(counted, x, y) for x, y in (("claudentity", "auto"), ("claudentity", "asked"), ("asked", "auto"))]
     if a.out:
-        common.write_json(a.out, {"spent_usd": round(ledger.spent, 4), "rows": counted, "failed": [r for r in rows if r["kind"] == "failed"],
+        common.write_json(a.out, {"spent_usd": round(ledger.spent + earlier["spent_usd"], 4), "rows": counted, "failed": earlier["failed"] + [r for r in rows if r["kind"] == "failed"],
                                   "paired": pairs, "meta": common.meta(learned.MODEL, [os.path.abspath(m.__file__) for m in (learned, long_tasks)] + [
                                       os.path.abspath(__file__)], {"claude": outcome.claude_version(common.Product()), "repeat": a.repeat})})
     print("\n".join([table(counted), "", json.dumps(pairs), "spent $%.2f" % ledger.spent]))

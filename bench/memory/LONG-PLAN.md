@@ -23,3 +23,11 @@ How it runs: the head of `long_history.py`. The projects: `long_tasks.py`.
   the accountant's rule is applied to the carrier.
 - A short learning pilot (three sessions, two tasks) ran as meant. "In the memory at all" no longer counts claudentity's log.md, which also
   names removed lines.
+
+## After the first repeat
+
+- The account's five-hour usage limit stopped both second repeats during their earlier sessions, before any later task. They are run again, whole
+  and in new folders, with `--only-repeat 1`. The first repeat's results were known by then. The harness now also breaks off when a learner,
+  not only a session, hits the limit.
+- `auto` saved little. The earlier sessions are told to leave no notes in the repository, which might also keep the built-in memory from saving.
+  A check without that sentence (`--no-plain`, arm auto, one repeat) is run apart and reported next to the result, whatever it shows.
