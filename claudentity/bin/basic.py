@@ -201,9 +201,16 @@ def cmd_be(args):
         file_before_switch(args.session, rec)
     # what the session was shown already is not shown twice; from here on it has them all
     shown, now = rec.get("habits") or [], core.wiki.habit_keys(core.shared_wiki())
-    snapshot = core.memory_snapshot(args.identity, soul=True, cwd=rec.get("cwd") or os.getcwd(),
-                                    shown=[k for k in now if k in shown])
-    bind_session(args.session, ids[args.identity], unbound=False, habits=now)
+    cwd = rec.get("cwd") or os.getcwd()
+    snapshot, more = core.memory_snapshot(args.identity, soul=True, cwd=cwd, shown=[k for k in now if k in shown]), {}
+    try:  # the prompt it works on went in before it had an identity: its lines come here, not beside the next prompt
+        import transcripts  # imports this module: not at the top
+        fits = fitting_lines(args.identity, transcripts.last_prompt(rec.get("transcript")), cwd)
+        if fits:
+            snapshot, more = "%s\n%s\n" % (snapshot, fits), {"first_recall": True}
+    except Exception as e:  # noqa: BLE001 - the lines are extra: the session gets its identity without them
+        core.log_crash("the lines that fit a prompt", e)
+    bind_session(args.session, ids[args.identity], unbound=False, habits=now, **more)
     print(json.dumps({"session": args.session, "identity": args.identity, "note": bound_note(claudentity_command()),
                       "snapshot": snapshot},
                      ensure_ascii=False))
@@ -550,22 +557,32 @@ FIRST_QUERY = 2000  # characters of the prompt searched with
 
 
 def first_prompt_context(session, prompt):
-    """On a bound session's first prompt, print the lines of its identity's wiki (and the shared wiki) that fit the
-    prompt and that its snapshot did not show: memory.md has no cap, so the snapshot shows only part of it,
-    and agents seldom search by themselves. Once per session (its record keeps `first_recall`)."""
-    import lookup  # imports this module: not at the top
+    """On a bound session's first prompt, print the lines that fit it (fitting_lines). Once per session (its record keeps
+    `first_recall`); a session that binds itself while it works on its first prompt gets them from `claudentity be`."""
     rec = read_session(session) or {}
-    text = " ".join(str(prompt or "").split())[:FIRST_QUERY]
-    if not rec.get("identity") or rec.get("first_recall") or not text:
+    if not rec.get("identity") or rec.get("first_recall") or not str(prompt or "").strip():
         return
     identity = core.identity_name(rec["identity"])
     if not identity:
         return
     touch_session(session, first_recall=True)
+    text = fitting_lines(identity, prompt, rec.get("cwd"))
+    if text:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}, ensure_ascii=False))
+
+
+def fitting_lines(identity, prompt, cwd):
+    """The lines of `identity`'s wiki (and the shared wiki) that fit `prompt` and that the snapshot of a session at `cwd`
+    does not show, under a line that says so, or "": memory.md has no cap, so the snapshot shows only part of it,
+    and agents seldom search by themselves."""
+    import lookup  # imports this module: not at the top
+    text = " ".join(str(prompt or "").split())[:FIRST_QUERY]
+    if not text:
+        return ""
     w = core.wiki
     shown = set()
-    for lines in [m[1] for m in w.memories_shown(*core.identity_folders(identity), cwd=rec.get("cwd"))] + [
-            w.memory_shown(core.shared_wiki(), rec.get("cwd"))[0]]:
+    for lines in [m[1] for m in w.memories_shown(*core.identity_folders(identity), cwd=cwd)] + [
+            w.memory_shown(core.shared_wiki(), cwd)[0]]:
         shown.update(" ".join(l[2:].split()) for l in lines)
     docs = [d for d in lookup.recall_docs([identity], journal=False, standing=False) if d.text not in shown]
     import recall  # the prompt waits for this hook: encoding the wiki here would hold it for seconds
@@ -584,10 +601,8 @@ def first_prompt_context(session, prompt):
             continue
         lines.append(line)
         used += len(line) + 1
-    if lines:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": (
-            "claudentity: lines of identity %s's wikis that may fit this request, beyond the snapshot (a page whole: "
-            "`wiki read <page> --wiki <identity>`):\n%s" % (identity, "\n".join(lines)))}}, ensure_ascii=False))
+    return ("claudentity: lines of identity %s's wikis that may fit this request, beyond the snapshot (a page whole: "
+            "`wiki read <page> --wiki <identity>`):\n%s" % (identity, "\n".join(lines))) if lines else ""
 
 
 def subagent_identity(path):

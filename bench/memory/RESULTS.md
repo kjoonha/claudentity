@@ -426,3 +426,82 @@ The extractor cases (`results/20261224-185629-extract.json`, 34 cases, one run e
 - Sessions ran through `claude -p`, on sonnet alone. Claude Code changes its built-in memory between versions.
 
 Files: `results/20261224-twosession/` (`rows.jsonl` with what each memory held and what session 2 was shown, `ledger.jsonl`, the pilots' own). Run: `python3 bench/memory/twosession.py run --out DIR --work DIR`, Linux and root; `report --out DIR` prints the tables.
+
+## Trap tasks over learned memories (`learned.py`, `results/20261224-learned-r3.json`, sonnet, claudentity 0.4.0, Claude Code 2.1.358, Linux)
+
+Nobody wrote these memories: two real earlier sessions per task, then claudentity's own learner and Claude Code's built-in memory over the same
+transcripts, then the task in a fresh session. Eight tasks, three repeats. Plan and rule: `LEARNED-PLAN.md`, written before the run.
+
+| arm | pass | trap hit | turns | $ / task | learning: $ / session, s |
+|---|---|---|---|---|---|
+| none | 9/24 | 16/24 | 3.5 | 0.024 | - |
+| memorymd (built-in, asked to save) | 24/24 | 0/24 | 3.3 | 0.035 | 0.043, 7 s |
+| claudentity | 24/24 | 0/24 | 3.3 | 0.031 | 0.024, 3 s |
+| ideal (the fact by hand) | 24/24 | 0/24 | 3.0 | 0.022 | - |
+
+- claudentity against none: 15 of 24 pairs differ, all for claudentity (sign test p = 0.0001). The repeats of a task are not independent: by task
+  it is 5 to 0 with 3 ties, p = 0.06.
+- claudentity against the built-in memory: no pair differs. Both are at the ceiling, so this says nothing on which is better.
+- Both learners had the fact in memory at the end 24 of 24 times, and it was in the text at the later session's start every time. In changed-rule
+  both replaced the old date format.
+- Without a memory, changed-rule, exit-code, money-decimal, ms-units and scoped-rule fail 3 of 3; env-var, logging-helper and stale-build pass 3 of
+  3 (sonnet finds those facts in the repo), so these three measure no pass rate.
+- none fails the five because what they need stands nowhere in the repo. Its 9/24 is a property of the tasks, not a rate for real work.
+- The memories are tiny (two sessions, one fact) and the earlier sessions state the fact plainly. Finding a fact among many, vague
+  corrections, and choosing the identity (sessions are bound to it here) are not tested.
+- The built-in memory was asked to save after every session. By itself it saves when it sees fit; that is not measured.
+- Do not compare the $ of ideal and claudentity: ideal always ran right after claudentity and read more from the prompt cache.
+- Spend: $7.38 for the run, $1.32 for two thrown-away pilots.
+
+## Trap tasks over a long history (`long_history.py`, `results/20261224-long-r2.json`, sonnet, claudentity 0.4.0, Claude Code 2.1.358, Linux)
+
+One memory per project, grown over 13 real earlier sessions in which the user mentions facts in passing; then eight tasks that need them. Two
+projects, two repeats. Plan, and every change to it: `LONG-PLAN.md`.
+
+| arm | pass | fact in memory | shown at the start | turns | $ / task | memory, chars | learning: $ / session, s |
+|---|---|---|---|---|---|---|---|
+| none (one repeat) | 1/16 | - | - | 3.2 | 0.016 | - | - |
+| auto: the built-in memory, saving when it sees fit | 11/32 | 11/32 | 9/32 | 3.5 | 0.029 | 1616 | part of the session |
+| asked: the built-in memory, asked after each session | 32/32 | 32/32 | 31/32 | 3.9 | 0.033 | 7791 | 0.041, 9 s |
+| claudentity | 32/32 | 32/32 | 32/32 | 3.2 | 0.017 | 1246 | 0.025, 3 s |
+| ideal: every fact by hand (one repeat) | 16/16 | 16/16 | 16/16 | 3.1 | 0.015 | 690 | - |
+
+- claudentity against auto: 21 of 32 pairs differ, all for claudentity (p < 0.0001). The pairs share four memories: by project and repeat it
+  is 8 to 4, 8 to 4, 8 to 0, 8 to 3.
+- **This gap is partly the harness.** The earlier sessions are told to leave no notes in the repository, and that also keeps the built-in memory from
+  saving. Without the sentence (`results/20261224-long-auto-noplain.json`) studio passes 9 of 16 instead of 3 of 16. The parcels runs of that check
+  were broken off by its budget before their last tasks, three times, so the file leaves them out; their earlier sessions were complete. Over all
+  its memories, broken-off ones included, 19 of 40 facts were kept (11 of 32 with the sentence), and 17 of the 32 tasks that ran passed. So: the
+  built-in memory by itself keeps about half of such facts, claudentity all of them.
+- claudentity against asked: no pair differs. Both are at the ceiling again. The difference is in the cost: asked spends 1.7 times as much on
+  learning, twice as much per later task, and keeps six times the text.
+- auto lost facts by not saving them, hardly by not finding them: it passed as many tasks as it had facts.
+- Both learners followed all four changed facts, and neither took a one-off exception for a rule.
+- Not tested: how the built-in memory does in interactive use (`claude -p` here), memories of hundreds of facts, choosing the identity, and facts the user
+  never says. The projects and tasks were written for this benchmark, by the same side that measures.
+- The account's five-hour limit stopped both second repeats during their earlier sessions; they were run again whole (`failed` lists them).
+- Spend: $13.24 with pilots, the broken-off repeats and the check.
+
+## A cheaper learner call (2026-12-25, sonnet, claudentity 0.4.1 and the change, Claude Code 2.1.358, Linux)
+
+Two changes to the call, none to its instructions: no prompt cache (each prompt is read once, and the write cost up to twice the input price),
+and one sentence in place of Claude Code's own system prompt (some 2,000 tokens). The 52 earlier sessions `long_history.py` had stored were
+learned from again, by 0.4.1 once and by the change twice (`results/20261225-learner-cost-replay.json`).
+
+| learner | $ / session | facts kept |
+|---|---|---|
+| 0.4.1 | 0.0254 | 32/32 |
+| changed | 0.0145 (43% less) | 64/64 |
+| 0.4.1 on haiku, two repeats | 0.0016 | 53/64 |
+
+- The 34 extractor cases (`results/20261225-learner-cost-extract.json`, one run each) cost $0.55 instead of $0.98. Recall is as before: 10 of 11
+  facts without a team, 22 of 22 with one. Nothing wrong was learned.
+- **Not quite the same behaviour.** What the user says as a standing instruction becomes a rule more often. The three cases that differed ran four
+  more times with each version: "never push the branch before the tag" got a rule of its own, beside the page that says it too, in 3 of 4 runs (1 of 4
+  before), and "run `nvm use 20` before every build" was a rule instead of a fact in 4 of 4 (1 of 4). Caching cannot change an answer, so this comes
+  from the system prompt. By `extract.md` both are rules; the cases expected a page and a fact. In the replay 1 of 8 memories got a rule, 0 of 4 before.
+- One call on each of two longer transcripts (prompts of 37 and 74 KB): $0.058 to $0.031, and $0.124 to $0.065.
+- haiku stays an option, not the default: it missed 11 of 64 facts.
+- These are toy sessions of one kind, and dollars as claude reports them; how a subscription's usage limit counts them was not measured. The six long
+  sessions behind the README's $0.20 to $0.90 were not run again.
+- Not a claim to be cheaper than the built-in memory: in "Two sessions" above claudentity 0.4.0 cost about 60% more, and this change does not close that.

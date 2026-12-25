@@ -93,4 +93,4 @@ claude plugin install claudentity@claudentity
 - [레퍼런스](docs/reference.ko.md): 모든 명령, 벤치마크, claudentity 와 claude-mem 비교
 - [동작 방식](docs/memory.ko.md): 설정, 내 언어로 찾기, 오프라인 설치
 
-🔒 모두 내 컴퓨터에 남는다. 내가 연결한 팀 아이덴티티가 배운 것만은 팀의 저장소로 간다. 학습은 내 Claude 계정을 쓰고, 세션의 한 부분을 읽을 때마다 4센트쯤 든다 (긴 작업 세션 6개에서 세션당 약 $0.20~$0.90). 하루 상한은 [직접 정하지](docs/memory.ko.md#설정-claudentityconfigjson) 않는 한 없다. 아는 형식의 비밀번호, 토큰, 키는 학습기가 보기 전에 지운다.
+🔒 모두 내 컴퓨터에 남는다. 내가 연결한 팀 아이덴티티가 배운 것만은 팀의 저장소로 간다. 학습은 내 Claude 계정을 쓰고, 세션의 한 부분을 읽을 때마다 1~7센트쯤 든다 (긴 작업 세션 6개는 세션당 $0.20~$0.90 이었고, 그 뒤 40%쯤 싸졌다). 하루 상한은 [직접 정하지](docs/memory.ko.md#설정-claudentityconfigjson) 않는 한 없다. 아는 형식의 비밀번호, 토큰, 키는 학습기가 보기 전에 지운다.

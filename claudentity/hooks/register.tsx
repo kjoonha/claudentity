@@ -360,7 +360,7 @@ async function learnedNews($: any): Promise<string | null> {
 async function firstRecall($: any, text: string): Promise<string | null> {
   if (!sessionId || firstAsked || !text.trim()) return null
   try {
-    // a session that binds itself during its first turn (`claudentity be`) gets the lines with its first prompt after
+    // a session that binds itself during its first turn gets the lines from `claudentity be`, or here when nothing fitted that prompt
     if (!(await sessionBound($))) return null
     firstAsked = true
     const out = await cli($, ['hook', 'first-prompt'], { stdin: JSON.stringify({ session_id: sessionId, prompt: text }) })

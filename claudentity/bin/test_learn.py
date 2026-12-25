@@ -802,6 +802,22 @@ class TestCurator(LearnBase):
         with io.open(argv[argv.index("--settings") + 1], encoding="utf-8") as f:
             self.assertEqual(list(json.load(f)), ["claudeMdExcludes", "env"])
 
+    def test_a_call_pays_for_no_cache_and_for_no_system_prompt_of_claude_code(self):
+        # a prompt is read once: writing it to the prompt cache doubled the price of its input
+        self.say(result=json.dumps({"identity": None, "items": []}))
+        folder = self.path("claudeconf")
+        self.write("claudeconf/settings.json", json.dumps({"env": {"DISABLE_PROMPT_CACHING": "0"}}))
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": folder}):
+            with mock.patch.object(core, "run_timed", wraps=core.run_timed) as rt:
+                learner.run_model("hi")
+        argv = rt.call_args[0][0]
+        self.assertEqual(rt.call_args[1]["env"]["DISABLE_PROMPT_CACHING"], "1")
+        with io.open(argv[argv.index("--settings") + 1], encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["env"]["DISABLE_PROMPT_CACHING"], "1")
+        said = argv[argv.index("--system-prompt") + 1]
+        self.assertEqual(said, learner.SYSTEM_PROMPT)
+        self.assertNotRegex(said, r"""["'%!^&|<>\n]""")  # cmd.exe reads these in an argument of claude.cmd
+
     def test_the_learner_keeps_the_users_credentials_and_nothing_else(self):
         # issue #1: with only `env`, a user who logs in through apiKeyHelper had a learner that was never logged in
         folder = self.path("claudeconf")
@@ -2754,6 +2770,41 @@ class TestRecallJournalConfirm(LearnBase):
         with mock.patch("sys.stdout", again):
             basic.first_prompt_context("s1", "add a migration to the orders table: which partition?")
         self.assertEqual(again.getvalue(), "")  # once per session
+
+    def bound_during(self, *messages):
+        """The snapshot `claudentity be` prints to a session without an identity whose transcript holds `messages` so far."""
+        self.add_identity("backend", "the API")
+        self.bind("s0", identity="backend")
+        self.fill("backend", "s0", 30)
+        self.ages("backend", dict((f[:30], 100 - i) for i, f in enumerate(FULL_MEMORY_FACTS[:30])))
+        path = os.path.join(self.tmp, "s1.jsonl")
+        with io.open(path, "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(dict({"type": "user", "message": {"role": "user", "content": m}}, **more)) + "\n" for m, more in messages))
+        basic.touch_session("s1", transcript=path)
+        self.assertEqual(self.cli("be", "backend", "--session", "s1"), 0, self.err)
+        return json.loads(self.out)["snapshot"]
+
+    def test_a_session_bound_during_its_first_prompt_gets_the_lines_that_fit_it(self):
+        ask = "add a migration to the orders table: which partition?"
+        got = self.bound_during((ask, {}), ([{"type": "tool_result", "tool_use_id": "t", "content": "a listing"}], {}), ("a caveat", {"isMeta": True}))
+        self.assertIn("backend memory.md: The orders table is partitioned by month", got)
+        self.assertEqual(got.count("The orders table is partitioned by month"), 1)
+        later = io.StringIO()
+        with mock.patch("sys.stdout", later):
+            basic.first_prompt_context("s1", ask)
+        self.assertEqual(later.getvalue(), "")  # its next prompt does not bring them again
+
+    def test_a_first_prompt_that_fits_nothing_leaves_the_lines_to_the_next_one(self):
+        self.assertNotIn("may fit this request", self.bound_during(("hello", {})))
+        later = io.StringIO()
+        with mock.patch("sys.stdout", later):
+            basic.first_prompt_context("s1", "add a migration to the orders table: which partition?")
+        self.assertIn("orders table", later.getvalue())
+
+    def test_a_failing_lookup_does_not_keep_a_session_from_its_identity(self):
+        with mock.patch.object(basic, "fitting_lines", side_effect=RuntimeError("broken")):
+            self.assertIn("## Memory snapshot", self.bound_during(("the orders table", {})))
+        self.assertEqual(basic.read_session("s1")["identity"], self.id("backend"))
 
     def test_the_extractor_sees_a_long_memory_in_part_and_an_agents_note_whole(self):
         self.add_identity("backend", "the API")
