@@ -10,6 +10,7 @@ The test: "Would this still be true for a teammate who cloned this repository fr
 - A fact that mixes both becomes two items. The session showed that the database must run before the tests and that it listens on port 5433 here:
   {"target": "memory", "text": "Start the DB before the tests; `DB_PORT` sets the port", "scope": "team"}
   {"target": "memory", "text": "My DB port is 5433", "scope": "me"}
+- `rules` with `"team"` only for what the user gave as a standing rule in so many words ("never push to main"): a rule reaches the teammates by a pull request alone, a `memory` line at once. A correction that says how such work is done here is `memory` for this identity.
 - A `page` has one scope: keep the lines that are only this user's out of a `"team"` page, and give them an item of their own.
 - `## Team memory` and every page shown under a name that ends in `(team)`, like `### release.md (team)`, are what all teammates rely on. `replaces` and `remove` on one of their lines need `"scope": "team"`, and the line must be wrong for everybody. When it is wrong only on this machine or on this branch, do not change or remove it: write what differs here as a `"me"` item without `replaces`.
 

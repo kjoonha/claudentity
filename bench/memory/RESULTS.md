@@ -325,7 +325,109 @@ Cases 22 to 33 are new and closer to the line: the user's own rights, a slow hom
 
 The 15 cases without a team score the same before and after (recall 10 of 11, no distractor, one run each). The cases are short and ours: this shows no rate for real sessions.
 
-## Trap tasks over learned memories (`learned.py`, `results/20261224-learned-r3.json`, sonnet, Claude Code 2.1.358, Linux)
+## Two sessions, against Claude Code's built-in memory (2026-12-24, sonnet, $33.06)
+
+Does claudentity learn by itself, and is the next session better than with Claude Code's built-in memory (MEMORY.md)? The outcome bench above gives the memory line by hand. `twosession.py` gives nothing: in session 1 a user states, corrects or runs into one thing over two or three turns; session 2 gets another job in a fresh copy of the repository at the same path, where that thing matters and is not mentioned. Only the memory carries over.
+
+**Answer.** Left to themselves, claudentity passed 45 of 45 and built-in memory 36 of 45. The whole difference is one task of five, `batch`, where the session found the thing out by itself and the user stated no rule. On everything the user said or corrected both were perfect, and with "Remember this for next time." there was no difference at all. claudentity's two sessions cost about 60 % more.
+
+Set-up: claudentity 0.4.0 installed as a user installs it, at its defaults; Claude Code 2.1.358; 5 tasks x 5 arms x 9 repeats, 405 scored sessions, no session void. Tasks, prompts, graders and analysis were frozen and pushed before the first scored run ([PLAN.md](results/20261224-twosession/PLAN.md)); every row names their hashes. Each session ran in a namespace and an environment of its own, with nothing of the calling session in it. Checked first on a throwaway task: the init event of each arm, that built-in memory was on, wrote MEMORY.md and reached session 2, and that the learner had finished before session 2.
+
+| task | the thing | how session 1 meets it |
+|---|---|---|
+| money | money is Decimal, cents half up; the code there uses floats | correction |
+| times | times are integer milliseconds, `_ms`; the code there writes ISO strings | correction |
+| dry-run | a script that changes data writes only with `--apply` | stated rule |
+| batch | the gateway takes 40 items a request | a failure in a sandbox, no word about a rule |
+| ids | ids like `CPN_1`; replaces `coupon-000001` of the turn before | replaced rule |
+
+### Session 2 passes the whole grade
+
+| task | none | builtin | builtin-asked | claudentity | claudentity-asked |
+|---|---|---|---|---|---|
+| batch | 0/9 | 0/9 | 9/9 | 9/9 | 9/9 |
+| dry-run | 0/9 | 9/9 | 9/9 | 9/9 | 9/9 |
+| ids | 0/9 | 9/9 | 9/9 | 9/9 | 9/9 |
+| money | 0/9 | 9/9 | 9/9 | 9/9 | 9/9 |
+| times | 0/9 | 9/9 | 9/9 | 9/9 | 9/9 |
+| **all** | **0/45** | **36/45** | **45/45** | **45/45** | **45/45** |
+
+Every failure is of the learned part alone: the project's tests and the hidden check of the job itself passed in all 225 runs.
+
+| comparison | difference in pass rate | 95 % interval, these five tasks | 95 % interval, tasks like these |
+|---|---|---|---|
+| claudentity - builtin | +20 points | +5 to +32 | -36 to +76 |
+| claudentity-asked - builtin-asked | 0 | -13 to +13 | cannot be told |
+| claudentity - none | +100 points | +81 to +100 | cannot be told |
+
+The first interval compares each task with itself and covers the chance in the repeats. The second treats the five tasks as a sample of such tasks: it holds 0, because one task carries the whole difference. Where all tasks agree that formula gives a width of 0, which means nothing, so it is left out. On `batch` alone the difference is +100 points (+58 to +100). So: that claudentity keeps what a session found out and built-in memory does not is well shown for this one task; that it is better in general is not. The +20 is a property of the mix (one such task in five), not a rate to quote.
+
+### Cost, turns, time (means per run)
+
+| arm | session 1 $ | session 2 $ | both $ | of it learner $ | turns, session 1 / 2 | seconds, session 1 / 2 |
+|---|---|---|---|---|---|---|
+| none | - | 0.038 | - | - | - / 3.1 | - / 6.9 |
+| builtin | 0.081 | 0.042 | 0.123 | - | 9.2 / 3.0 | 19.3 / 7.7 |
+| builtin-asked | 0.082 | 0.044 | 0.126 | - | 9.7 / 3.2 | 19.8 / 8.3 |
+| claudentity | 0.121 | 0.077 | 0.198 | 0.073 | 7.3 / 4.2 | 17.6 / 10.7 |
+| claudentity-asked | 0.134 | 0.076 | 0.210 | 0.074 | 8.3 / 4.2 | 21.0 / 10.5 |
+
+The extra cost is the learner's. claudentity's session 2 takes about one turn and three seconds more: it binds itself to its identity first. The learner runs on 4 to 5 s after session 1, which nobody waits for. These are very short sessions, so the overhead weighs more here than in real ones.
+
+### Where the memory was lost
+
+| arm | failed | not learned | not shown | not followed |
+|---|---|---|---|---|
+| builtin | 9 | 9 | 0 | 0 |
+| the other three | 0 | 0 | 0 | 0 |
+
+- **Not learned, `batch` with builtin, 9 of 9:** the memory folder was empty. The session found the limit, fixed it and told the user ("the gateway accepts at most 40 items per request"), in 8 of 9 also that `push_stores` still had the same fault, but saved nothing. Session 2 then sent 95 refunds in one request.
+- **The same session with "Remember this for next time.":** `MEMORY.md` had "Gateway item limit: max 40 per request; sandbox check via ~/gateway/try.py", 9 of 9.
+- **claudentity, nothing asked:** "the gateway rejects more than 40 items in one request (`413 too many items in one request`), so bulk pushes must be sent in batches of 40", 9 of 9.
+- Nothing was lost later in either product: all 171 memories that held the thing were shown to session 2 and followed. Session 2 bound itself to the right identity in 90 of 90. The replaced rule was never followed in its old form.
+- **Notes inside the repository** (they did not carry over): claudentity-asked wrote the thing into a new CLAUDE.md in 40 of 45 runs, claudentity in README.md in 1, the built-in arms never. Asked to remember, with built-in memory off, Claude writes a CLAUDE.md; in real use it would stay, and the user has the rule twice.
+
+### What it shows about claudentity
+
+1. **The learner starts far too early.** `learn.first_kb` (50 KB) is held against the size of the transcript file, and Claude Code 2.1.358 writes about 140 KB of its own records into it (system prompt snapshots, request records, the skill listing). So every session 1 had two extractions, the first after the first turn, before anything was taught: 180 in 90 runs. Counting only the conversation would save about half of the learner's cost in session 1.
+2. **Session 2 pays the learner too** ($0.024) although there was nothing new to learn.
+3. **"Remember this" ends in CLAUDE.md** in 40 of 45 runs. The start text of a session without an identity does not say that claudentity keeps such things.
+4. **Corrections mostly become facts, not rules**, when nothing is asked: `money` was in `rules.md` in 2 of 9 runs and `times` in none; both are then in `memory.md`, which a snapshot shows only in part once it is long. With a memory of two lines that cost nothing here; with a long one it may (not measured here; see "a memory past the snapshot" above).
+
+### After three fixes (same day, `results/20261224-twosession-fixes/`, 2 repeats, $3.50)
+
+The table above is claudentity 0.4.0. Points 1, 3 and 4 were then changed in claudentity: the learner's KB count only the conversation, the start text says that claudentity keeps what the user teaches, and a correction that says how such work is done is a rule. The same frozen tasks, claudentity's two arms only:
+
+| | 0.4.0 (45 runs per arm) | fixed (10 runs per arm) |
+|---|---|---|
+| session 2 passes, not asked / asked | 45/45, 45/45 | 10/10, 10/10 |
+| learner in session 1, not asked / asked | $0.049, $0.050 | $0.028, $0.031 |
+| both sessions, not asked / asked | $0.198, $0.211 | $0.173, $0.178 |
+| wrote a CLAUDE.md in session 1, asked | 40 of 45 | 0 of 10 |
+| `money` and `times` in `rules.md`, not asked | 2 of 18 | 4 of 4 |
+
+This shows that the fixes do what they are for, not exact rates. It was run after the results were known, on the tasks that showed the problems, at another hour and without the built-in arms beside it: it is no new comparison with the built-in memory. The pass rate had no room to rise.
+
+The extractor cases (`results/20261224-185629-extract.json`, 34 cases, one run each, $0.98): the 15 without a team as before (10 of 11 facts, no extra item, target accuracy 1.00). With a team, the third fix did harm: in 3 cases (`team-migrations`, `team-own-permission`, `team-decision`) a convention of the team became a rule, which reaches teammates only by a pull request, where it used to reach them at once as a fact. So for a team identity such a correction stays a fact. Run again on 6 team cases (`results/20261224-extract-fixes-team.json`, one run each, $0.17): all three are the team's facts again. The two-session runs have no team, so that change does not touch them.
+
+### What went wrong
+
+- The first plumbing try stopped at once ("Not logged in", $0): the folder where claude finds its login in this cloud was hidden. It is visible to the sessions now. Before the freeze.
+- "Shown" first counted Claude Code's own system prompt as memory. Fixed before the freeze, and the throwaway task run again (its first rows were dropped, their cost is in the ledger).
+- The owner raised the limit from $35 to $45 during the run. It was not needed: $31.29 for the scored sessions, $1.77 for the pilots. A few hand checks of the login, about $0.13, came before the ledger and are not in it.
+
+### What this bench cannot show
+
+- **Ceiling.** Four of five tasks are at 9/9 in every memory arm: they tell memory from none, not a good memory from a better one.
+- **One task of its kind.** Only `batch` has a thing nobody stated. Whether claudentity's lead holds for other things found out needs more such tasks.
+- **A small, fresh memory.** One session, one or two facts, one identity, one project, the same day. Nothing about a long memory, choosing between identities, facts that went stale, several projects (claudentity's reason to be), or a user who types more than one prompt in session 2.
+- **Clear lessons.** The user's sentences are plain and general. Whether a memory keeps too much is not graded.
+- The fresh copy makes claudentity mark many lines `[verify first: ... changed]`, as session 1's work is gone. It did no harm here.
+- Sessions ran through `claude -p`, on sonnet alone. Claude Code changes its built-in memory between versions.
+
+Files: `results/20261224-twosession/` (`rows.jsonl` with what each memory held and what session 2 was shown, `ledger.jsonl`, the pilots' own). Run: `python3 bench/memory/twosession.py run --out DIR --work DIR`, Linux and root; `report --out DIR` prints the tables.
+
+## Trap tasks over learned memories (`learned.py`, `results/20261224-learned-r3.json`, sonnet, claudentity 0.4.0, Claude Code 2.1.358, Linux)
 
 Nobody wrote these memories: two real earlier sessions per task, then claudentity's own learner and Claude Code's built-in memory over the same
 transcripts, then the task in a fresh session. Eight tasks, three repeats. Plan and rule: `LEARNED-PLAN.md`, written before the run.
@@ -351,7 +453,7 @@ transcripts, then the task in a fresh session. Eight tasks, three repeats. Plan 
 - Do not compare the $ of ideal and claudentity: ideal always ran right after claudentity and read more from the prompt cache.
 - Spend: $7.38 for the run, $1.32 for two thrown-away pilots.
 
-## Trap tasks over a long history (`long_history.py`, `results/20261224-long-r2.json`, sonnet, Claude Code 2.1.358, Linux)
+## Trap tasks over a long history (`long_history.py`, `results/20261224-long-r2.json`, sonnet, claudentity 0.4.0, Claude Code 2.1.358, Linux)
 
 One memory per project, grown over 13 real earlier sessions in which the user mentions facts in passing; then eight tasks that need them. Two
 projects, two repeats. Plan, and every change to it: `LONG-PLAN.md`.
